@@ -15,5 +15,5 @@ pub use pairing::{
     generate_pairing_code, pair_begin, pair_exchange, pair_finish, AttemptVerdict, PairedPeer,
     PairingAttempts, PairingAwaitingIdentity, PairingError, PairingRole, PairingStarted,
 };
-pub use session::{Session, SessionError};
+pub use session::{establish_session_id, session_nonce, Session, SessionError};
 pub use wire::{decode_frame, encode_frame, WireError, MAX_FRAME};
