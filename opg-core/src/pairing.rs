@@ -126,6 +126,57 @@ pub fn pair_finish(
     })
 }
 
+/// Batas percobaan pairing (anti brute-force online kode 6 digit). Logika murni;
+/// pemanggil (layer sesi/transport) yang memegang waktu & mempersist state.
+const MAX_FAILS: u32 = 5;
+const BASE_LOCK_MS: u64 = 30_000;
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct PairingAttempts {
+    fails: u32,
+    locked_until_ms: Option<u64>,
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub enum AttemptVerdict {
+    /// Boleh mencoba sekarang.
+    Allow,
+    /// Terkunci; sisa milidetik sampai boleh mencoba lagi.
+    LockedFor(u64),
+}
+
+impl PairingAttempts {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Verdict untuk `now_ms` tanpa mengubah state.
+    pub fn check(&self, now_ms: u64) -> AttemptVerdict {
+        match self.locked_until_ms {
+            Some(until) if until > now_ms => AttemptVerdict::LockedFor(until - now_ms),
+            _ => AttemptVerdict::Allow,
+        }
+    }
+
+    /// Catat satu percobaan gagal. Setelah `MAX_FAILS`, kunci dengan backoff
+    /// berlipat (30s, 60s, 120s, …). Kembalikan verdict terkini.
+    pub fn register_fail(&mut self, now_ms: u64) -> AttemptVerdict {
+        self.fails = self.fails.saturating_add(1);
+        if self.fails >= MAX_FAILS {
+            let shift = (self.fails - MAX_FAILS).min(16);
+            let lock = BASE_LOCK_MS.saturating_mul(1u64 << shift);
+            self.locked_until_ms = Some(now_ms.saturating_add(lock));
+        }
+        self.check(now_ms)
+    }
+
+    /// Reset setelah pairing sukses.
+    pub fn reset(&mut self) {
+        self.fails = 0;
+        self.locked_until_ms = None;
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -228,5 +279,44 @@ mod tests {
         let n = id_b.len() - 1;
         id_b[n] ^= 1; // rusak identitas tersegel
         assert_eq!(pair_finish(wa, id_b), Err(PairingError::CodeMismatch));
+    }
+
+    #[test]
+    fn lockout_setelah_lima_gagal() {
+        let mut a = PairingAttempts::new();
+        assert_eq!(a.check(0), AttemptVerdict::Allow);
+        // 4 gagal pertama belum mengunci.
+        for _ in 0..4 {
+            assert_eq!(a.register_fail(0), AttemptVerdict::Allow);
+        }
+        // gagal ke-5 mengunci.
+        assert!(matches!(a.register_fail(0), AttemptVerdict::LockedFor(ms) if ms > 0));
+        // masih terkunci sebelum waktu habis.
+        assert!(matches!(
+            a.check(BASE_LOCK_MS - 1),
+            AttemptVerdict::LockedFor(_)
+        ));
+        // setelah lock lewat → boleh lagi.
+        assert_eq!(a.check(BASE_LOCK_MS), AttemptVerdict::Allow);
+    }
+
+    #[test]
+    fn lockout_backoff_naik_lalu_reset() {
+        let mut a = PairingAttempts::new();
+        for _ in 0..MAX_FAILS {
+            a.register_fail(0);
+        }
+        let AttemptVerdict::LockedFor(first) = a.check(0) else {
+            panic!("harus terkunci");
+        };
+        // gagal berikutnya memperpanjang lock (backoff berlipat).
+        a.register_fail(0);
+        let AttemptVerdict::LockedFor(second) = a.check(0) else {
+            panic!("harus terkunci");
+        };
+        assert!(second > first, "backoff harus naik: {second} > {first}");
+        // reset setelah sukses.
+        a.reset();
+        assert_eq!(a.check(0), AttemptVerdict::Allow);
     }
 }
