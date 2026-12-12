@@ -8,11 +8,34 @@
 //! jendela toleransi bisa ditambah bila transport tak-terurut dipakai nanti.
 
 use crate::crypto::{open, seal, KeyPair};
+use rand::RngCore;
 use sha2::{Digest, Sha256};
 
 const AAD_PREFIX: &[u8] = b"opg-core/v1 session";
 const FP_LEN: usize = 8;
+const SID_LEN: usize = 16;
 const META_LEN: usize = 16; // ctr(8) + ts(8)
+
+/// Nonce establish sesi: 16 byte acak, dikirim sekali per koneksi.
+pub fn session_nonce() -> [u8; SID_LEN] {
+    let mut n = [0u8; SID_LEN];
+    rand::thread_rng().fill_bytes(&mut n);
+    n
+}
+
+/// Sepakati `session_id` dari dua nonce (urutan-independen: hash atas (lo||hi)).
+/// Kedua peer menghitung nilai yang sama tanpa peduli siapa A/B.
+pub fn establish_session_id(a: &[u8; SID_LEN], b: &[u8; SID_LEN]) -> [u8; SID_LEN] {
+    let (lo, hi) = if a <= b { (a, b) } else { (b, a) };
+    let mut h = Sha256::new();
+    h.update(b"opg-core/v1 session-id");
+    h.update(lo);
+    h.update(hi);
+    let d = h.finalize();
+    let mut id = [0u8; SID_LEN];
+    id.copy_from_slice(&d[..SID_LEN]);
+    id
+}
 
 #[derive(Debug, thiserror::Error, PartialEq, Eq)]
 pub enum SessionError {
@@ -28,6 +51,7 @@ pub enum SessionError {
 pub struct Session {
     me: KeyPair,
     peer_public: Vec<u8>,
+    session_id: [u8; SID_LEN],
     send_ctr: u64,
     recv_ctr: u64,
 }
@@ -39,10 +63,13 @@ fn fingerprint(public: &[u8]) -> [u8; FP_LEN] {
     fp
 }
 
-/// AAD = prefix || fp(pengirim) || ctr || ts. Mengikat asal + kesegaran ke AEAD.
-fn build_aad(sender_public: &[u8], ctr: u64, ts: u64) -> Vec<u8> {
-    let mut aad = Vec::with_capacity(AAD_PREFIX.len() + FP_LEN + 16);
+/// AAD = prefix || session_id || fp(pengirim) || ctr || ts. session_id (epoch
+/// per-koneksi) membuat AAD berbeda tiap koneksi walau kunci statis, sehingga
+/// frame lama tak bisa di-replay setelah reconnect (recv_ctr reset ke 0).
+fn build_aad(session_id: &[u8; SID_LEN], sender_public: &[u8], ctr: u64, ts: u64) -> Vec<u8> {
+    let mut aad = Vec::with_capacity(AAD_PREFIX.len() + SID_LEN + FP_LEN + 16);
     aad.extend_from_slice(AAD_PREFIX);
+    aad.extend_from_slice(session_id);
     aad.extend_from_slice(&fingerprint(sender_public));
     aad.extend_from_slice(&ctr.to_be_bytes());
     aad.extend_from_slice(&ts.to_be_bytes());
@@ -50,10 +77,12 @@ fn build_aad(sender_public: &[u8], ctr: u64, ts: u64) -> Vec<u8> {
 }
 
 impl Session {
-    pub fn new(me: KeyPair, peer_public: Vec<u8>) -> Self {
+    /// `session_id` harus hasil `establish_session_id` dari nonce segar koneksi ini.
+    pub fn new(me: KeyPair, peer_public: Vec<u8>, session_id: [u8; SID_LEN]) -> Self {
         Session {
             me,
             peer_public,
+            session_id,
             send_ctr: 0,
             recv_ctr: 0,
         }
@@ -62,7 +91,7 @@ impl Session {
     /// Segel `plaintext` untuk peer dengan ctr berikutnya + `now_ms` terikat di AAD.
     pub fn seal_message(&mut self, now_ms: u64, plaintext: &[u8]) -> Result<Vec<u8>, SessionError> {
         let ctr = self.send_ctr + 1;
-        let aad = build_aad(&self.me.public, ctr, now_ms);
+        let aad = build_aad(&self.session_id, &self.me.public, ctr, now_ms);
         let sealed = seal(
             self.me.clone(),
             self.peer_public.clone(),
@@ -87,7 +116,7 @@ impl Session {
         let ctr = u64::from_be_bytes(message[0..8].try_into().expect("8 byte"));
         let ts = u64::from_be_bytes(message[8..16].try_into().expect("8 byte"));
         let sealed = &message[META_LEN..];
-        let aad = build_aad(&self.peer_public, ctr, ts);
+        let aad = build_aad(&self.session_id, &self.peer_public, ctr, ts);
         let pt = open(
             self.me.clone(),
             self.peer_public.clone(),
@@ -109,11 +138,41 @@ mod tests {
     use crate::crypto::generate_keypair;
 
     fn pasangan() -> (Session, Session) {
+        pasangan_sid(establish_session_id(&session_nonce(), &session_nonce()))
+    }
+
+    fn pasangan_sid(sid: [u8; SID_LEN]) -> (Session, Session) {
         let anak = generate_keypair();
         let ortu = generate_keypair();
-        let s_anak = Session::new(anak.clone(), ortu.public.clone());
-        let s_ortu = Session::new(ortu.clone(), anak.public.clone());
+        let s_anak = Session::new(anak.clone(), ortu.public.clone(), sid);
+        let s_ortu = Session::new(ortu.clone(), anak.public.clone(), sid);
         (s_anak, s_ortu)
+    }
+
+    #[test]
+    fn nonce_urutan_independen() {
+        let a = session_nonce();
+        let b = session_nonce();
+        assert_eq!(establish_session_id(&a, &b), establish_session_id(&b, &a));
+        assert_ne!(establish_session_id(&a, &a), establish_session_id(&a, &b));
+    }
+
+    #[test]
+    fn frame_lama_ditolak_setelah_reconnect() {
+        // Koneksi 1: anak kirim frame ctr=1 yang valid.
+        let keys_anak = generate_keypair();
+        let keys_ortu = generate_keypair();
+        let sid1 = establish_session_id(&session_nonce(), &session_nonce());
+        let mut anak1 = Session::new(keys_anak.clone(), keys_ortu.public.clone(), sid1);
+        let frame = anak1.seal_message(1000, b"allow").unwrap();
+
+        // Reconnect: session_id baru (epoch beda), recv_ctr ortu kembali 0.
+        let sid2 = establish_session_id(&session_nonce(), &session_nonce());
+        assert_ne!(sid1, sid2);
+        let mut ortu2 = Session::new(keys_ortu, keys_anak.public.clone(), sid2);
+
+        // Inject frame lama → AAD pakai sid2 ≠ sid1 → autentikasi gagal, bukan diterima.
+        assert_eq!(ortu2.open_message(&frame), Err(SessionError::Crypto));
     }
 
     #[test]
