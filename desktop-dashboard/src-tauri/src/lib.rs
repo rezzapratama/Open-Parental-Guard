@@ -1,0 +1,319 @@
+mod cert;
+mod lock;
+mod pairing;
+mod persist;
+mod sync;
+
+use pairing::{PairedDevice, SharedPairingState};
+use serde::Serialize;
+use std::collections::HashMap;
+use lock::{DashboardLock, LockStatus};
+use std::sync::{Arc, Mutex};
+use sync::{Capabilities, CallRules, Comms, DeviceStatus, GeofenceEvent, KeywordAlert, SharedSyncState, WeeklyUsage, Zone};
+use tauri_plugin_notification::NotificationExt;
+use tauri::Manager;
+
+#[derive(Serialize)]
+struct PairingInfo {
+    code: String,
+    lan_ip: String,
+    port: u16,
+}
+
+#[tauri::command]
+fn get_pairing_info(state: tauri::State<Arc<SharedPairingState>>) -> PairingInfo {
+    let guard = state.lock().unwrap();
+    PairingInfo {
+        code: guard.code.clone(),
+        lan_ip: pairing::local_lan_ip(),
+        port: pairing::PAIRING_PORT,
+    }
+}
+
+#[tauri::command]
+fn list_paired_devices(state: tauri::State<Arc<SharedPairingState>>) -> Vec<PairedDevice> {
+    state.lock().unwrap().devices.clone()
+}
+
+#[tauri::command]
+fn get_blocked_apps(state: tauri::State<Arc<SharedSyncState>>) -> Vec<String> {
+    state.lock().unwrap().blocked_packages.clone()
+}
+
+#[tauri::command]
+fn set_blocked_apps(packages: Vec<String>, state: tauri::State<Arc<SharedSyncState>>) -> Result<(), String> {
+    state.lock().unwrap().set_blocked_packages(packages)
+}
+
+#[tauri::command]
+fn get_blocked_domains(state: tauri::State<Arc<SharedSyncState>>) -> Vec<String> {
+    state.lock().unwrap().blocked_domains.clone()
+}
+
+#[tauri::command]
+fn set_blocked_domains(domains: Vec<String>, state: tauri::State<Arc<SharedSyncState>>) -> Result<(), String> {
+    state.lock().unwrap().set_blocked_domains(domains)
+}
+
+#[tauri::command]
+fn get_keywords(state: tauri::State<Arc<SharedSyncState>>) -> Vec<String> {
+    state.lock().unwrap().keywords.clone()
+}
+
+#[tauri::command]
+fn set_keywords(keywords: Vec<String>, state: tauri::State<Arc<SharedSyncState>>) -> Result<(), String> {
+    state.lock().unwrap().set_keywords(keywords)
+}
+
+#[tauri::command]
+fn get_capabilities(state: tauri::State<Arc<SharedSyncState>>) -> Capabilities {
+    state.lock().unwrap().capabilities.clone()
+}
+
+/// sec2: the dashboard asks the parent to confirm the disclosure before calling this with `true`.
+#[tauri::command]
+fn set_capability(name: String, enabled: bool, state: tauri::State<Arc<SharedSyncState>>) -> Result<Capabilities, String> {
+    let mut sync = state.lock().unwrap();
+    sync.set_capability(&name, enabled)?;
+    Ok(sync.capabilities.clone())
+}
+
+#[tauri::command]
+fn get_call_rules(state: tauri::State<Arc<SharedSyncState>>) -> CallRules {
+    state.lock().unwrap().call_rules.clone()
+}
+
+#[tauri::command]
+fn set_call_rules(rules: CallRules, state: tauri::State<Arc<SharedSyncState>>) -> Result<(), String> {
+    state.lock().unwrap().set_call_rules(rules)
+}
+
+#[tauri::command]
+fn get_keyword_alerts(state: tauri::State<Arc<SharedSyncState>>) -> Vec<KeywordAlert> {
+    state.lock().unwrap().keyword_alerts.clone()
+}
+
+#[tauri::command]
+fn get_time_limits(state: tauri::State<Arc<SharedSyncState>>) -> HashMap<String, u64> {
+    state.lock().unwrap().time_limits.clone()
+}
+
+#[tauri::command]
+fn set_time_limits(limits: HashMap<String, u64>, state: tauri::State<Arc<SharedSyncState>>) -> Result<(), String> {
+    state.lock().unwrap().set_time_limits(limits)
+}
+
+#[tauri::command]
+fn get_weekly_report(token: String, state: tauri::State<Arc<SharedSyncState>>) -> WeeklyUsage {
+    state
+        .lock()
+        .unwrap()
+        .weekly_usage
+        .get(&token)
+        .cloned()
+        .unwrap_or_default()
+}
+
+#[tauri::command]
+fn get_comms(token: String, state: tauri::State<Arc<SharedSyncState>>) -> Comms {
+    state.lock().unwrap().comms.get(&token).cloned().unwrap_or_default()
+}
+
+#[tauri::command]
+fn get_zones(state: tauri::State<Arc<SharedSyncState>>) -> Vec<Zone> {
+    state.lock().unwrap().zones.clone()
+}
+
+#[tauri::command]
+fn set_zones(zones: Vec<Zone>, state: tauri::State<Arc<SharedSyncState>>) -> Result<(), String> {
+    state.lock().unwrap().set_zones(zones)
+}
+
+#[tauri::command]
+fn get_geofence_events(state: tauri::State<Arc<SharedSyncState>>) -> Vec<GeofenceEvent> {
+    state.lock().unwrap().geofence_events.clone()
+}
+
+#[tauri::command]
+fn list_device_status(state: tauri::State<Arc<SharedSyncState>>) -> Vec<DeviceStatus> {
+    state.lock().unwrap().statuses.values().cloned().collect()
+}
+
+#[tauri::command]
+fn unpair_device(
+    token: String,
+    pairing: tauri::State<Arc<SharedPairingState>>,
+    sync: tauri::State<Arc<SharedSyncState>>,
+) -> Result<bool, String> {
+    let removed = pairing.lock().unwrap().unpair(&token)?;
+    let mut guard = sync.lock().unwrap();
+    guard.statuses.remove(&token);
+    // Third parties' numbers and what the child read: gone once the parent unpairs the phone.
+    guard.forget_device_logs(&token);
+    Ok(removed)
+}
+
+type SharedLock = Mutex<DashboardLock>;
+
+#[tauri::command]
+fn lock_status(lock: tauri::State<SharedLock>) -> LockStatus {
+    lock.lock().unwrap().status(pairing::now_secs())
+}
+
+#[tauri::command]
+fn create_passphrase(passphrase: String, lock: tauri::State<SharedLock>) -> Result<(), String> {
+    lock.lock().unwrap().create(&passphrase)
+}
+
+#[tauri::command]
+fn unlock_dashboard(passphrase: String, lock: tauri::State<SharedLock>) -> Result<(), String> {
+    lock.lock().unwrap().unlock(&passphrase, pairing::now_secs())
+}
+
+#[tauri::command]
+fn lock_dashboard(lock: tauri::State<SharedLock>) {
+    lock.lock().unwrap().lock();
+}
+
+#[tauri::command]
+fn change_passphrase(current: String, replacement: String, lock: tauri::State<SharedLock>) -> Result<(), String> {
+    lock.lock().unwrap().change(&current, &replacement, pairing::now_secs())
+}
+
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+pub fn run() {
+    with_commands(tauri::Builder::default())
+        .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_notification::init())
+        .setup(|app| {
+            let data_dir = app
+                .path()
+                .app_data_dir()
+                .unwrap_or_else(|_| std::env::temp_dir());
+            let _ = std::fs::create_dir_all(&data_dir);
+
+            let pairing_state = Arc::new(SharedPairingState::new(pairing::load_or_init_state(
+                data_dir.join("paired-devices.json"),
+            )));
+            let sync_state = Arc::new(SharedSyncState::new(sync::load_or_init(&data_dir)));
+
+            app.manage(Mutex::new(DashboardLock::load(data_dir.join("dashboard-lock.json"))));
+            app.manage(pairing_state.clone());
+            app.manage(sync_state.clone());
+
+            let handle = app.handle().clone();
+            let server_cert =
+                cert::load_or_generate(&data_dir.join("sync-cert.pem"), &data_dir.join("sync-key.pem"));
+            std::thread::spawn(move || {
+                pairing::run_server(pairing_state, sync_state, server_cert, move |alert| {
+                    // A refused notification (e.g. alerts turned off) must not stop the sync server.
+                    let _ = handle.notification().builder().title("Open Parental Guard").body(alert).show();
+                })
+            });
+            Ok(())
+        })
+        .run(tauri::generate_context!())
+        .expect("error while running tauri application");
+}
+
+/// The one place the app gets its commands, shared with the tests so they check what runs.
+fn with_commands<R: tauri::Runtime>(builder: tauri::Builder<R>) -> tauri::Builder<R> {
+    builder.invoke_handler(gated)
+}
+
+/// sec3: every command passes here, so a new one is guarded without anyone remembering to.
+fn gated<R: tauri::Runtime>(invoke: tauri::ipc::Invoke<R>) -> bool {
+    let unlocked = invoke
+        .message
+        .webview()
+        .try_state::<SharedLock>()
+        .is_some_and(|lock| lock.lock().unwrap().is_unlocked());
+    if !lock::command_allowed(invoke.message.command(), unlocked) {
+        invoke.resolver.reject("The dashboard is locked.");
+        return true;
+    }
+    commands(invoke)
+}
+
+fn commands<R: tauri::Runtime>(invoke: tauri::ipc::Invoke<R>) -> bool {
+    let handler: fn(tauri::ipc::Invoke<R>) -> bool = tauri::generate_handler![
+        lock_status,
+        create_passphrase,
+        unlock_dashboard,
+        lock_dashboard,
+        change_passphrase,
+        get_pairing_info,
+        list_paired_devices,
+        get_blocked_apps,
+        set_blocked_apps,
+        get_blocked_domains,
+        set_blocked_domains,
+        get_keywords,
+        set_keywords,
+        get_keyword_alerts,
+        get_capabilities,
+        set_capability,
+        get_call_rules,
+        set_call_rules,
+        get_time_limits,
+        set_time_limits,
+        get_weekly_report,
+        get_comms,
+        get_zones,
+        set_zones,
+        get_geofence_events,
+        list_device_status,
+        unpair_device
+        ];
+    handler(invoke)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::{json, Value};
+    use tauri::test::{get_ipc_response, mock_builder, mock_context, noop_assets, MockRuntime, INVOKE_KEY};
+
+    fn call(webview: &tauri::WebviewWindow<MockRuntime>, cmd: &str, body: Value) -> Result<Value, Value> {
+        get_ipc_response(
+            webview,
+            tauri::webview::InvokeRequest {
+                cmd: cmd.into(),
+                callback: tauri::ipc::CallbackFn(0),
+                error: tauri::ipc::CallbackFn(1),
+                url: "tauri://localhost".parse().unwrap(),
+                body: tauri::ipc::InvokeBody::Json(body),
+                headers: Default::default(),
+                invoke_key: INVOKE_KEY.to_string(),
+            },
+        )
+        .map(|reply| reply.deserialize::<Value>().unwrap())
+    }
+
+    #[test]
+    fn a_locked_dashboard_answers_only_the_lock_screen() {
+        let dir = std::env::temp_dir().join(format!("opg-gate-test-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let app = with_commands(mock_builder()).build(mock_context(noop_assets())).unwrap();
+        app.manage(Mutex::new(DashboardLock::load(dir.join("dashboard-lock.json"))));
+        app.manage(Arc::new(SharedPairingState::new(pairing::load_or_init_state(
+            dir.join("paired-devices.json"),
+        ))));
+        let webview = tauri::WebviewWindowBuilder::new(&app, "main", Default::default()).build().unwrap();
+        let locked = Err(json!("The dashboard is locked."));
+
+        assert_eq!(call(&webview, "list_paired_devices", json!({})), locked);
+        assert_eq!(call(&webview, "get_pairing_info", json!({})), locked);
+        assert!(call(&webview, "lock_status", json!({})).is_ok());
+        assert!(call(&webview, "create_passphrase", json!({ "passphrase": "correct horse" })).is_ok());
+        assert_eq!(call(&webview, "list_paired_devices", json!({})), Ok(json!([])));
+
+        assert!(call(&webview, "lock_dashboard", json!({})).is_ok());
+        assert_eq!(call(&webview, "list_paired_devices", json!({})), locked);
+        assert!(call(&webview, "unlock_dashboard", json!({ "passphrase": "wrong one" })).is_err());
+        assert_eq!(call(&webview, "list_paired_devices", json!({})), locked);
+        assert!(call(&webview, "unlock_dashboard", json!({ "passphrase": "correct horse" })).is_ok());
+        assert_eq!(call(&webview, "list_paired_devices", json!({})), Ok(json!([])));
+    }
+}
