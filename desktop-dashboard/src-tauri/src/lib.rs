@@ -1,4 +1,5 @@
 mod cert;
+mod e2e;
 mod lock;
 mod pairing;
 mod persist;
@@ -263,7 +264,12 @@ fn commands<R: tauri::Runtime>(invoke: tauri::ipc::Invoke<R>) -> bool {
         set_zones,
         get_geofence_events,
         list_device_status,
-        unpair_device
+        unpair_device,
+        e2e::e2e_pairing_code,
+        e2e::e2e_pair_selftest,
+        e2e::e2e_session_selftest,
+        e2e::e2e_tcp_selftest,
+        e2e::e2e_mdns_browse_once
         ];
     handler(invoke)
 }
