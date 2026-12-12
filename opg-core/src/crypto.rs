@@ -100,6 +100,55 @@ fn directional_key(
     k
 }
 
+fn aead_seal(key: &[u8; KEY_LEN], aad: &[u8], plaintext: &[u8]) -> Result<Vec<u8>, CryptoError> {
+    let cipher = XChaCha20Poly1305::new(Key::from_slice(key));
+    let mut nonce = [0u8; NONCE_LEN];
+    OsRng.fill_bytes(&mut nonce);
+    let ct = cipher
+        .encrypt(
+            XNonce::from_slice(&nonce),
+            Payload {
+                msg: plaintext,
+                aad,
+            },
+        )
+        .map_err(|_| CryptoError::Encrypt)?;
+    let mut out = Vec::with_capacity(NONCE_LEN + ct.len());
+    out.extend_from_slice(&nonce);
+    out.extend_from_slice(&ct);
+    Ok(out)
+}
+
+fn aead_open(key: &[u8; KEY_LEN], aad: &[u8], sealed: &[u8]) -> Result<Vec<u8>, CryptoError> {
+    if sealed.len() < NONCE_LEN {
+        return Err(CryptoError::Decrypt);
+    }
+    let cipher = XChaCha20Poly1305::new(Key::from_slice(key));
+    let (nonce, ct) = sealed.split_at(NONCE_LEN);
+    cipher
+        .decrypt(XNonce::from_slice(nonce), Payload { msg: ct, aad })
+        .map_err(|_| CryptoError::Decrypt)
+}
+
+/// AEAD simetris berkunci-langsung (XChaCha20-Poly1305), untuk kanal yang
+/// kuncinya datang dari luar DH statis — mis. kanal pairing SPAKE2. Tag auth
+/// berfungsi sekaligus sebagai konfirmasi kunci.
+pub(crate) fn seal_with_key(
+    key: &[u8; KEY_LEN],
+    aad: &[u8],
+    plaintext: &[u8],
+) -> Result<Vec<u8>, CryptoError> {
+    aead_seal(key, aad, plaintext)
+}
+
+pub(crate) fn open_with_key(
+    key: &[u8; KEY_LEN],
+    aad: &[u8],
+    sealed: &[u8],
+) -> Result<Vec<u8>, CryptoError> {
+    aead_open(key, aad, sealed)
+}
+
 #[uniffi::export]
 pub fn generate_keypair() -> KeyPair {
     let secret = StaticSecret::random_from_rng(OsRng);
@@ -122,22 +171,7 @@ pub fn seal(
     let result = (|| {
         let okm = derive_okm(&sender.secret, &recipient_public)?;
         let key = directional_key(&okm, &sender.public, &recipient_public);
-        let cipher = XChaCha20Poly1305::new(Key::from_slice(&key[..]));
-        let mut nonce = [0u8; NONCE_LEN];
-        OsRng.fill_bytes(&mut nonce);
-        let ct = cipher
-            .encrypt(
-                XNonce::from_slice(&nonce),
-                Payload {
-                    msg: &plaintext,
-                    aad: &aad,
-                },
-            )
-            .map_err(|_| CryptoError::Encrypt)?;
-        let mut out = Vec::with_capacity(NONCE_LEN + ct.len());
-        out.extend_from_slice(&nonce);
-        out.extend_from_slice(&ct);
-        Ok(out)
+        aead_seal(&key, &aad, &plaintext)
     })();
     sender.secret.zeroize();
     result
@@ -157,11 +191,7 @@ pub fn open(
         }
         let okm = derive_okm(&recipient.secret, &sender_public)?;
         let key = directional_key(&okm, &sender_public, &recipient.public);
-        let cipher = XChaCha20Poly1305::new(Key::from_slice(&key[..]));
-        let (nonce, ct) = sealed.split_at(NONCE_LEN);
-        cipher
-            .decrypt(XNonce::from_slice(nonce), Payload { msg: ct, aad: &aad })
-            .map_err(|_| CryptoError::Decrypt)
+        aead_open(&key, &aad, &sealed)
     })();
     recipient.secret.zeroize();
     result

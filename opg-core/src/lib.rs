@@ -9,4 +9,7 @@ mod crypto;
 mod pairing;
 
 pub use crypto::{generate_keypair, open, seal, CryptoError, KeyPair};
-pub use pairing::generate_pairing_code;
+pub use pairing::{
+    generate_pairing_code, pair_begin, pair_exchange, pair_finish, PairedPeer,
+    PairingAwaitingIdentity, PairingError, PairingRole, PairingStarted,
+};
