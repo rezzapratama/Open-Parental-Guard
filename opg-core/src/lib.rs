@@ -7,6 +7,7 @@ uniffi::setup_scaffolding!();
 
 mod crypto;
 mod pairing;
+mod session;
 mod wire;
 
 pub use crypto::{generate_keypair, open, seal, CryptoError, KeyPair};
@@ -14,4 +15,5 @@ pub use pairing::{
     generate_pairing_code, pair_begin, pair_exchange, pair_finish, AttemptVerdict, PairedPeer,
     PairingAttempts, PairingAwaitingIdentity, PairingError, PairingRole, PairingStarted,
 };
+pub use session::{Session, SessionError};
 pub use wire::{decode_frame, encode_frame, WireError, MAX_FRAME};
