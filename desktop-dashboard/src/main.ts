@@ -1,0 +1,882 @@
+import { invoke } from "@tauri-apps/api/core";
+import { openUrl } from "@tauri-apps/plugin-opener";
+
+interface PairingInfo {
+  code: string;
+  lan_ip: string;
+  port: number;
+}
+
+interface PairedDevice {
+  token: string;
+  device_name: string;
+  paired_at: number;
+  /** Empty for a phone paired by a dashboard older than release codes: it can't be told to let go. */
+  release_code: string;
+}
+
+interface DeviceLocation {
+  lat: number;
+  lon: number;
+  accuracy_m: number;
+  time: number;
+}
+
+interface DeviceStatus {
+  token: string;
+  foreground_package: string;
+  timestamp: number;
+  usage_today_ms: number;
+  location?: DeviceLocation | null;
+  zones?: string[];
+  enforcement_tier?: string;
+  /** False when the agent's Accessibility service is off; absent from older agents. */
+  accessibility_on?: boolean | null;
+  /** Apps the Device Owner tier keeps suspended. */
+  paused_packages?: string[];
+}
+
+// docs/device-owner.md; "accessibility" (the standard setup) and older agents' "" show nothing.
+const TIER_LABELS: Record<string, string> = {
+  device_owner: "🔒 Device Owner",
+  device_owner_inactive: "Device Owner, not active: unpair and pair again",
+};
+
+interface Zone {
+  name: string;
+  lat: number;
+  lon: number;
+  radius_m: number;
+}
+
+interface GeofenceEvent {
+  token: string;
+  zone: string;
+  entered: boolean;
+  timestamp: number;
+}
+
+interface CallEntry {
+  number: string;
+  name: string;
+  kind: string;
+  time_ms: number;
+  duration_s: number;
+}
+
+interface SmsEntry {
+  address: string;
+  kind: string;
+  time_ms: number;
+}
+
+interface Contact {
+  name: string;
+  number: string;
+}
+
+interface KeywordAlert {
+  token: string;
+  keyword: string;
+  kind: string;
+  app: string;
+  address: string;
+  time_ms: number;
+}
+
+interface Comms {
+  calls: CallEntry[];
+  sms: SmsEntry[];
+  contacts: Contact[];
+}
+
+async function refreshPairingInfo() {
+  const info = await invoke<PairingInfo>("get_pairing_info");
+  const codeEl = document.querySelector("#pairing-code");
+  const addrEl = document.querySelector("#pairing-address");
+  if (codeEl) codeEl.textContent = info.code;
+  if (addrEl) addrEl.textContent = `${info.lan_ip}:${info.port}`;
+}
+
+const MS_PER_MINUTE = 60_000;
+const MS_PER_SECOND = 1_000;
+const COORD_DECIMALS = 5;
+const MAP_ZOOM = 17;
+const MAX_LAT = 90;
+const MAX_LON = 180;
+const MINUTES_PER_DAY = 1440; // the dashboard refuses more, too (sync.rs)
+const MAX_EVENTS_SHOWN = 20;
+const AUTO_REFRESH_MS = 30_000;
+
+interface LockStatus {
+  configured: boolean;
+  unlocked: boolean;
+  retry_after_secs: number;
+}
+
+// sec3. The page only shows or hides; while locked, Rust refuses every command but the lock screen's.
+const IDLE_LOCK_MS = 5 * MS_PER_MINUTE;
+const ACTIVITY_EVENTS = ["pointerdown", "pointermove", "keydown", "wheel"];
+let idleTimer: number | undefined;
+let passphraseConfigured = false;
+
+function byId<T extends HTMLElement>(id: string): T {
+  const el = document.getElementById(id);
+  if (!el) throw new Error(`#${id} missing from index.html`);
+  return el as T;
+}
+
+function dashboardShown(): boolean {
+  return !(document.querySelector("main")?.hidden ?? true);
+}
+
+async function showLockScreen() {
+  window.clearTimeout(idleTimer);
+  const status = await invoke<LockStatus>("lock_status");
+  if (status.unlocked) {
+    showDashboard();
+    return;
+  }
+  passphraseConfigured = status.configured;
+  document.querySelector("main")!.hidden = true;
+  byId("lock-screen").hidden = false;
+  byId("lock-prompt").textContent = status.configured
+    ? "Enter the dashboard passphrase."
+    : "Create a passphrase for this dashboard. It will be asked every time the dashboard opens.";
+  const confirm = byId<HTMLInputElement>("lock-confirm");
+  confirm.hidden = status.configured;
+  confirm.value = "";
+  byId("lock-submit").textContent = status.configured ? "Unlock" : "Create passphrase";
+  byId("lock-error").textContent =
+    status.retry_after_secs > 0 ? `Too many wrong passphrases. Try again in ${status.retry_after_secs} s.` : "";
+  const input = byId<HTMLInputElement>("lock-passphrase");
+  input.value = "";
+  input.focus();
+}
+
+function showDashboard() {
+  byId("lock-screen").hidden = true;
+  document.querySelector("main")!.hidden = false;
+  refreshAll();
+  resetIdleTimer();
+}
+
+function resetIdleTimer() {
+  if (!dashboardShown()) return;
+  window.clearTimeout(idleTimer);
+  idleTimer = window.setTimeout(lockNow, IDLE_LOCK_MS);
+}
+
+interface Capabilities {
+  location: boolean;
+  comms: boolean;
+  keywords: boolean;
+}
+
+interface Capability {
+  id: keyof Capabilities;
+  name: string;
+  collects: string;
+  childSees: string;
+}
+
+// sec2: every sensitive feature is listed here with what it collects and what the child sees;
+// turning one on always goes through confirmDisclosure first.
+const CAPABILITIES: Capability[] = [
+  {
+    id: "location",
+    name: "Location",
+    collects:
+      "The phone's location (GPS or network) on every sync, about every 30 seconds, plus enter/leave events for your zones.",
+    childSees:
+      "The agent's notice on the phone says you can see its location, and Android shows its own location indicator. Needs the agent app's location permission.",
+  },
+  {
+    id: "comms",
+    name: "Call & SMS log, contacts",
+    collects:
+      "Who called or texted and when, call durations, and the contact list. Never the text of a message and never call audio.",
+    childSees:
+      "The agent's notice on the phone says you can see the call & SMS log and contacts. Needs the agent app's call log, SMS and contacts permissions.",
+  },
+  {
+    id: "keywords",
+    name: "Keyword alerts",
+    collects:
+      "When a watched word is typed, shown on screen or arrives by SMS: the word, the app or SMS number, and the time. Never the surrounding text.",
+    childSees: "The agent's notice on the phone says keyword alerts are on.",
+  },
+];
+
+/** Opens [dialog]; resolves true only if its confirm button closed it (Cancel and Escape give false). */
+function askToConfirm(dialog: HTMLDialogElement): Promise<boolean> {
+  dialog.returnValue = "";
+  dialog.showModal();
+  return new Promise((resolve) =>
+    dialog.addEventListener("close", () => resolve(dialog.returnValue === "confirm"), { once: true }),
+  );
+}
+
+/** Shows the disclosure for [c]; resolves true only if the parent confirms. */
+function confirmDisclosure(c: Capability): Promise<boolean> {
+  byId("disclosure-title").textContent = `Turn on ${c.name}?`;
+  byId("disclosure-collects").textContent = c.collects;
+  byId("disclosure-child").textContent = c.childSees;
+  return askToConfirm(byId<HTMLDialogElement>("disclosure-dialog"));
+}
+
+/** Unpairing can't be undone from here, and on a Device Owner phone only a factory reset restores it. */
+function confirmUnpair(d: PairedDevice, status: DeviceStatus | undefined): Promise<boolean> {
+  byId("unpair-title").textContent = `Unpair ${d.device_name}?`;
+  const released = d.release_code !== "";
+  const rules = released
+    ? "The phone stops following your rules at its next sync"
+    : "An older dashboard paired this phone, so it keeps its last rules until it is paired again or the agent is removed";
+  // No status yet (dashboard just started, phone away): the tier is unknown, so say what would happen.
+  const tier = status?.enforcement_tier;
+  const reset = "turning that on again needs a factory reset of the phone.";
+  const deviceOwner = !released
+    ? ""
+    : tier === "device_owner"
+      ? ` It also leaves Device Owner mode, and ${reset}`
+      : !tier
+        ? ` If it is in Device Owner mode, it also leaves it, and ${reset}`
+        : "";
+  byId("unpair-text").textContent =
+    `${rules}, and its call log, alerts, location and usage history are deleted from this computer.${deviceOwner}`;
+  return askToConfirm(byId<HTMLDialogElement>("unpair-dialog"));
+}
+
+async function refreshCapabilities() {
+  const caps = await invoke<Capabilities>("get_capabilities");
+  byId("capabilities-list").replaceChildren(
+    ...CAPABILITIES.map((c) => {
+      const on = caps[c.id];
+      const li = document.createElement("li");
+      li.textContent = `${c.name}: ${on ? "on" : "off"} `;
+      const button = document.createElement("button");
+      button.textContent = on ? "Turn off" : "Turn on…";
+      button.addEventListener("click", async () => {
+        if (!on && !(await confirmDisclosure(c))) return;
+        await invoke("set_capability", { name: c.id, enabled: !on });
+        refreshCapabilities();
+      });
+      li.append(button);
+      return li;
+    }),
+  );
+}
+
+async function lockNow() {
+  // An open dialog must not stay on screen over the lock screen; closing it cancels.
+  document.querySelectorAll<HTMLDialogElement>("dialog[open]").forEach((dialog) => dialog.close());
+  // Fails only if Rust is already locked, which is where this is going anyway.
+  await invoke("lock_dashboard").catch(() => undefined);
+  await showLockScreen();
+}
+
+async function submitLockForm(event: SubmitEvent) {
+  event.preventDefault();
+  const input = byId<HTMLInputElement>("lock-passphrase");
+  const error = byId("lock-error");
+  const passphrase = input.value;
+  try {
+    if (passphraseConfigured) {
+      await invoke("unlock_dashboard", { passphrase });
+    } else {
+      if (passphrase !== byId<HTMLInputElement>("lock-confirm").value) {
+        error.textContent = "The two passphrases differ.";
+        return;
+      }
+      await invoke("create_passphrase", { passphrase });
+    }
+  } catch (e) {
+    error.textContent = String(e);
+    input.value = "";
+    return;
+  }
+  input.value = "";
+  showDashboard();
+}
+
+async function changePassphrase() {
+  const current = byId<HTMLInputElement>("passphrase-current");
+  const replacement = byId<HTMLInputElement>("passphrase-new");
+  const repeat = byId<HTMLInputElement>("passphrase-repeat");
+  const result = byId("passphrase-change-result");
+  if (replacement.value !== repeat.value) {
+    result.textContent = "The two new passphrases differ.";
+    return;
+  }
+  try {
+    await invoke("change_passphrase", { current: current.value, replacement: replacement.value });
+    result.textContent = "Passphrase changed.";
+  } catch (e) {
+    result.textContent = String(e);
+  }
+  current.value = "";
+  replacement.value = "";
+  repeat.value = "";
+}
+
+function describeStatus(status: DeviceStatus | undefined): string {
+  if (!status) return "no status yet";
+  const usageMin = Math.round(status.usage_today_ms / MS_PER_MINUTE);
+  const ageSec = Math.max(0, Math.round(Date.now() / MS_PER_SECOND - status.timestamp));
+  const loc = status.location;
+  const zones = status.zones ?? [];
+  return [
+    status.foreground_package,
+    `${usageMin}m used today`,
+    loc
+      ? `📍 ${loc.lat.toFixed(COORD_DECIMALS)}, ${loc.lon.toFixed(COORD_DECIMALS)} (±${Math.round(loc.accuracy_m)} m)`
+      : "",
+    zones.length > 0 ? `in ${zones.join(", ")}` : "",
+    TIER_LABELS[status.enforcement_tier ?? ""] ?? "",
+    status.accessibility_on === false
+      ? status.enforcement_tier === "device_owner"
+        ? "⚠️ Accessibility off: apps with a time limit are paused, websites are not blocked"
+        : "⚠️ Accessibility off: app blocking, time limits and website blocking are off"
+      : "",
+    (status.paused_packages ?? []).length > 0 ? `⏸ paused: ${(status.paused_packages ?? []).join(", ")}` : "",
+    `updated ${ageSec}s ago`,
+  ]
+    .filter((part) => part !== "")
+    .join(" — ");
+}
+
+function mapUrl(loc: DeviceLocation): string {
+  return `https://www.openstreetmap.org/?mlat=${loc.lat}&mlon=${loc.lon}#map=${MAP_ZOOM}/${loc.lat}/${loc.lon}`;
+}
+
+async function refreshDeviceList() {
+  const [devices, statuses] = await Promise.all([
+    invoke<PairedDevice[]>("list_paired_devices"),
+    invoke<DeviceStatus[]>("list_device_status"),
+  ]);
+  const listEl = document.querySelector("#device-list");
+  if (!listEl) return;
+  listEl.replaceChildren();
+  if (devices.length === 0) {
+    const li = document.createElement("li");
+    li.textContent = "No devices paired yet";
+    listEl.appendChild(li);
+    return;
+  }
+  listEl.append(
+    ...devices.map((d) => {
+      const status = statuses.find((s) => s.token === d.token);
+      const li = document.createElement("li");
+      li.textContent = `${d.device_name} — ${describeStatus(status)} `;
+      const loc = status?.location;
+      if (loc) {
+        const mapBtn = document.createElement("button");
+        mapBtn.textContent = "Map";
+        mapBtn.addEventListener("click", () => openUrl(mapUrl(loc)));
+        li.appendChild(mapBtn);
+      }
+      const unpairBtn = document.createElement("button");
+      unpairBtn.textContent = "Unpair";
+      unpairBtn.addEventListener("click", async () => {
+        if (!(await confirmUnpair(d, status))) return;
+        try {
+          await invoke("unpair_device", { token: d.token });
+        } catch (e) {
+          unpairBtn.textContent = "Unpair (failed, try again)";
+          unpairBtn.title = String(e);
+          return;
+        }
+        // Its history is gone from disk; take it off the manual-refresh views too.
+        refreshDeviceList();
+        refreshWeeklyReport();
+        refreshComms();
+      });
+      li.appendChild(unpairBtn);
+      return li;
+    }),
+  );
+}
+
+async function refreshBlockedApps() {
+  const packages = await invoke<string[]>("get_blocked_apps");
+  const listEl = document.querySelector("#blocked-apps-list");
+  if (!listEl) return;
+  listEl.replaceChildren();
+  listEl.append(
+    ...packages.map((pkg) => {
+      const li = document.createElement("li");
+      const removeBtn = document.createElement("button");
+      removeBtn.textContent = "Remove";
+      removeBtn.addEventListener("click", async () => {
+        await invoke("set_blocked_apps", { packages: packages.filter((p) => p !== pkg) });
+        refreshBlockedApps();
+      });
+      li.textContent = `${pkg} `;
+      li.appendChild(removeBtn);
+      return li;
+    }),
+  );
+}
+
+async function refreshBlockedDomains() {
+  const domains = await invoke<string[]>("get_blocked_domains");
+  const listEl = document.querySelector("#blocked-domains-list");
+  if (!listEl) return;
+  listEl.replaceChildren();
+  listEl.append(
+    ...domains.map((domain) => {
+      const li = document.createElement("li");
+      const removeBtn = document.createElement("button");
+      removeBtn.textContent = "Remove";
+      removeBtn.addEventListener("click", async () => {
+        await invoke("set_blocked_domains", { domains: domains.filter((d) => d !== domain) });
+        refreshBlockedDomains();
+      });
+      li.textContent = `${domain} `;
+      li.appendChild(removeBtn);
+      return li;
+    }),
+  );
+}
+
+interface CallRules {
+  blocked: string[];
+  allowed: string[];
+  allowed_only: boolean;
+}
+
+/** The number as typed, or null if it isn't one: digits, spaces, + ( ) - only, and at least 3 digits. */
+function phoneNumber(raw: string): string | null {
+  const n = raw.trim().replace(/\s+/g, " ");
+  return /^[+\d\s()-]+$/.test(n) && (n.match(/\d/g)?.length ?? 0) >= 3 ? n : null;
+}
+
+async function saveCallRules(rules: CallRules) {
+  await invoke("set_call_rules", { rules });
+  refreshCallRules();
+}
+
+function renderNumbers(selector: string, numbers: string[], remove: (n: string) => void) {
+  const listEl = document.querySelector(selector);
+  if (!listEl) return;
+  listEl.replaceChildren(
+    ...numbers.map((n) => {
+      const li = document.createElement("li");
+      const removeBtn = document.createElement("button");
+      removeBtn.textContent = "Remove";
+      removeBtn.addEventListener("click", () => remove(n));
+      li.textContent = `${n} `;
+      li.appendChild(removeBtn);
+      return li;
+    }),
+  );
+}
+
+async function refreshCallRules() {
+  const rules = await invoke<CallRules>("get_call_rules");
+  renderNumbers("#call-blocked-list", rules.blocked, (n) =>
+    saveCallRules({ ...rules, blocked: rules.blocked.filter((b) => b !== n) }),
+  );
+  renderNumbers("#call-allowed-list", rules.allowed, (n) =>
+    saveCallRules({ ...rules, allowed: rules.allowed.filter((a) => a !== n) }),
+  );
+  const only = document.querySelector<HTMLInputElement>("#call-allowed-only");
+  if (only) only.checked = rules.allowed_only;
+  const warning = document.querySelector<HTMLElement>("#call-allowed-warning");
+  if (warning) warning.hidden = !(rules.allowed_only && rules.allowed.length === 0);
+}
+
+async function refreshKeywords() {
+  const keywords = await invoke<string[]>("get_keywords");
+  const listEl = document.querySelector("#keywords-list");
+  if (!listEl) return;
+  listEl.replaceChildren();
+  listEl.append(
+    ...keywords.map((keyword) => {
+      const li = document.createElement("li");
+      const removeBtn = document.createElement("button");
+      removeBtn.textContent = "Remove";
+      removeBtn.addEventListener("click", async () => {
+        await invoke("set_keywords", { keywords: keywords.filter((k) => k !== keyword) });
+        refreshKeywords();
+      });
+      li.textContent = `${keyword} `;
+      li.appendChild(removeBtn);
+      return li;
+    }),
+  );
+}
+
+function describeKeywordAlert(a: KeywordAlert, who: string): string {
+  const word = `"${a.keyword}"`;
+  const what = (() => {
+    switch (a.kind) {
+      case "typed":
+        return `typed ${word} in ${a.app}`;
+      case "seen":
+        return `saw ${word} in ${a.app}`;
+      case "sms-received":
+        return `got an SMS with ${word} from ${a.address}`;
+      case "sms-sent":
+        return `sent an SMS with ${word} to ${a.address}`;
+      default:
+        return `${word} (${a.kind})`;
+    }
+  })();
+  return `${new Date(a.time_ms).toLocaleString()} — ${who} ${what}`;
+}
+
+async function refreshKeywordAlerts() {
+  const [alerts, devices] = await Promise.all([
+    invoke<KeywordAlert[]>("get_keyword_alerts"),
+    invoke<PairedDevice[]>("list_paired_devices"),
+  ]);
+  const listEl = document.querySelector("#keyword-alerts-list");
+  if (!listEl) return;
+  listEl.replaceChildren();
+  const names = new Map(devices.map((d) => [d.token, d.device_name]));
+  const recent = alerts.slice(0, MAX_EVENTS_SHOWN); // stored newest first
+  const lines =
+    recent.length === 0
+      ? ["No keyword alerts yet"]
+      : recent.map((a) => describeKeywordAlert(a, names.get(a.token) ?? "unpaired device"));
+  listEl.append(
+    ...lines.map((line) => {
+      const li = document.createElement("li");
+      li.textContent = line;
+      return li;
+    }),
+  );
+}
+
+async function refreshTimeLimits() {
+  const limits = await invoke<Record<string, number>>("get_time_limits");
+  const listEl = document.querySelector("#time-limits-list");
+  if (!listEl) return;
+  listEl.replaceChildren();
+  listEl.append(
+    ...Object.entries(limits).map(([pkg, minutes]) => {
+      const li = document.createElement("li");
+      li.textContent = `${pkg} — ${minutes} min/day `;
+      const removeBtn = document.createElement("button");
+      removeBtn.textContent = "Remove";
+      removeBtn.addEventListener("click", async () => {
+        const current = await invoke<Record<string, number>>("get_time_limits");
+        delete current[pkg];
+        // A failed save leaves the limit listed: the refresh shows what the phone gets.
+        await invoke("set_time_limits", { limits: current }).finally(refreshTimeLimits);
+      });
+      li.appendChild(removeBtn);
+      return li;
+    }),
+  );
+}
+
+async function refreshZones() {
+  const zones = await invoke<Zone[]>("get_zones");
+  const listEl = document.querySelector("#zones-list");
+  if (!listEl) return;
+  listEl.replaceChildren();
+  listEl.append(
+    ...zones.map((zone) => {
+      const li = document.createElement("li");
+      li.textContent = `${zone.name} — ${zone.lat.toFixed(COORD_DECIMALS)}, ${zone.lon.toFixed(COORD_DECIMALS)}, radius ${zone.radius_m} m `;
+      const removeBtn = document.createElement("button");
+      removeBtn.textContent = "Remove";
+      removeBtn.addEventListener("click", async () => {
+        await invoke("set_zones", { zones: zones.filter((z) => z.name !== zone.name) });
+        refreshZones();
+      });
+      li.appendChild(removeBtn);
+      return li;
+    }),
+  );
+}
+
+async function refreshGeofenceEvents() {
+  const [events, devices] = await Promise.all([
+    invoke<GeofenceEvent[]>("get_geofence_events"),
+    invoke<PairedDevice[]>("list_paired_devices"),
+  ]);
+  const listEl = document.querySelector("#geofence-events-list");
+  if (!listEl) return;
+  listEl.replaceChildren();
+  const names = new Map(devices.map((d) => [d.token, d.device_name]));
+  const recent = events.slice(-MAX_EVENTS_SHOWN).reverse(); // newest first
+  if (recent.length === 0) {
+    const li = document.createElement("li");
+    li.textContent = "No geofence events yet";
+    listEl.appendChild(li);
+    return;
+  }
+  listEl.append(
+    ...recent.map((e) => {
+      const li = document.createElement("li");
+      const when = new Date(e.timestamp * MS_PER_SECOND).toLocaleString();
+      const who = names.get(e.token) ?? "unpaired device";
+      li.textContent = `${when} — ${who} ${e.entered ? "entered" : "left"} ${e.zone}`;
+      return li;
+    }),
+  );
+}
+
+const MINUTES_PER_HOUR = 60;
+const MAX_REPORT_APPS = 12;
+
+type WeeklyUsage = Record<string, number>;
+
+function formatHm(ms: number): string {
+  const min = Math.round(ms / MS_PER_MINUTE);
+  const h = Math.floor(min / MINUTES_PER_HOUR);
+  const m = min % MINUTES_PER_HOUR;
+  return h > 0 ? `${h}h ${m}m` : `${m}m`;
+}
+
+function renderDeviceReport(name: string, weekly: WeeklyUsage): HTMLElement[] {
+  const heading = document.createElement("h3");
+  heading.textContent = name;
+  const apps = Object.entries(weekly)
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, MAX_REPORT_APPS);
+  if (apps.length === 0) {
+    const empty = document.createElement("p");
+    empty.textContent = "No activity recorded yet";
+    return [heading, empty];
+  }
+  const list = document.createElement("ul");
+  list.append(
+    ...apps.map(([pkg, ms]) => {
+      const li = document.createElement("li");
+      li.textContent = `${pkg} — ${formatHm(ms)}`;
+      return li;
+    }),
+  );
+  return [heading, list];
+}
+
+/** Fills `selector` with one rendered block per paired device, or a placeholder. */
+async function renderPerDevice(selector: string, render: (d: PairedDevice) => Promise<HTMLElement[]>) {
+  const container = document.querySelector(selector);
+  if (!container) return;
+  const devices = await invoke<PairedDevice[]>("list_paired_devices");
+  const blocks = await Promise.all(devices.map(render));
+  container.replaceChildren();
+  if (devices.length === 0) {
+    const empty = document.createElement("p");
+    empty.textContent = "No devices paired yet";
+    container.appendChild(empty);
+    return;
+  }
+  container.append(...blocks.flat());
+}
+
+async function refreshWeeklyReport() {
+  await renderPerDevice("#weekly-report", (d) =>
+    invoke<WeeklyUsage>("get_weekly_report", { token: d.token }).then((weekly) =>
+      renderDeviceReport(d.device_name, weekly),
+    ),
+  );
+}
+
+const SECONDS_PER_MINUTE = 60;
+
+function describeCall(c: CallEntry): string {
+  const who = c.name ? `${c.name} ${c.number}` : c.number || "unknown number";
+  const minutes = Math.floor(c.duration_s / SECONDS_PER_MINUTE);
+  const length = c.duration_s > 0 ? `, ${minutes}m ${c.duration_s % SECONDS_PER_MINUTE}s` : "";
+  return `${new Date(c.time_ms).toLocaleString()} — ${c.kind} ${who}${length}`;
+}
+
+function describeSms(s: SmsEntry): string {
+  const direction = s.kind === "sent" ? "to" : "from";
+  return `${new Date(s.time_ms).toLocaleString()} — ${s.kind} ${direction} ${s.address}`;
+}
+
+/** Collapsed by default, so a long log or contact list doesn't bury the page. */
+function detailsList(title: string, lines: string[]): HTMLElement {
+  const details = document.createElement("details");
+  const summary = document.createElement("summary");
+  summary.textContent = `${title} (${lines.length})`;
+  const list = document.createElement("ul");
+  list.append(
+    ...lines.map((line) => {
+      const li = document.createElement("li");
+      li.textContent = line;
+      return li;
+    }),
+  );
+  details.append(summary, list);
+  return details;
+}
+
+function renderComms(name: string, comms: Comms): HTMLElement[] {
+  const heading = document.createElement("h3");
+  heading.textContent = name;
+  return [
+    heading,
+    detailsList("Calls", comms.calls.map(describeCall)),
+    detailsList("SMS", comms.sms.map(describeSms)),
+    detailsList("Contacts", comms.contacts.map((c) => `${c.name} — ${c.number}`)),
+  ];
+}
+
+async function refreshComms() {
+  await renderPerDevice("#comms-report", (d) =>
+    invoke<Comms>("get_comms", { token: d.token }).then((comms) => renderComms(d.device_name, comms)),
+  );
+}
+
+function refreshAll() {
+  refreshPairingInfo();
+  refreshDeviceList();
+  refreshCapabilities();
+  refreshBlockedApps();
+  refreshBlockedDomains();
+  refreshKeywords();
+  refreshKeywordAlerts();
+  refreshCallRules();
+  refreshTimeLimits();
+  refreshZones();
+  refreshGeofenceEvents();
+  refreshWeeklyReport();
+  // Manual refresh only, like the weekly report: re-rendering would close
+  // whichever list the parent has open.
+  refreshComms();
+}
+
+// A change the dashboard could not save is refused there and stays out of force:
+// say so, whichever form it came from, instead of failing silently.
+window.addEventListener("unhandledrejection", (e) => {
+  const banner = byId("save-error");
+  banner.textContent = String(e.reason);
+  banner.hidden = false;
+  setTimeout(() => (banner.hidden = true), 10_000);
+});
+
+window.addEventListener("DOMContentLoaded", () => {
+  showLockScreen();
+  byId<HTMLFormElement>("lock-form").addEventListener("submit", submitLockForm);
+  byId("lock-btn").addEventListener("click", lockNow);
+  byId("passphrase-change-btn").addEventListener("click", changePassphrase);
+  for (const name of ACTIVITY_EVENTS) document.addEventListener(name, resetIdleTimer, { passive: true });
+  document.querySelector("#refresh-btn")?.addEventListener("click", refreshAll);
+  // Location, geofence events and keyword alerts change with every device sync; keep them live.
+  setInterval(() => {
+    if (!dashboardShown()) return;
+    refreshDeviceList();
+    refreshGeofenceEvents();
+    refreshKeywordAlerts();
+  }, AUTO_REFRESH_MS);
+  document.querySelector("#zone-add-btn")?.addEventListener("click", async () => {
+    const nameInput = document.querySelector<HTMLInputElement>("#zone-name-input");
+    const latInput = document.querySelector<HTMLInputElement>("#zone-lat-input");
+    const lonInput = document.querySelector<HTMLInputElement>("#zone-lon-input");
+    const radiusInput = document.querySelector<HTMLInputElement>("#zone-radius-input");
+    if (!nameInput || !latInput || !lonInput || !radiusInput) return;
+    const name = nameInput.value.trim();
+    // valueAsNumber is NaN for an empty field and NaN fails every comparison,
+    // so a blank coordinate is rejected instead of silently becoming 0.
+    const lat = latInput.valueAsNumber;
+    const lon = lonInput.valueAsNumber;
+    const radius = radiusInput.valueAsNumber;
+    const valid = name !== "" && Math.abs(lat) <= MAX_LAT && Math.abs(lon) <= MAX_LON && radius > 0;
+    if (!valid) return;
+    const current = await invoke<Zone[]>("get_zones");
+    // Zones are identified by name, so re-adding a name moves that zone.
+    const zones = [...current.filter((z) => z.name !== name), { name, lat, lon, radius_m: radius }];
+    await invoke("set_zones", { zones });
+    nameInput.value = "";
+    latInput.value = "";
+    lonInput.value = "";
+    radiusInput.value = "";
+    refreshZones();
+  });
+  document.querySelector("#block-app-add-btn")?.addEventListener("click", async () => {
+    const input = document.querySelector<HTMLInputElement>("#block-app-input");
+    if (!input) return;
+    const pkg = input.value.trim();
+    if (!pkg) return;
+    const current = await invoke<string[]>("get_blocked_apps");
+    if (!current.includes(pkg)) {
+      await invoke("set_blocked_apps", { packages: [...current, pkg] });
+    }
+    input.value = "";
+    refreshBlockedApps();
+  });
+  document.querySelector("#block-domain-add-btn")?.addEventListener("click", async () => {
+    const input = document.querySelector<HTMLInputElement>("#block-domain-input");
+    if (!input) return;
+    const raw = input.value.trim().toLowerCase();
+    const domain = raw.startsWith("www.") ? raw.slice("www.".length) : raw;
+    if (!domain) return;
+    const current = await invoke<string[]>("get_blocked_domains");
+    if (!current.includes(domain)) {
+      await invoke("set_blocked_domains", { domains: [...current, domain] });
+    }
+    input.value = "";
+    refreshBlockedDomains();
+  });
+  document.querySelector("#keyword-add-btn")?.addEventListener("click", async () => {
+    const input = document.querySelector<HTMLInputElement>("#keyword-input");
+    if (!input) return;
+    // Case and spacing don't matter to the phone's matcher, so store one form and catch duplicates.
+    const keyword = input.value.trim().replace(/\s+/g, " ").toLowerCase();
+    if (!keyword) return;
+    const current = await invoke<string[]>("get_keywords");
+    if (!current.includes(keyword)) {
+      await invoke("set_keywords", { keywords: [...current, keyword] });
+    }
+    input.value = "";
+    refreshKeywords();
+  });
+  for (const [buttonSel, inputSel, list] of [
+    ["#call-block-btn", "#call-blocked-input", "blocked"],
+    ["#call-allow-btn", "#call-allowed-input", "allowed"],
+  ] as const) {
+    const input = document.querySelector<HTMLInputElement>(inputSel);
+    input?.addEventListener("input", () => input.setCustomValidity(""));
+    document.querySelector(buttonSel)?.addEventListener("click", async () => {
+      if (!input) return;
+      const number = phoneNumber(input.value);
+      if (!number) {
+        input.setCustomValidity("Enter a phone number: digits, spaces, +, (, ) and - only");
+        input.reportValidity();
+        return;
+      }
+      const rules = await invoke<CallRules>("get_call_rules");
+      if (!rules[list].includes(number)) await saveCallRules({ ...rules, [list]: [...rules[list], number] });
+      input.value = "";
+    });
+  }
+  document.querySelector<HTMLInputElement>("#call-allowed-only")?.addEventListener("change", async (e) => {
+    const rules = await invoke<CallRules>("get_call_rules");
+    await saveCallRules({ ...rules, allowed_only: (e.target as HTMLInputElement).checked });
+  });
+  const pkgInput = document.querySelector<HTMLInputElement>("#time-limit-pkg-input");
+  const minInput = document.querySelector<HTMLInputElement>("#time-limit-min-input");
+  for (const input of [pkgInput, minInput]) input?.addEventListener("input", () => input.setCustomValidity(""));
+  document.querySelector("#time-limit-add-btn")?.addEventListener("click", async () => {
+    if (!pkgInput || !minInput) return;
+    const refuse = (input: HTMLInputElement, message: string) => {
+      input.setCustomValidity(message);
+      input.reportValidity();
+    };
+    const pkg = pkgInput.value.trim();
+    // valueAsNumber is NaN for an empty field; Number("") would be 0, a whole-day block nobody chose.
+    const minutes = minInput.valueAsNumber;
+    if (!pkg) return refuse(pkgInput, "Enter the app's package name, e.g. com.instagram.android");
+    // Whole minutes within a day: 0.4 would round to a whole-day block, and a huge number overflows the phone's Int.
+    if (!Number.isInteger(minutes) || minutes < 0 || minutes > MINUTES_PER_DAY) {
+      return refuse(minInput, `Enter whole minutes per day, 0 to ${MINUTES_PER_DAY} (0 blocks the app all day)`);
+    }
+    const current = await invoke<Record<string, number>>("get_time_limits");
+    try {
+      await invoke("set_time_limits", { limits: { ...current, [pkg]: minutes } });
+    } catch (e) {
+      return refuse(minInput, String(e));
+    }
+    pkgInput.value = "";
+    minInput.value = "";
+    refreshTimeLimits();
+  });
+});

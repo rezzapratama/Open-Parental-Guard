@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="stylesheet" href="/src/styles.css" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Open Parental Guard — Dashboard</title>
+    <script type="module" src="/src/main.ts" defer></script>
+  </head>
+
+  <body>
+    <section id="lock-screen" class="container" hidden>
+      <h1>Open Parental Guard</h1>
+      <form id="lock-form">
+        <p id="lock-prompt"></p>
+        <p>
+          <input id="lock-passphrase" type="password" autocomplete="current-password" placeholder="passphrase" aria-label="Passphrase" />
+          <input id="lock-confirm" type="password" autocomplete="new-password" placeholder="repeat the passphrase" aria-label="Repeat the passphrase" hidden />
+          <button id="lock-submit" type="submit">Unlock</button>
+        </p>
+      </form>
+      <p id="lock-error" role="alert"></p>
+      <p>Forgot it? See "Dashboard passphrase" in the dashboard's README.</p>
+    </section>
+
+    <main class="container" hidden>
+      <h1>Open Parental Guard</h1>
+      <p id="save-error" role="alert" hidden></p>
+      <p>
+        On the Android device, open the agent app and enter:
+      </p>
+      <p>
+        Address: <strong id="pairing-address">...</strong><br />
+        Code: <strong id="pairing-code">...</strong>
+      </p>
+      <button id="refresh-btn">Refresh</button>
+      <button id="lock-btn">Lock</button>
+
+      <h2>Paired devices</h2>
+      <ul id="device-list"></ul>
+      <p>
+        Optional Device Owner mode makes the agent impossible to uninstall or force-stop on the
+        child's phone; it needs a freshly reset phone (see docs/device-owner.md). Unpairing a phone
+        releases it.
+      </p>
+
+      <h2>Monitoring features</h2>
+      <p>
+        Location, the call &amp; SMS log and keyword alerts stay off until you turn them on here.
+        The child's phone always shows a notice listing the ones that are on.
+      </p>
+      <ul id="capabilities-list"></ul>
+      <dialog id="disclosure-dialog" aria-labelledby="disclosure-title">
+        <form method="dialog">
+          <h2 id="disclosure-title"></h2>
+          <p><strong>What this collects:</strong> <span id="disclosure-collects"></span></p>
+          <p><strong>What the child sees:</strong> <span id="disclosure-child"></span></p>
+          <p>
+            <button value="cancel">Cancel</button>
+            <button id="disclosure-confirm" value="confirm">Turn on</button>
+          </p>
+        </form>
+      </dialog>
+
+      <dialog id="unpair-dialog" aria-labelledby="unpair-title">
+        <form method="dialog">
+          <h2 id="unpair-title"></h2>
+          <p id="unpair-text"></p>
+          <p>
+            <button value="cancel">Cancel</button>
+            <button value="confirm">Unpair</button>
+          </p>
+        </form>
+      </dialog>
+
+      <h2>Blocked apps</h2>
+      <p>
+        <input id="block-app-input" type="text" placeholder="e.g. com.example.app" />
+        <button id="block-app-add-btn">Block</button>
+      </p>
+      <ul id="blocked-apps-list"></ul>
+
+      <h2>Blocked websites</h2>
+      <p>
+        <input id="block-domain-input" type="text" placeholder="e.g. example.com" />
+        <button id="block-domain-add-btn">Block</button>
+      </p>
+      <ul id="blocked-domains-list"></ul>
+
+      <h2>Keyword alerts</h2>
+      <p>
+        Get an alert when one of these words or phrases is typed, shown on screen or in an SMS on the
+        child's phone. Matched on the phone: only the word, the app or SMS number and the time come
+        here, never the text. Whole words only; case and accents are ignored. SMS needs the agent's
+        SMS permission.
+      </p>
+      <p>
+        <input id="keyword-input" type="text" placeholder="e.g. judi online" />
+        <button id="keyword-add-btn">Watch</button>
+      </p>
+      <ul id="keywords-list"></ul>
+      <h3>Recent alerts</h3>
+      <ul id="keyword-alerts-list"></ul>
+
+      <h2>Incoming calls</h2>
+      <p>
+        Reject calls from some numbers, or let only listed numbers ring. Enforced on the phone once
+        the agent app is allowed to screen calls (a button in the agent app). A rejected call shows
+        as "blocked" in the call log. Outgoing calls, emergency calls included, are never touched.
+      </p>
+      <p>
+        <input id="call-blocked-input" type="tel" placeholder="e.g. +62 812 3456 7890" />
+        <button id="call-block-btn">Block</button>
+      </p>
+      <ul id="call-blocked-list"></ul>
+      <p>
+        <label>
+          <input id="call-allowed-only" type="checkbox" />
+          Only these numbers may call (hidden numbers are rejected too)
+        </label>
+      </p>
+      <p>
+        <input id="call-allowed-input" type="tel" placeholder="e.g. +62 812 3456 7890" />
+        <button id="call-allow-btn">Allow</button>
+      </p>
+      <ul id="call-allowed-list"></ul>
+      <p id="call-allowed-warning" hidden>No number is allowed yet: every incoming call is rejected.</p>
+
+      <h2>Daily time limits</h2>
+      <p>
+        <input id="time-limit-pkg-input" type="text" placeholder="e.g. com.instagram.android" />
+        <input id="time-limit-min-input" type="number" min="0" max="1440" step="1" placeholder="minutes/day" />
+        <button id="time-limit-add-btn">Set limit</button>
+      </p>
+      <ul id="time-limits-list"></ul>
+
+      <h2>Geofence zones</h2>
+      <p>
+        <input id="zone-name-input" type="text" placeholder="name (e.g. School)" />
+        <input id="zone-lat-input" type="number" step="any" placeholder="latitude" />
+        <input id="zone-lon-input" type="number" step="any" placeholder="longitude" />
+        <input id="zone-radius-input" type="number" min="1" placeholder="radius (m)" />
+        <button id="zone-add-btn">Add zone</button>
+      </p>
+      <ul id="zones-list"></ul>
+
+      <h2>Geofence events</h2>
+      <ul id="geofence-events-list"></ul>
+
+      <h2>Weekly activity</h2>
+      <div id="weekly-report"></div>
+
+      <h2>Calls, SMS and contacts</h2>
+      <p>Who and when only. Message text never leaves the phone.</p>
+      <div id="comms-report"></div>
+
+      <h2>Dashboard passphrase</h2>
+      <p>Asked every time the dashboard opens and after 5 minutes without use.</p>
+      <p>
+        <input id="passphrase-current" type="password" autocomplete="current-password" placeholder="current passphrase" aria-label="Current passphrase" />
+        <input id="passphrase-new" type="password" autocomplete="new-password" placeholder="new passphrase" aria-label="New passphrase" />
+        <input id="passphrase-repeat" type="password" autocomplete="new-password" placeholder="repeat new passphrase" aria-label="Repeat the new passphrase" />
+        <button id="passphrase-change-btn">Change</button>
+      </p>
+      <p id="passphrase-change-result" role="status"></p>
+    </main>
+  </body>
+</html>

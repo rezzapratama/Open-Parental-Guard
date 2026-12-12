@@ -1,0 +1,120 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- Screen time / app usage (user grants "Usage Access" manually in Settings) -->
+    <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS"
+        tools:ignore="ProtectedPermissions"
+        xmlns:tools="http://schemas.android.com/tools" />
+    <!-- LAN sync with the parent dashboard -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Location reporting + dashboard-side geofencing. Background is required
+         ("Allow all the time"): the sync FGS is not location-typed, so it does not
+         get while-in-use location access on its own. -->
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
+    <!-- Call log, SMS log and contacts for the parent: metadata only, message text is
+         never read (CommsReader). READ_SMS implies a telephony requirement that stores
+         filter on; it is optional, so Wi-Fi-only tablets stay supported. -->
+    <uses-permission android:name="android.permission.READ_CALL_LOG" />
+    <uses-permission android:name="android.permission.READ_SMS" />
+    <uses-permission android:name="android.permission.READ_CONTACTS" />
+    <uses-feature android:name="android.hardware.telephony" android:required="false" />
+
+    <!-- DeviceOwnerTier looks up the app that turns Accessibility on, to never suspend it. -->
+    <queries>
+        <intent>
+            <action android:name="android.settings.ACCESSIBILITY_SETTINGS" />
+        </intent>
+    </queries>
+    <!-- Enabled accessibility services are auto-rebound by the system after reboot, and
+         AppMonitorAccessibilityService.onServiceConnected restarts the sync foreground
+         service (verified on emulator, API 35). BootReceiver starts it as well, for a
+         phone rebooted with Accessibility off. -->
+
+    <!-- sec1: sync is HTTPS to the dashboard's self-signed cert, pinned on the phone
+         (TlsPinning), so cleartext is off; targetSdk 28+ blocks http:// by default. -->
+    <application
+        android:label="Open Parental Guard Agent"
+        android:usesCleartextTraffic="false"
+        android:allowBackup="false">
+
+        <activity
+            android:name=".MainActivity"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!-- Detects the foreground app to enforce screen-time / app-block rules.
+             User must enable this manually in Settings > Accessibility. -->
+        <service
+            android:name=".service.AppMonitorAccessibilityService"
+            android:exported="false"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/accessibility_service_config" />
+        </service>
+
+        <!-- Device Owner tier (enf3, opt-in): the component `dpm set-device-owner` names. -->
+        <receiver
+            android:name=".service.GuardAdminReceiver"
+            android:exported="true"
+            android:permission="android.permission.BIND_DEVICE_ADMIN">
+            <meta-data
+                android:name="android.app.device_admin"
+                android:resource="@xml/device_admin" />
+            <intent-filter>
+                <action android:name="android.app.action.DEVICE_ADMIN_ENABLED" />
+            </intent-filter>
+        </receiver>
+
+        <!-- Rejects incoming calls the parent's call rules don't allow. Bound by Telecom
+             only while this app holds the call-screening role (MainActivity asks). -->
+        <service
+            android:name=".service.CallGuardService"
+            android:exported="true"
+            android:permission="android.permission.BIND_SCREENING_SERVICE">
+            <intent-filter>
+                <action android:name="android.telecom.CallScreeningService" />
+            </intent-filter>
+        </service>
+
+        <!-- Keeps SyncClient's status/rules/location polling alive while backgrounded.
+             specialUse, not dataSync: Android 15 caps dataSync at 6 h per 24 h, after
+             which every restart of this service threw and crashed the process (taking
+             the enforcing accessibility service down with it). Distribution is
+             GitHub-only, so Play's specialUse review does not apply. -->
+        <service
+            android:name=".service.SyncForegroundService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Parental control: continuous status, rule and location sync with the parent's dashboard" />
+        </service>
+
+        <!-- Not exported: both broadcasts come from the system, which may reach it anyway. -->
+        <receiver
+            android:name=".service.BootReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+
+    </application>
+</manifest>
