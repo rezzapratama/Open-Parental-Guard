@@ -23,10 +23,22 @@ mod tests {
 
     #[test]
     fn selalu_enam_digit() {
+        let mut saw_leading_zero = false;
         for _ in 0..2_000 {
             let kode = generate_pairing_code();
             assert_eq!(kode.len(), 6, "kode = {kode}");
             assert!(kode.chars().all(|c| c.is_ascii_digit()), "kode = {kode}");
+            // kontrak {n:06}: nilai tetap <= 999_999, nol-depan dipertahankan.
+            let v: u32 = kode.parse().expect("kode numerik");
+            assert!(v <= 999_999, "kode = {kode}");
+            if kode.starts_with('0') {
+                saw_leading_zero = true;
+            }
         }
+        // ~90% peluang per iterasi → praktis pasti; menjaga {n:06} tak diganti to_string().
+        assert!(
+            saw_leading_zero,
+            "kode nol-depan tak pernah muncul dalam 2000 iterasi"
+        );
     }
 }
