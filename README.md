@@ -4,7 +4,7 @@
 Berjalan di Android, desktop (Windows/macOS/Linux), dan nanti iOS — antarmuka utama bahasa Indonesia.
 
 [![Lisensi: MPL-2.0](https://img.shields.io/badge/lisensi-MPL--2.0-brightgreen.svg)](LICENSE)
-[![Core CI](https://github.com/rezzapratama/pagari-saja/actions/workflows/core-ci.yml/badge.svg)](../../actions/workflows/core-ci.yml)
+[![Core CI](https://github.com/rezzapratama/Open-Parental-Guard/actions/workflows/core-ci.yml/badge.svg)](../../actions/workflows/core-ci.yml)
 
 > **Status:** pra-rilis / aktif dibangun. Belum untuk produksi. Lihat [Status & keterbatasan](#status--keterbatasan).
 
