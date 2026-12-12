@@ -139,6 +139,7 @@ Status: ✅ Selesai · 🔄 Proses · ⬜ Belum (rencana) · ⚠️ Terbatas · 
 ## 8. Urutan modul (build order, per modul: selesai + teruji dulu)
 
 - **M0 — Scaffold inti Rust + UniFFI.** `opg-core` + binding Kotlin, build Android & desktop hijau. TDD unit crypto/pairing.
+  - Status M2 T2: 🔄 Binding Kotlin UniFFI dibuktikan terpanggil dari Android — `uniffi.opg_core` + `E2EPairing.kt` + unit test JVM (`generate_pairing_code` → 6 digit, seal/open round-trip) hijau lewat `testDebugUnitTest` memakai dylib host. ⚠️ Terbatas: `.so` per-ABI Android (aarch64/armv7/x86_64) belum dibuild — butuh NDK + `cmdline-tools`/`cargo-ndk` yang belum terpasang; APK on-device & test instrumented tertunda sampai pipeline NDK siap.
 - **M1 — Pairing + transport LAN + E2E.** Anak↔ortu di satu Wi-Fi, terenkripsi. (Setara MVP lama, tapi di core.)
 - **M2 — Policy engine + enforcement Android** (blok app, downtime, batas waktu) pakai shim Kotlin + Accessibility/UsageStats.
 - **M3 — Storage + laporan** (SQLCipher, laporan harian/mingguan 30 hari, baterai).
