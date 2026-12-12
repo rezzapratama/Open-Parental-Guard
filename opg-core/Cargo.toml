@@ -12,7 +12,10 @@ crate-type = ["lib", "cdylib"]
 [dependencies]
 uniffi = { version = "0.28", features = ["cli"] }
 x25519-dalek = { version = "2", features = ["static_secrets"] }
-chacha20poly1305 = "0.10"
+chacha20poly1305 = { version = "0.10", features = ["alloc"] }
+hkdf = "0.12"
+sha2 = "0.10"
+zeroize = "1"
 rand = "0.8"
 thiserror = "1"
 
