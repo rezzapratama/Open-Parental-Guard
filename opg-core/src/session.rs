@@ -1,6 +1,8 @@
 //! Sesi E2E anak↔ortu di atas `seal`/`open`. Layer inilah (jawaban K3 review)
-//! yang mengikat **identitas pengirim + counter + timestamp** ke AAD dan
-//! menegakkan **anti-replay**. Murni & tanpa I/O: pesan = `ctr(8) || ts(8) ||
+//! yang mengikat **session_id epoch + identitas pengirim + counter + timestamp**
+//! ke AAD. Anti-replay ditegakkan oleh **counter strict-increasing** (per epoch);
+//! `ts` diautentikasi di AAD (anti-tamper + hook kesegaran mendatang) tetapi
+//! belum dicek jendela waktunya. Murni & tanpa I/O: pesan = `ctr(8) || ts(8) ||
 //! sealed`; framing untuk TCP ditangani `wire`/`opg-net`.
 //!
 //! Catatan: anti-replay bersifat *strict-increasing* (ctr harus naik). Frame
@@ -8,6 +10,7 @@
 //! jendela toleransi bisa ditambah bila transport tak-terurut dipakai nanti.
 
 use crate::crypto::{open, seal, KeyPair};
+use rand::rngs::OsRng;
 use rand::RngCore;
 use sha2::{Digest, Sha256};
 
@@ -19,7 +22,7 @@ const META_LEN: usize = 16; // ctr(8) + ts(8)
 /// Nonce establish sesi: 16 byte acak, dikirim sekali per koneksi.
 pub fn session_nonce() -> [u8; SID_LEN] {
     let mut n = [0u8; SID_LEN];
-    rand::thread_rng().fill_bytes(&mut n);
+    OsRng.fill_bytes(&mut n);
     n
 }
 

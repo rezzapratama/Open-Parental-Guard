@@ -26,7 +26,7 @@ pub fn parse_txt(props: &[(String, String)]) -> Option<u16> {
     for (k, val) in props {
         match k.as_str() {
             TXT_VERSION_KEY => version = Some(val.as_str()),
-            TXT_PORT_KEY => port = val.parse::<u16>().ok(),
+            TXT_PORT_KEY => port = val.parse::<u16>().ok().filter(|&p| p != 0),
             _ => {}
         }
     }
@@ -66,6 +66,12 @@ mod tests {
             ("port".to_string(), "bukan-angka".to_string()),
         ];
         assert_eq!(parse_txt(&bad_port), None);
+        // Port 0 tak bisa disambungi → ditolak.
+        let zero_port = vec![
+            ("v".to_string(), "1".to_string()),
+            ("port".to_string(), "0".to_string()),
+        ];
+        assert_eq!(parse_txt(&zero_port), None);
     }
 
     #[test]
