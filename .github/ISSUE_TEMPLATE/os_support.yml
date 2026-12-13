@@ -1,0 +1,44 @@
+name: "📱 Dukungan OS / Hasil Uji Perangkat"
+description: "Laporkan hasil uji di OS/perangkat tertentu, atau minta dukungan OS baru"
+labels: ["os-support", "triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Uji di berbagai versi OS sangat membantu, apalagi untuk fitur izin sistem (autostart, background service, AccessibilityService, MediaProjection).
+  - type: dropdown
+    id: os
+    attributes:
+      label: Sistem operasi
+      options:
+        - Android
+        - iOS
+        - Windows
+        - macOS
+        - Linux
+    validations:
+      required: true
+  - type: input
+    id: os-version
+    attributes:
+      label: Versi OS
+      placeholder: "mis. Android 15 / Windows 11 23H2"
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Perangkat / distribusi
+      placeholder: "mis. Pixel 7, Xiaomi Redmi Note 12, Ubuntu 24.04"
+  - type: textarea
+    id: result
+    attributes:
+      label: Apa yang diuji & hasilnya
+      description: Fitur apa yang kamu coba, mana yang jalan, mana yang gagal?
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: Catatan izin / perilaku khusus OS
+      description: "mis. harus aktifkan Accessibility manual, OEM membatasi background, dll."
