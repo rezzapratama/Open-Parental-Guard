@@ -1,0 +1,186 @@
+package org.openparentalguard.agent.sync
+
+import org.json.JSONArray
+import org.json.JSONException
+import org.json.JSONObject
+
+/**
+ * Wire format for /status (push) and /rules (pull). Pure — no Android framework
+ * dependencies — so it is covered by JVM unit tests (ProtocolTest). Replaces the
+ * earlier hand-rolled string building + regex parsing.
+ */
+/** A device location fix as reported in /status. Pure, so it lives with the wire format. */
+data class LocationFix(val lat: Double, val lon: Double, val accuracyM: Double, val timeSec: Long)
+
+/** One call-log row: who, when, how long. Never audio. */
+data class CallEntry(val number: String, val name: String, val kind: String, val timeMs: Long, val durationSec: Long)
+
+/** One SMS row. Deliberately has no field for the message text. */
+data class SmsEntry(val address: String, val kind: String, val timeMs: Long)
+
+data class Contact(val name: String, val number: String)
+
+data class CommsSnapshot(val calls: List<CallEntry>, val sms: List<SmsEntry>, val contacts: List<Contact>)
+
+/**
+ * A watched word the phone found: which word, how (one of the KIND_ values), in
+ * which app or SMS conversation, and when. Deliberately has no field for the text
+ * around it.
+ */
+data class KeywordAlert(val keyword: String, val kind: String, val app: String, val address: String, val timeMs: Long) {
+    companion object {
+        const val KIND_TYPED = "typed"
+        const val KIND_SEEN = "seen"
+        const val KIND_SMS_RECEIVED = "sms-received"
+        const val KIND_SMS_SENT = "sms-sent"
+    }
+}
+
+/** Incoming-call rules: numbers to reject, and whether only the allowed ones may call. */
+data class CallRules(
+    val blocked: Set<String> = emptySet(),
+    val allowed: Set<String> = emptySet(),
+    val allowedOnly: Boolean = false,
+)
+
+/** sec2: monitoring the parent turned on in the dashboard. Off unless the dashboard says on. */
+data class Capabilities(
+    val location: Boolean = false,
+    val comms: Boolean = false,
+    val keywords: Boolean = false,
+)
+
+object SyncProtocol {
+    fun statusBody(
+        token: String,
+        foregroundPackage: String,
+        timestampSec: Long,
+        usageTodayMs: Long,
+        weeklyUsage: Map<String, Long>,
+        location: LocationFix? = null,
+        comms: CommsSnapshot? = null,
+        keywordAlerts: List<KeywordAlert> = emptyList(),
+        enforcementTier: String = DeviceOwnerTier.ACCESSIBILITY,
+        accessibilityOn: Boolean = true,
+        pausedPackages: Set<String> = emptySet(),
+    ): String {
+        val weekly = JSONObject()
+        for ((pkg, ms) in weeklyUsage) weekly.put(pkg, ms)
+        val body = JSONObject()
+            .put("token", token)
+            .put("foreground_package", foregroundPackage)
+            .put("timestamp", timestampSec)
+            .put("usage_today_ms", usageTodayMs)
+            .put("weekly_usage", weekly)
+            .put("enforcement_tier", enforcementTier)
+            // Off means blocking and limits stopped (or, as device owner, apps with a limit paused).
+            .put("accessibility_on", accessibilityOn)
+            .put("paused_packages", JSONArray(pausedPackages.sorted()))
+        // Omitted (not null) when there is no fix yet, e.g. location not granted.
+        if (location != null) {
+            body.put(
+                "location",
+                JSONObject()
+                    .put("lat", location.lat)
+                    .put("lon", location.lon)
+                    .put("accuracy_m", location.accuracyM)
+                    .put("time", location.timeSec),
+            )
+        }
+        // Only on the pushes that carry it (see SyncClient); absent = nothing new.
+        if (comms != null) body.put("comms", commsJson(comms))
+        if (keywordAlerts.isNotEmpty()) body.put("keyword_alerts", keywordAlertsJson(keywordAlerts))
+        return body.toString()
+    }
+
+    /** Also the on-phone storage format of the queue of alerts not yet delivered. */
+    fun keywordAlertsJson(alerts: List<KeywordAlert>): JSONArray = JSONArray(
+        alerts.map {
+            JSONObject().put("keyword", it.keyword).put("kind", it.kind).put("app", it.app)
+                .put("address", it.address).put("time_ms", it.timeMs)
+        },
+    )
+
+    /** @throws org.json.JSONException on malformed JSON. */
+    fun parseKeywordAlerts(json: String): List<KeywordAlert> {
+        val arr = JSONArray(json)
+        return (0 until arr.length()).map {
+            val o = arr.getJSONObject(it)
+            KeywordAlert(o.getString("keyword"), o.getString("kind"), o.optString("app"), o.optString("address"), o.getLong("time_ms"))
+        }
+    }
+
+    private fun commsJson(c: CommsSnapshot): JSONObject = JSONObject()
+        .put(
+            "calls",
+            JSONArray(
+                c.calls.map {
+                    JSONObject().put("number", it.number).put("name", it.name).put("kind", it.kind)
+                        .put("time_ms", it.timeMs).put("duration_s", it.durationSec)
+                },
+            ),
+        )
+        .put(
+            "sms",
+            JSONArray(c.sms.map { JSONObject().put("address", it.address).put("kind", it.kind).put("time_ms", it.timeMs) }),
+        )
+        .put("contacts", JSONArray(c.contacts.map { JSONObject().put("name", it.name).put("number", it.number) }))
+
+    /**
+     * @throws org.json.JSONException on malformed JSON, so the caller's sync loop
+     * keeps the last-known block list instead of wiping it (which would unblock
+     * every app on one bad response).
+     */
+    fun parseBlockedPackages(json: String): Set<String> {
+        val arr = JSONObject(json).optJSONArray("blocked_packages") ?: return emptySet()
+        return (0 until arr.length()).map { arr.getString(it) }.toSet()
+    }
+
+    /** Package -> daily minute budget from the /rules payload; absent key -> no limits. */
+    fun parseTimeLimits(json: String): Map<String, Int> {
+        val obj = JSONObject(json).optJSONObject("time_limits") ?: return emptyMap()
+        return obj.keys().asSequence().associateWith { obj.getInt(it) }
+    }
+
+    /** Domains to block in-browser; absent key -> none. Mirrors parseBlockedPackages. */
+    fun parseBlockedDomains(json: String): Set<String> {
+        val arr = JSONObject(json).optJSONArray("blocked_domains") ?: return emptySet()
+        return (0 until arr.length()).map { arr.getString(it) }.toSet()
+    }
+
+    /**
+     * True when a 410 from /rules carries the release code this phone got at pairing: the
+     * parent unpaired it. The code never leaves the phone, so no other server can know it.
+     */
+    fun isRelease(goneBody: String, storedCode: String?): Boolean {
+        if (storedCode.isNullOrEmpty()) return false
+        val sent = try {
+            JSONObject(goneBody).optString("release_code")
+        } catch (e: JSONException) {
+            return false
+        }
+        return sent == storedCode
+    }
+
+    /** Absent key -> no call rules: every call rings. */
+    fun parseCallRules(json: String): CallRules {
+        val obj = JSONObject(json).optJSONObject("call_rules") ?: return CallRules()
+        fun strings(key: String): Set<String> {
+            val arr = obj.optJSONArray(key) ?: return emptySet()
+            return (0 until arr.length()).map { arr.getString(it) }.toSet()
+        }
+        return CallRules(strings("blocked"), strings("allowed"), obj.optBoolean("allowed_only"))
+    }
+
+    /** Absent key or field -> off: nothing is collected unless the parent turned it on. */
+    fun parseCapabilities(json: String): Capabilities {
+        val obj = JSONObject(json).optJSONObject("capabilities") ?: return Capabilities()
+        return Capabilities(obj.optBoolean("location"), obj.optBoolean("comms"), obj.optBoolean("keywords"))
+    }
+
+    /** Words and phrases to alert on; absent key -> none. */
+    fun parseKeywords(json: String): Set<String> {
+        val arr = JSONObject(json).optJSONArray("keywords") ?: return emptySet()
+        return (0 until arr.length()).map { arr.getString(it) }.toSet()
+    }
+}
