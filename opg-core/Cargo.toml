@@ -3,7 +3,7 @@ name = "opg-core"
 version = "0.1.0"
 edition = "2021"
 description = "Inti bersama Pagari Saja (Open Parental Guard): crypto E2E, pairing, transport RP0, policy, storage."
-license = "MIT"
+license = "MPL-2.0"
 
 [lib]
 name = "opg_core"
