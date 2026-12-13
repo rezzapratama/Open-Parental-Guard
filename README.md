@@ -1,2 +1,93 @@
-# Open-Parental-Guard
-Kontrol orang tua gratis, open source. Dashboard di Android, iOS, Windows, dan Mac.
+# Pagari Saja
+
+**Kontrol orang tua (parental control) gratis, open source, tanpa server berbayar.**
+Berjalan di Android, desktop (Windows/macOS/Linux), dan nanti iOS — antarmuka utama bahasa Indonesia.
+
+[![Lisensi: MPL-2.0](https://img.shields.io/badge/lisensi-MPL--2.0-brightgreen.svg)](LICENSE)
+[![Core CI](https://github.com/rezzapratama/Pagari-Saja/actions/workflows/core-ci.yml/badge.svg)](../../actions/workflows/core-ci.yml)
+
+> **Status:** pra-rilis / aktif dibangun. Belum untuk produksi. Lihat [Status & keterbatasan](#status--keterbatasan).
+
+---
+
+## Tujuan
+
+Memberi orang tua alat pemantauan dan pembatasan perangkat anak yang **100% gratis** — tanpa langganan, tanpa fitur berbayar, dan **tanpa server milik developer**. Satu-satunya biaya yang mungkin timbul adalah hal di luar proyek ini: akun Apple/Google Play (bila nanti rilis ke store) dan kuota internet pengguna.
+
+## Prinsip inti
+
+- **Tanpa server (RP0).** Antarperangkat terhubung langsung: LAN (mDNS) lebih dulu, lalu P2P terenkripsi end-to-end. Tidak ada biaya server karena tidak ada server developer.
+- **Local-first.** Semua data (lokasi, riwayat, laporan, obrolan) hanya tersimpan di perangkat pengguna. Tidak ada backup otomatis ke cloud.
+- **Terenkripsi end-to-end.** Kunci dibuat saat *pairing* dan tidak pernah keluar dari perangkat.
+- **Terbuka.** Kode sumber bisa dibaca siapa pun. Keamanan bertumpu pada desain yang benar (proteksi konfigurasi/PIN, proses, transparansi data), bukan pada kerahasiaan kode.
+
+## Arsitektur ringkas
+
+```
+          ┌──────────────────────────────┐
+          │   Inti bersama (Rust)         │  crypto E2E · pairing · transport RP0
+          │   opg-core · opg-net          │  policy · storage   (100% teruji TDD)
+          └───────────────┬──────────────┘
+                 UniFFI (binding otomatis)
+        ┌───────────────┬─┴─────────────┬───────────────┐
+   Android (Kotlin)   iOS (Swift)   Desktop (Tauri)   ...shim native tipis
+```
+
+- **Inti ditulis sekali dalam Rust** (`opg-core`, `opg-net`) dan dibagikan ke semua platform lewat **UniFFI**. Logika yang sensitif (kripto, protokol) hidup di sini.
+- **Shim native tipis** hanya untuk API sistem per-OS (AccessibilityService, UsageStats, dll. di Android; Family Controls di iOS).
+- **Dashboard orang tua** memakai **Tauri** (satu basis kode untuk Windows/macOS/Linux).
+
+Detail keputusan arsitektur ada di [`docs/`](docs/) dan dokumen spesifikasi proyek.
+
+## Status & keterbatasan
+
+Yang sudah ada (di cabang pengembangan, belum tentu di `main`):
+
+| Modul | Status |
+|---|---|
+| Inti kripto E2E (X25519 + XChaCha20-Poly1305, HKDF) | selesai, teruji |
+| Pairing (SPAKE2, kode 6 digit, lockout) | selesai, teruji |
+| Transport LAN (TCP + framing, mDNS) | inti selesai; multicast live belum diuji |
+| Wiring aplikasi (Android/Desktop) | sedang berjalan |
+| Fitur produk (lokasi, layar, filter web, dll.) | belum |
+
+**Keterbatasan yang diketahui:**
+
+- **iOS** paling terbatas: banyak kemampuan dibatasi oleh aturan Apple (Family Controls), bukan oleh biaya. Fitur yang tidak mungkin di suatu platform dicatat terbuka di *Matriks Kesetaraan Fitur* beserta alasannya.
+- **Android 12+**: titik privasi kamera/mik dan indikator cast dipaksa OS dan tidak bisa ditekan aplikasi biasa.
+- Transport saat ini **LAN-only**; jalur WAN (WebRTC/Nostr/Tor) dan lapisan opsional Tailscale menyusul.
+
+## Membangun
+
+> Bagian build aplikasi penuh masih eksperimental. Yang stabil dan teruji saat ini adalah **inti Rust**.
+
+### Inti Rust (stabil)
+
+Butuh [Rust stable](https://rustup.rs). Dari akar repo:
+
+```bash
+cargo test  --manifest-path opg-core/Cargo.toml
+cargo test  --manifest-path opg-net/Cargo.toml
+cargo clippy --manifest-path opg-core/Cargo.toml --all-targets -- -D warnings
+cargo fmt   --manifest-path opg-core/Cargo.toml --all -- --check
+```
+
+### Android (eksperimental)
+
+Butuh Android Studio + NDK. `.so` dibangun lewat Gradle + `cargo-ndk` dari `opg-core`. Belum terverifikasi end-to-end di repo ini.
+
+### Desktop / Tauri (eksperimental)
+
+Butuh toolchain Tauri (lihat [tauri.app](https://tauri.app/start/prerequisites/)). Wiring dashboard ke `opg-core` masih dikerjakan.
+
+## Kontribusi
+
+Baca **[CONTRIBUTING.md](CONTRIBUTING.md)** dan **[CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)**. Mulai dari issue berlabel [`good-first-issue`](../../issues?q=is%3Aissue+is%3Aopen+label%3Agood-first-issue).
+
+## Keamanan
+
+Menemukan celah? **Jangan buka issue publik.** Ikuti alur pelaporan privat di **[SECURITY.md](SECURITY.md)**.
+
+## Lisensi
+
+[Mozilla Public License 2.0](LICENSE) — copyleft tingkat-file, menjaga inti tetap terbuka dan tetap kompatibel dengan distribusi App Store.
