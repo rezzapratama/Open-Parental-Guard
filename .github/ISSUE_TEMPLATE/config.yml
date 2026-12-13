@@ -1,8 +1,8 @@
 blank_issues_enabled: false
 contact_links:
   - name: 🔒 Lapor celah keamanan (privat)
-    url: https://github.com/rezzapratama/Open-Parental-Guard/security/advisories/new
+    url: https://github.com/rezzapratama/Pagari-Saja/security/advisories/new
     about: "Celah keamanan JANGAN lewat issue publik. Lapor privat lewat Security Advisories. Lihat SECURITY.md."
   - name: 💬 Tanya / diskusi
-    url: https://github.com/rezzapratama/Open-Parental-Guard/discussions
+    url: https://github.com/rezzapratama/Pagari-Saja/discussions
     about: "Pertanyaan pemakaian, instalasi, atau ide umum."
