@@ -1,0 +1,28 @@
+[package]
+name = "opg-core"
+version = "0.1.0"
+edition = "2021"
+description = "Inti bersama Pagari Saja (Open Parental Guard): crypto E2E, pairing, transport RP0, policy, storage."
+license = "MPL-2.0"
+
+[lib]
+name = "opg_core"
+crate-type = ["lib", "cdylib"]
+
+[dependencies]
+uniffi = { version = "0.28", features = ["cli"] }
+x25519-dalek = { version = "2", features = ["static_secrets"] }
+chacha20poly1305 = { version = "0.10", features = ["alloc"] }
+hkdf = "0.12"
+sha2 = "0.10"
+zeroize = "1"
+rand = "0.8"
+thiserror = "1"
+spake2 = "0.4.0"
+
+[build-dependencies]
+uniffi = { version = "0.28", features = ["build"] }
+
+[[bin]]
+name = "uniffi-bindgen"
+path = "src/bin/uniffi-bindgen.rs"

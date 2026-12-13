@@ -1,0 +1,19 @@
+//! opg-core — inti bersama Pagari Saja (Open Parental Guard).
+//!
+//! M0 scaffold: crypto E2E (X25519 + ChaCha20-Poly1305) dan pairing.
+//! Diekspos ke Kotlin/Swift via UniFFI; dipakai desktop (Tauri) sebagai crate langsung.
+
+uniffi::setup_scaffolding!();
+
+mod crypto;
+mod pairing;
+mod session;
+mod wire;
+
+pub use crypto::{generate_keypair, open, seal, CryptoError, KeyPair};
+pub use pairing::{
+    generate_pairing_code, pair_begin, pair_exchange, pair_finish, AttemptVerdict, PairedPeer,
+    PairingAttempts, PairingAwaitingIdentity, PairingError, PairingRole, PairingStarted,
+};
+pub use session::{establish_session_id, session_nonce, Session, SessionError};
+pub use wire::{decode_frame, encode_frame, WireError, MAX_FRAME};

@@ -1,0 +1,11 @@
+[package]
+name = "opg-net"
+version = "0.1.0"
+edition = "2021"
+license = "MPL-2.0"
+description = "Transport LAN (RP0) Pagari Saja: TCP + skema discovery untuk opg-core."
+
+[dependencies]
+opg-core = { path = "../opg-core" }
+mdns-sd = "0.13"
+thiserror = "1"

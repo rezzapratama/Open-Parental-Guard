@@ -1,0 +1,286 @@
+package org.openparentalguard.agent
+
+import org.json.JSONException
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.openparentalguard.agent.pairing.PairingProtocol
+import org.openparentalguard.agent.sync.CallEntry
+import org.openparentalguard.agent.sync.CommsReader
+import org.openparentalguard.agent.sync.CallRules
+import org.openparentalguard.agent.sync.CommsSnapshot
+import org.openparentalguard.agent.sync.DeviceOwnerTier
+import org.openparentalguard.agent.sync.Contact
+import org.openparentalguard.agent.sync.DomainMatcher
+import org.openparentalguard.agent.sync.KeywordAlert
+import org.openparentalguard.agent.sync.LocationFix
+import org.openparentalguard.agent.sync.SmsEntry
+import org.openparentalguard.agent.sync.SyncProtocol
+
+/** Locks the dashboard sync wire format the agent produces and consumes. */
+class ProtocolTest {
+
+    @Test
+    fun pairingSuccess() {
+        val r = PairingProtocol.parseResponse("""{"status":"paired","token":"abc123"}""")
+        assertTrue(r.success)
+        assertEquals("abc123", r.token)
+        assertEquals("paired", r.message)
+        assertNull(r.releaseCode) // an older dashboard sends none
+    }
+
+    @Test
+    fun pairingKeepsTheReleaseCode() {
+        val r = PairingProtocol.parseResponse("""{"status":"paired","token":"abc123","release_code":"f00d"}""")
+        assertEquals("f00d", r.releaseCode)
+    }
+
+    @Test
+    fun pairingInvalidCodeHasNoToken() {
+        val r = PairingProtocol.parseResponse("""{"status":"invalid_code","token":null}""")
+        assertFalse(r.success)
+        assertNull(r.token)
+        assertEquals("invalid_code", r.message)
+    }
+
+    @Test
+    fun pairingMalformedResponseIsError() {
+        val r = PairingProtocol.parseResponse("not json at all")
+        assertFalse(r.success)
+        assertNull(r.token)
+        assertEquals("error", r.message)
+    }
+
+    @Test
+    fun pairingRequestEscapesDeviceName() {
+        val obj = JSONObject(PairingProtocol.requestBody("123456", """Pixel "7""""))
+        assertEquals("123456", obj.getString("code"))
+        assertEquals("""Pixel "7"""", obj.getString("device_name"))
+    }
+
+    @Test
+    fun rulesParsesPackages() {
+        assertEquals(
+            setOf("com.a", "com.b"),
+            SyncProtocol.parseBlockedPackages("""{"blocked_packages":["com.a","com.b"]}"""),
+        )
+    }
+
+    @Test
+    fun rulesEmptyListIsEmptySet() {
+        assertEquals(emptySet<String>(), SyncProtocol.parseBlockedPackages("""{"blocked_packages":[]}"""))
+    }
+
+    @Test(expected = JSONException::class)
+    fun rulesMalformedThrowsSoCallerKeepsLastRules() {
+        SyncProtocol.parseBlockedPackages("garbage")
+    }
+
+    @Test
+    fun timeLimitsParsed() {
+        val limits = SyncProtocol.parseTimeLimits(
+            """{"blocked_packages":[],"time_limits":{"com.instagram.android":30,"com.x":0}}""",
+        )
+        assertEquals(mapOf("com.instagram.android" to 30, "com.x" to 0), limits)
+    }
+
+    @Test
+    fun timeLimitsAbsentIsEmptyMap() {
+        assertEquals(emptyMap<String, Int>(), SyncProtocol.parseTimeLimits("""{"blocked_packages":[]}"""))
+    }
+
+    @Test
+    fun statusBodyHasAllFields() {
+        val obj = JSONObject(SyncProtocol.statusBody("tok", "com.x", 1700L, 42L, emptyMap()))
+        assertEquals("tok", obj.getString("token"))
+        assertEquals("com.x", obj.getString("foreground_package"))
+        assertEquals(1700L, obj.getLong("timestamp"))
+        assertEquals(42L, obj.getLong("usage_today_ms"))
+        assertEquals(0, obj.getJSONObject("weekly_usage").length())
+        // No fix yet: the key is left out, which the dashboard reads as "no location".
+        assertFalse(obj.has("location"))
+        assertFalse(obj.has("comms")) // not a comms push
+        assertFalse(obj.has("keyword_alerts")) // nothing found
+        assertEquals(DeviceOwnerTier.ACCESSIBILITY, obj.getString("enforcement_tier"))
+        assertTrue(obj.getBoolean("accessibility_on"))
+        assertEquals(0, obj.getJSONArray("paused_packages").length())
+    }
+
+    @Test
+    fun statusBodyReportsAccessibilityOffAndPausedApps() {
+        val obj = JSONObject(
+            SyncProtocol.statusBody(
+                "tok", "com.x", 1L, 0L, emptyMap(),
+                accessibilityOn = false, pausedPackages = setOf("com.video", "com.game"),
+            ),
+        )
+        assertFalse(obj.getBoolean("accessibility_on"))
+        assertEquals("""["com.game","com.video"]""", obj.getJSONArray("paused_packages").toString())
+    }
+
+    @Test
+    fun statusBodyReportsTheTier() {
+        val obj = JSONObject(
+            SyncProtocol.statusBody("tok", "com.x", 1L, 0L, emptyMap(), enforcementTier = DeviceOwnerTier.DEVICE_OWNER),
+        )
+        assertEquals("device_owner", obj.getString("enforcement_tier"))
+    }
+
+    @Test
+    fun onlyTheCodeFromPairingReleasesThePhone() {
+        assertTrue(SyncProtocol.isRelease("""{"release_code":"f00d"}""", "f00d"))
+        assertFalse(SyncProtocol.isRelease("""{"release_code":"beef"}""", "f00d"))
+        assertFalse(SyncProtocol.isRelease("""{}""", "f00d"))
+        assertFalse(SyncProtocol.isRelease("gone", "f00d"))
+        // Paired without a code (older dashboard): nothing can release it, not even an empty code.
+        assertFalse(SyncProtocol.isRelease("""{"release_code":""}""", null))
+        assertFalse(SyncProtocol.isRelease("""{"release_code":""}""", ""))
+    }
+
+    @Test
+    fun deviceOwnerProtectsOnlyWithAReleaseCode() {
+        assertEquals(DeviceOwnerTier.ACCESSIBILITY, DeviceOwnerTier.tierOf(isDeviceOwner = false, hasReleaseCode = true))
+        assertEquals(DeviceOwnerTier.DEVICE_OWNER, DeviceOwnerTier.tierOf(isDeviceOwner = true, hasReleaseCode = true))
+        assertEquals(DeviceOwnerTier.DEVICE_OWNER_INACTIVE, DeviceOwnerTier.tierOf(isDeviceOwner = true, hasReleaseCode = false))
+    }
+
+    @Test
+    fun statusBodyCarriesKeywordAlertsWithoutText() {
+        val alert = KeywordAlert("judi", KeywordAlert.KIND_SMS_RECEIVED, "", "+6281", 1_700_000_000_000L)
+        val arr = JSONObject(SyncProtocol.statusBody("tok", "com.x", 1L, 0L, emptyMap(), keywordAlerts = listOf(alert)))
+            .getJSONArray("keyword_alerts")
+        val o = arr.getJSONObject(0)
+        // Exactly these keys, the ones the dashboard's KeywordAlert reads: nowhere to put text.
+        assertEquals(setOf("keyword", "kind", "app", "address", "time_ms"), o.keys().asSequence().toSet())
+        assertEquals("sms-received", o.getString("kind"))
+        assertEquals(1_700_000_000_000L, o.getLong("time_ms"))
+    }
+
+    @Test
+    fun keywordAlertQueueRoundTrips() {
+        val alerts = listOf(
+            KeywordAlert("judi", KeywordAlert.KIND_TYPED, "com.whatsapp", "", 5L),
+            KeywordAlert("narkoba", KeywordAlert.KIND_SMS_SENT, "", "+6281", 6L),
+        )
+        assertEquals(alerts, SyncProtocol.parseKeywordAlerts(SyncProtocol.keywordAlertsJson(alerts).toString()))
+    }
+
+    @Test
+    fun keywordsParsedFromRules() {
+        assertEquals(setOf("judi online"), SyncProtocol.parseKeywords("""{"keywords":["judi online"]}"""))
+        assertTrue(SyncProtocol.parseKeywords("""{"blocked_packages":[]}""").isEmpty())
+    }
+
+    @Test
+    fun callRulesParsedFromRules() {
+        val rules = SyncProtocol.parseCallRules(
+            """{"call_rules":{"blocked":["+6281"],"allowed":["+6282","+6283"],"allowed_only":true}}""",
+        )
+        assertEquals(CallRules(setOf("+6281"), setOf("+6282", "+6283"), true), rules)
+        assertEquals(CallRules(), SyncProtocol.parseCallRules("""{"blocked_packages":[]}"""))
+    }
+
+    @Test
+    fun statusBodySerializesCommsMetadataOnly() {
+        val comms = CommsSnapshot(
+            calls = listOf(CallEntry("+6281", "Mom", "missed", 1_700_000_000_000L, 0L)),
+            sms = listOf(SmsEntry("+6282", "received", 1_700_000_100_000L)),
+            contacts = listOf(Contact("Mom", "+6281")),
+        )
+        val obj = JSONObject(SyncProtocol.statusBody("tok", "com.x", 1700L, 42L, emptyMap(), null, comms))
+            .getJSONObject("comms")
+        val call = obj.getJSONArray("calls").getJSONObject(0)
+        assertEquals("+6281", call.getString("number"))
+        assertEquals("Mom", call.getString("name"))
+        assertEquals("missed", call.getString("kind"))
+        assertEquals(1_700_000_000_000L, call.getLong("time_ms"))
+        assertEquals(0L, call.getLong("duration_s"))
+        // Exactly these keys: an SMS entry has nowhere to put message text.
+        val sms = obj.getJSONArray("sms").getJSONObject(0)
+        assertEquals(setOf("address", "kind", "time_ms"), sms.keys().asSequence().toSet())
+        assertEquals("Mom", obj.getJSONArray("contacts").getJSONObject(0).getString("name"))
+    }
+
+    @Test
+    fun smsQueryNeverAsksForMessageText() {
+        assertEquals(setOf("address", "type", "date"), CommsReader.SMS_PROJECTION.toSet())
+    }
+
+    @Test
+    fun providerTypeCodesMapToKinds() {
+        // Codes as documented for CallLog.Calls.TYPE and Telephony.Sms.TYPE.
+        assertEquals("incoming", CommsReader.callKind(1))
+        assertEquals("outgoing", CommsReader.callKind(2))
+        assertEquals("missed", CommsReader.callKind(3))
+        assertEquals("other", CommsReader.callKind(99))
+        assertEquals("received", CommsReader.smsKind(1))
+        assertEquals("sent", CommsReader.smsKind(2))
+        assertNull(CommsReader.smsKind(3)) // a draft was never exchanged
+    }
+
+    @Test
+    fun statusBodySerializesLocation() {
+        val fix = LocationFix(lat = -6.1754, lon = 106.8272, accuracyM = 12.5, timeSec = 1690L)
+        val obj = JSONObject(SyncProtocol.statusBody("tok", "com.x", 1700L, 42L, emptyMap(), fix))
+        val loc = obj.getJSONObject("location")
+        assertEquals(-6.1754, loc.getDouble("lat"), 0.0)
+        assertEquals(106.8272, loc.getDouble("lon"), 0.0)
+        assertEquals(12.5, loc.getDouble("accuracy_m"), 0.0)
+        assertEquals(1690L, loc.getLong("time"))
+    }
+
+    @Test
+    fun statusBodySerializesWeeklyUsage() {
+        val weekly = mapOf("com.a" to 60000L, "com.b" to 1000L)
+        val obj = JSONObject(SyncProtocol.statusBody("tok", "com.x", 1700L, 42L, weekly))
+        val usage = obj.getJSONObject("weekly_usage")
+        assertEquals(60000L, usage.getLong("com.a"))
+        assertEquals(1000L, usage.getLong("com.b"))
+    }
+
+    @Test
+    fun blockedDomainsParsed() {
+        assertEquals(
+            setOf("example.com", "bad.net"),
+            SyncProtocol.parseBlockedDomains("""{"blocked_domains":["example.com","bad.net"]}"""),
+        )
+    }
+
+    @Test
+    fun blockedDomainsAbsentIsEmptySet() {
+        assertEquals(emptySet<String>(), SyncProtocol.parseBlockedDomains("""{"blocked_packages":[]}"""))
+    }
+
+    @Test
+    fun extractHostFromUrlForms() {
+        assertEquals("example.com", DomainMatcher.extractHost("example.com"))
+        assertEquals("example.com", DomainMatcher.extractHost("https://www.example.com/path?q=1"))
+        assertEquals("sub.example.com", DomainMatcher.extractHost("http://sub.example.com:8080/x"))
+        assertEquals("", DomainMatcher.extractHost("   "))
+    }
+
+    @Test
+    fun isBlockedMatchesHostAndSubdomainsOnly() {
+        val blocked = setOf("example.com")
+        assertTrue(DomainMatcher.isBlocked("example.com", blocked))
+        assertTrue(DomainMatcher.isBlocked("m.example.com", blocked))
+        assertFalse(DomainMatcher.isBlocked("notexample.com", blocked))
+        assertFalse(DomainMatcher.isBlocked("example.com.evil.net", blocked))
+        assertFalse(DomainMatcher.isBlocked("", blocked))
+    }
+
+    @Test
+    fun a_paired_phone_pairs_again_only_with_the_dashboard_it_pins() {
+        assertEquals("pin", PairingProtocol.pinForPairing(token = "tok", certPin = "pin"))
+    }
+
+    @Test
+    fun an_unpaired_phone_or_one_paired_before_tls_trusts_the_first_dashboard() {
+        assertNull(PairingProtocol.pinForPairing(token = null, certPin = null))
+        assertNull(PairingProtocol.pinForPairing(token = null, certPin = "stale")) // released: the old pin is moot
+        assertNull(PairingProtocol.pinForPairing(token = "tok", certPin = null)) // pre-TLS: can no longer sync
+    }
+}
