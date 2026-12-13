@@ -1,0 +1,56 @@
+name: "🐞 Laporan Bug"
+description: "Laporkan perilaku yang salah (BUKAN celah keamanan — lihat SECURITY.md)"
+labels: ["bug", "triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Menemukan **celah keamanan**? Jangan lapor di sini. Ikuti [SECURITY.md](../blob/main/SECURITY.md) (pelaporan privat).
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: Apa yang terjadi?
+      description: Jelaskan bug-nya dan apa yang kamu harapkan terjadi.
+      placeholder: "Saat ... seharusnya ... tetapi ..."
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Langkah reproduksi
+      placeholder: |
+        1. Buka ...
+        2. Tekan ...
+        3. Lihat error
+    validations:
+      required: true
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Platform
+      options:
+        - Android (perangkat anak)
+        - iOS (perangkat anak)
+        - Desktop Windows (dashboard orang tua)
+        - Desktop macOS (dashboard orang tua)
+        - Desktop Linux (dashboard orang tua)
+        - Inti Rust (opg-core / opg-net)
+        - Lainnya / tidak yakin
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Versi / commit
+      placeholder: "mis. v0.1.0 atau commit abc1234"
+  - type: input
+    id: os-version
+    attributes:
+      label: Versi OS & perangkat
+      placeholder: "mis. Android 14, Samsung A54"
+  - type: textarea
+    id: logs
+    attributes:
+      label: Log / tangkapan layar
+      description: Tempel log relevan (sensor data sensitif dulu).
+      render: shell

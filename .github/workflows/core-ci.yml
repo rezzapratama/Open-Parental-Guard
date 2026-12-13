@@ -1,0 +1,69 @@
+name: Core CI
+
+# Lint + test untuk inti Rust (opg-core, opg-net) di tiap PR dan push ke main.
+# Build penuh Android/Desktop belum disertakan (lihat docs/branch-protection.md).
+# Workflow skip rapi bila crate inti belum ada di branch ini (mis. main sebelum PR #1 merge).
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: core-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  core:
+    name: fmt · clippy · test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Deteksi crate inti
+        id: detect
+        shell: bash
+        run: |
+          crates=""
+          for c in opg-core opg-net; do
+            [ -f "$c/Cargo.toml" ] && crates="$crates $c"
+          done
+          crates="$(echo $crates | xargs)"
+          if [ -n "$crates" ]; then
+            echo "found=true" >> "$GITHUB_OUTPUT"
+            echo "crates=$crates" >> "$GITHUB_OUTPUT"
+            echo "Crate inti ditemukan: $crates"
+          else
+            echo "found=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Belum ada crate inti (opg-core/opg-net) di branch ini — lewati cek Rust."
+          fi
+
+      - name: Pasang Rust
+        if: steps.detect.outputs.found == 'true'
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - name: Cache
+        if: steps.detect.outputs.found == 'true'
+        uses: Swatinem/rust-cache@v2
+
+      - name: fmt + clippy + test
+        if: steps.detect.outputs.found == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          for c in ${{ steps.detect.outputs.crates }}; do
+            echo "::group::$c — fmt"
+            cargo fmt --manifest-path "$c/Cargo.toml" --all -- --check
+            echo "::endgroup::"
+            echo "::group::$c — clippy"
+            cargo clippy --manifest-path "$c/Cargo.toml" --all-targets -- -D warnings
+            echo "::endgroup::"
+            echo "::group::$c — test"
+            cargo test --manifest-path "$c/Cargo.toml"
+            echo "::endgroup::"
+          done
