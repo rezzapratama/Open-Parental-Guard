@@ -1,0 +1,46 @@
+name: "✨ Usulan Fitur"
+description: "Usulkan fitur atau perbaikan baru"
+labels: ["enhancement", "triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Untuk perubahan besar, usulkan di sini dulu sebelum menulis kode. Pastikan selaras dengan prinsip proyek (tanpa server, local-first, E2E, UI Indonesia — lihat [CONTRIBUTING.md](../blob/main/CONTRIBUTING.md)).
+  - type: textarea
+    id: problem
+    attributes:
+      label: Masalah yang ingin dipecahkan
+      description: Kenapa fitur ini perlu? Masalah apa yang dihadapi orang tua/anak?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Usulan solusi
+      description: Bagaimana fitur ini bekerja menurutmu?
+    validations:
+      required: true
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Platform yang terdampak
+      multiple: true
+      options:
+        - Android
+        - iOS
+        - Desktop (Windows/macOS/Linux)
+        - Inti Rust / lintas platform
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatif yang dipertimbangkan
+  - type: checkboxes
+    id: principles
+    attributes:
+      label: Kesesuaian prinsip
+      options:
+        - label: Tidak butuh server developer / layanan cloud berbayar.
+        - label: Tidak mengirim data pengguna ke pihak ketiga (local-first).
+        - label: Tidak menanam kunci rahasia di aplikasi.

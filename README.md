@@ -1,54 +1,93 @@
-# Open Parental Guard (placeholder name)
+# Pagari Saja
 
-Free, open-source parental monitoring. No developer accounts, no subscriptions.
+**Kontrol orang tua (parental control) gratis, open source, tanpa server berbayar.**
+Berjalan di Android, desktop (Windows/macOS/Linux), dan nanti iOS — antarmuka utama bahasa Indonesia.
 
-## Status: functional MVP
+[![Lisensi: MPL-2.0](https://img.shields.io/badge/lisensi-MPL--2.0-brightgreen.svg)](LICENSE)
+[![Core CI](https://github.com/rezzapratama/Pagari-Saja/actions/workflows/core-ci.yml/badge.svg)](../../actions/workflows/core-ci.yml)
 
-LAN pairing, rule sync (app block list), accessibility-service enforcement,
-and real screen-time data are implemented and verified end-to-end. See
-[android-agent/README.md](android-agent/README.md) and
-[desktop-dashboard/README.md](desktop-dashboard/README.md) for what's done vs.
-not yet, and [SECURITY.md](SECURITY.md) for the LAN trust model.
+> **Status:** pra-rilis / aktif dibangun. Belum untuk produksi. Lihat [Status & keterbatasan](#status--keterbatasan).
 
-## Scope (MVP)
+---
 
-- **Monitored device:** Android only. iOS is not supported yet (blocked by Apple's
-  distribution rules without a paid developer account — see
-  [docs/platform-notes.md](docs/platform-notes.md)).
-- **Parent dashboard:** one codebase, runs on Windows and macOS.
-- **Sync:** LAN-only for the MVP — the child's phone and the parent's dashboard
-  must be on the same Wi-Fi. Remote access via Tailscale is planned as an
-  optional later mode, not required now.
-- **Distribution:** GitHub only. No app store, no Play Store, no developer
-  account purchase required for this project itself.
+## Tujuan
 
-## Structure
+Memberi orang tua alat pemantauan dan pembatasan perangkat anak yang **100% gratis** — tanpa langganan, tanpa fitur berbayar, dan **tanpa server milik developer**. Satu-satunya biaya yang mungkin timbul adalah hal di luar proyek ini: akun Apple/Google Play (bila nanti rilis ke store) dan kuota internet pengguna.
 
-- `android-agent/` — the Android app that runs on the child's phone and
-  reports activity (app usage, screen time) over the local network.
-- `desktop-dashboard/` — the parent-facing app (Windows + macOS, one codebase)
-  that receives reports and lets a parent configure rules.
-- `docs/` — design notes, platform limitations, compliance notes.
+## Prinsip inti
 
-## Why no iOS yet
+- **Tanpa server (RP0).** Antarperangkat terhubung langsung: LAN (mDNS) lebih dulu, lalu P2P terenkripsi end-to-end. Tidak ada biaya server karena tidak ada server developer.
+- **Local-first.** Semua data (lokasi, riwayat, laporan, obrolan) hanya tersimpan di perangkat pengguna. Tidak ada backup otomatis ke cloud.
+- **Terenkripsi end-to-end.** Kunci dibuat saat *pairing* dan tidak pernah keluar dari perangkat.
+- **Terbuka.** Kode sumber bisa dibaca siapa pun. Keamanan bertumpu pada desain yang benar (proteksi konfigurasi/PIN, proses, transparansi data), bukan pada kerahasiaan kode.
 
-Apple requires a paid Developer Program account ($99/year) for any
-non-expiring app distribution (App Store or TestFlight). Free sideloading
-expires every 7 days and isn't realistic for a parent to maintain. See
-[docs/platform-notes.md](docs/platform-notes.md) for the full reasoning.
+## Arsitektur ringkas
 
-## Compliance
+```
+          ┌──────────────────────────────┐
+          │   Inti bersama (Rust)         │  crypto E2E · pairing · transport RP0
+          │   opg-core · opg-net          │  policy · storage   (100% teruji TDD)
+          └───────────────┬──────────────┘
+                 UniFFI (binding otomatis)
+        ┌───────────────┬─┴─────────────┬───────────────┐
+   Android (Kotlin)   iOS (Swift)   Desktop (Tauri)   ...shim native tipis
+```
 
-This is a **transparent** parental-control tool, not covert monitoring
-software. Anyone installing the agent on a child's device must disclose it
-to the person using that device, per Google Play's policy on parental-control
-apps and basic consent/transparency principles. The agent always shows a
-notification listing what the parent can see, and location, the call & SMS
-log and keyword alerts stay off until the parent turns them on in the dashboard. Do not use this project to
-monitor a device without the knowledge of the person using it.
+- **Inti ditulis sekali dalam Rust** (`opg-core`, `opg-net`) dan dibagikan ke semua platform lewat **UniFFI**. Logika yang sensitif (kripto, protokol) hidup di sini.
+- **Shim native tipis** hanya untuk API sistem per-OS (AccessibilityService, UsageStats, dll. di Android; Family Controls di iOS).
+- **Dashboard orang tua** memakai **Tauri** (satu basis kode untuk Windows/macOS/Linux).
 
-## License
+Detail keputusan arsitektur ada di [`docs/`](docs/) dan dokumen spesifikasi proyek.
 
-MIT (see [LICENSE](LICENSE)) — permissive, so anyone can use, modify, and
-redistribute this freely. Open to revisiting this choice before the first
-real release.
+## Status & keterbatasan
+
+Yang sudah ada (di cabang pengembangan, belum tentu di `main`):
+
+| Modul | Status |
+|---|---|
+| Inti kripto E2E (X25519 + XChaCha20-Poly1305, HKDF) | selesai, teruji |
+| Pairing (SPAKE2, kode 6 digit, lockout) | selesai, teruji |
+| Transport LAN (TCP + framing, mDNS) | inti selesai; multicast live belum diuji |
+| Wiring aplikasi (Android/Desktop) | sedang berjalan |
+| Fitur produk (lokasi, layar, filter web, dll.) | belum |
+
+**Keterbatasan yang diketahui:**
+
+- **iOS** paling terbatas: banyak kemampuan dibatasi oleh aturan Apple (Family Controls), bukan oleh biaya. Fitur yang tidak mungkin di suatu platform dicatat terbuka di *Matriks Kesetaraan Fitur* beserta alasannya.
+- **Android 12+**: titik privasi kamera/mik dan indikator cast dipaksa OS dan tidak bisa ditekan aplikasi biasa.
+- Transport saat ini **LAN-only**; jalur WAN (WebRTC/Nostr/Tor) dan lapisan opsional Tailscale menyusul.
+
+## Membangun
+
+> Bagian build aplikasi penuh masih eksperimental. Yang stabil dan teruji saat ini adalah **inti Rust**.
+
+### Inti Rust (stabil)
+
+Butuh [Rust stable](https://rustup.rs). Dari akar repo:
+
+```bash
+cargo test  --manifest-path opg-core/Cargo.toml
+cargo test  --manifest-path opg-net/Cargo.toml
+cargo clippy --manifest-path opg-core/Cargo.toml --all-targets -- -D warnings
+cargo fmt   --manifest-path opg-core/Cargo.toml --all -- --check
+```
+
+### Android (eksperimental)
+
+Butuh Android Studio + NDK. `.so` dibangun lewat Gradle + `cargo-ndk` dari `opg-core`. Belum terverifikasi end-to-end di repo ini.
+
+### Desktop / Tauri (eksperimental)
+
+Butuh toolchain Tauri (lihat [tauri.app](https://tauri.app/start/prerequisites/)). Wiring dashboard ke `opg-core` masih dikerjakan.
+
+## Kontribusi
+
+Baca **[CONTRIBUTING.md](CONTRIBUTING.md)** dan **[CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)**. Mulai dari issue berlabel [`good-first-issue`](../../issues?q=is%3Aissue+is%3Aopen+label%3Agood-first-issue).
+
+## Keamanan
+
+Menemukan celah? **Jangan buka issue publik.** Ikuti alur pelaporan privat di **[SECURITY.md](SECURITY.md)**.
+
+## Lisensi
+
+[Mozilla Public License 2.0](LICENSE) — copyleft tingkat-file, menjaga inti tetap terbuka dan tetap kompatibel dengan distribusi App Store.
