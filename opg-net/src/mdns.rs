@@ -36,8 +36,7 @@ pub fn advertise(instance: &str, port: u16) -> Result<Advertiser, MdnsError> {
     let daemon = ServiceDaemon::new()?;
     let props: HashMap<String, String> = build_txt(port).into_iter().collect();
     let host = format!("{instance}.local.");
-    let info = ServiceInfo::new(SERVICE_TYPE, instance, &host, "", port, props)?
-        .enable_addr_auto();
+    let info = ServiceInfo::new(SERVICE_TYPE, instance, &host, "", port, props)?.enable_addr_auto();
     let fullname = info.get_fullname().to_string();
     daemon.register(info)?;
     Ok(Advertiser { daemon, fullname })
@@ -80,10 +79,7 @@ impl Browser {
                     .collect();
                 if let Some(port) = parse_txt(&props) {
                     if let Some(addr) = info.get_addresses().iter().next() {
-                        return Some(DiscoveredPeer {
-                            addr: *addr,
-                            port,
-                        });
+                        return Some(DiscoveredPeer { addr: *addr, port });
                     }
                 }
             }
