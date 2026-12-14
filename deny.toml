@@ -1,0 +1,34 @@
+# Kebijakan cargo-deny untuk crate inti (opg-core, opg-net).
+# Jalan di .github/workflows/security.yml. Lihat https://embarkstudios.github.io/cargo-deny
+
+[advisories]
+version = 2
+# Tambahkan RUSTSEC-xxxx di sini HANYA dengan alasan tertulis + tanggal tinjau ulang.
+ignore = []
+
+[licenses]
+version = 2
+confidence-threshold = 0.9
+allow = [
+  "MPL-2.0",              # lisensi proyek
+  "MIT",
+  "Apache-2.0",
+  "Apache-2.0 WITH LLVM-exception",
+  "BSD-2-Clause",
+  "BSD-3-Clause",
+  "ISC",
+  "Unicode-3.0",
+  "Unicode-DFS-2016",
+  "Zlib",
+  "CC0-1.0",
+]
+
+[bans]
+# Versi ganda & wildcard = peringatan, bukan gagal (lazim di dependency transitif).
+multiple-versions = "warn"
+wildcards = "warn"
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]

@@ -1,0 +1,106 @@
+name: Security
+
+# Gerbang keamanan rantai pasok + anti-secret. Selalu jalan (tanpa path-filter)
+# supaya menegakkan aturan proyek: DILARANG menanam rahasia (token/auth key/service
+# account) dan dependency Rust harus bebas advisory RustSec + lisensi yang disetujui.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: security-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  secret-scan:
+    name: secret-scan (gitleaks)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # pindai seluruh riwayat pada push; PR dipindai per-diff
+      - name: gitleaks
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Repo publik akun personal: gratis, tanpa lisensi. Jika repo pindah ke
+          # ORGANISASI, set secret GITLEAKS_LICENSE (gitleaks-action v2 mewajibkannya
+          # untuk org). Konfigurasi aturan ada di .gitleaks.toml.
+
+  supply-chain:
+    name: supply-chain (audit · deny · sbom)
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        crate: [opg-core, opg-net]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Lewati bila crate belum ada di branch ini
+        id: detect
+        shell: bash
+        run: |
+          if [ -f "${{ matrix.crate }}/Cargo.toml" ]; then
+            echo "found=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "found=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::${{ matrix.crate }} belum ada — lewati supply-chain."
+          fi
+
+      - name: Pasang Rust
+        if: steps.detect.outputs.found == 'true'
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache
+        if: steps.detect.outputs.found == 'true'
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: ${{ matrix.crate }}
+
+      - name: Pasang alat (cargo-audit, cargo-deny) — biner prebuilt
+        if: steps.detect.outputs.found == 'true'
+        uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-audit,cargo-deny
+
+      - name: Lockfile (pin versi untuk reproducibility scan)
+        if: steps.detect.outputs.found == 'true'
+        run: cargo generate-lockfile --manifest-path "${{ matrix.crate }}/Cargo.toml"
+
+      - name: cargo-audit (advisory RustSec)
+        if: steps.detect.outputs.found == 'true'
+        run: cargo audit --file "${{ matrix.crate }}/Cargo.lock" --deny warnings
+
+      - name: cargo-deny (advisories · bans · licenses · sources)
+        if: steps.detect.outputs.found == 'true'
+        run: cargo deny --manifest-path "${{ matrix.crate }}/Cargo.toml" check
+
+      - name: SBOM CycloneDX
+        if: steps.detect.outputs.found == 'true'
+        run: |
+          cargo install cargo-cyclonedx --locked
+          cargo cyclonedx --manifest-path "${{ matrix.crate }}/Cargo.toml" --format json
+          mkdir -p sbom
+          # Kumpulkan apa pun yang ditulis cargo-cyclonedx (pola nama berubah antar versi:
+          # *.cdx.json atau bom*.json), dari crate dir maupun root. Grup \( \) wajib —
+          # tanpa itu -print cuma menempel ke term terakhir dan file *.cdx.json terlewat.
+          find "${{ matrix.crate }}" . -maxdepth 2 \( -name '*.cdx.json' -o -name 'bom*.json' \) -print 2>/dev/null \
+            | sort -u | while read -r f; do
+                cp "$f" "sbom/${{ matrix.crate }}-$(basename "$f")"
+              done
+          ls -la sbom
+          test -n "$(ls -A sbom 2>/dev/null)" || { echo "::error::SBOM kosong — cek output cargo-cyclonedx"; exit 1; }
+
+      - name: Unggah SBOM sebagai artefak
+        if: steps.detect.outputs.found == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: sbom-${{ matrix.crate }}
+          path: sbom/
+          if-no-files-found: warn

@@ -10,8 +10,12 @@ on:
       - "android-agent/**"
       - ".github/workflows/android.yml"
 
+permissions:
+  contents: read
+
 jobs:
-  build:
+  android-build:
+    name: android-build
     runs-on: ubuntu-latest
     defaults:
       run:

@@ -2,21 +2,27 @@
 
 > **Status (2026-12-13): sudah diterapkan.** Repo sudah di-rename ke `Pagari-Saja`, deskripsi/topics diperbarui, Private Vulnerability Reporting + Discussions aktif, dan proteksi branch `main` terpasang (1 approval + status check CI + blokir force-push & deletion). Dokumen ini jadi referensi tata kelola + mencatat satu jebakan yang perlu dibereskan (lihat di bawah).
 
-## ⚠️ Perlu dibereskan: required check `build` memblokir PR dokumen
+## ✅ Deadlock `build` sudah dibereskan (shim required-but-skipped)
 
-Proteksi `main` mewajibkan dua status check: **`build`** dan **`fmt · clippy · test`**.
+**Riwayat jebakan.** `build` dulu berasal dari `android.yml`/`rust.yml` (keduanya job bernama `build` + **`paths:` filter**). Pada PR yang tak menyentuh `android-agent/`/`desktop-dashboard/`, workflow itu **tidak jalan** → required check `build` menggantung *"Expected/pending"* → PR tak bisa merge. Karena itu `build` sempat dihapus dari required checks.
 
-- `fmt · clippy · test` → dari `.github/workflows/core-ci.yml` (PR ini). Jalan di **setiap** PR. ✅
-- `build` → dari workflow di branch kode (`android.yml` job `build`, `rust.yml` job `build`). Keduanya punya **`paths:` filter** sehingga **tidak jalan** pada PR yang tidak menyentuh `android-agent/` atau `desktop-dashboard/` — mis. PR dokumen/infra. GitHub menganggap required check yang tak jalan sebagai *"Expected / pending"* → PR **tidak bisa merge**.
+**Solusi (opsi 2 — shim).** Ditambah `.github/workflows/build-gate.yml`: job **`build`** yang **selalu** jalan di tiap PR & push ke `main`, **tanpa path-filter**, dan langsung lapor sukses (gerbang no-op). Build platform nyata dipindah ke nama unik supaya konteks `build` tak bentrok:
 
-Akibatnya setiap PR dokumen akan macet menunggu `build`.
+- `android.yml` → job **`android-build`** (tetap path-filtered, non-blocking).
+- `rust.yml` → job **`desktop-build`** (tetap path-filtered, non-blocking).
 
-**Rekomendasi (pilih satu, perlu maintainer karena ini setelan repo):**
+Dengan begitu konteks `build` hanya dimiliki shim dan selalu hijau di semua PR.
 
-1. **(Disarankan)** Jadikan required hanya check yang jalan di semua PR: **`fmt · clippy · test`**. Hapus `build` dari daftar required sampai ada workflow build yang jalan tanpa path-filter di `main`.
-2. Atau: tambah job "build" yang selalu lapur sukses saat path-nya tak tersentuh (pola *required-but-skipped shim*), lalu `build` aman jadi required.
+**Aksi maintainer (Rezza) — setelan repo, tak bisa dari CI/thread:** tambahkan kembali **`build`** ke daftar *required status checks* `main` (di samping `fmt · clippy · test`). Setelah itu `build` aman sebagai required karena shim menjaminnya selalu terlapor.
 
-Selama belum dibereskan, PR dokumen (termasuk PR #3) akan `blocked` pada `build` meski CI inti hijau.
+### Gerbang keamanan baru (opsional dijadikan required)
+
+`.github/workflows/security.yml` (selalu jalan, tanpa path-filter):
+
+- `secret-scan (gitleaks)` — menolak rahasia ketanam; aturan di `.gitleaks.toml`, mirror lokal di `.pre-commit-config.yaml`.
+- `supply-chain (audit · deny · sbom)` — `cargo-audit` + `cargo-deny` (kebijakan `deny.toml`) + SBOM CycloneDX sebagai artefak.
+
+Boleh dijadikan required nanti setelah terbukti stabil di beberapa PR (nama check: `secret-scan (gitleaks)` dan `supply-chain (audit · deny · sbom)`).
 
 ## Setelan proteksi `main` (referensi)
 

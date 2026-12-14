@@ -10,8 +10,12 @@ on:
       - "desktop-dashboard/**"
       - ".github/workflows/rust.yml"
 
+permissions:
+  contents: read
+
 jobs:
-  build:
+  desktop-build:
+    name: desktop-build
     runs-on: ubuntu-latest
     defaults:
       run:

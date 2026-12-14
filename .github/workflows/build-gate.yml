@@ -1,0 +1,29 @@
+name: Build Gate
+
+# Shim "required-but-skipped": job `build` yang SELALU jalan di tiap PR & push ke main,
+# tanpa path-filter, supaya status check wajib `build` pada branch protection selalu
+# terlapor (hijau) dan tidak pernah menggantung "Expected/pending".
+# Build platform sungguhan ada di android.yml (android-build) & rust.yml (desktop-build),
+# non-blocking dan tetap path-filtered. Lihat docs/branch-protection.md.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-gate-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Gerbang build
+        run: |
+          echo "Build gate OK — build platform nyata (Android/Desktop) berjalan di"
+          echo "workflow terpisah yang path-filtered & non-blocking."

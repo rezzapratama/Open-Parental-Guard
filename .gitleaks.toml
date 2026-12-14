@@ -1,0 +1,11 @@
+title = "Konfigurasi gitleaks — Pagari Saja"
+
+[extend]
+useDefault = true  # pakai seluruh aturan bawaan gitleaks
+
+[allowlist]
+description = "Material teardown AirDroid (biner/riset) — bukan rahasia proyek kami"
+paths = [
+  '''research/.*''',
+  '''.*\.apk$''',
+]
