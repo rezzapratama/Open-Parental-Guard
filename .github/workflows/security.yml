@@ -33,7 +33,7 @@ jobs:
           # untuk org). Konfigurasi aturan ada di .gitleaks.toml.
 
   supply-chain:
-    name: supply-chain (audit · deny · sbom)
+    name: supply-chain (deny · sbom)
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -63,23 +63,22 @@ jobs:
         with:
           workspaces: ${{ matrix.crate }}
 
-      - name: Pasang alat (cargo-audit, cargo-deny) — biner prebuilt
+      - name: Pasang cargo-deny (biner prebuilt)
         if: steps.detect.outputs.found == 'true'
         uses: taiki-e/install-action@v2
         with:
-          tool: cargo-audit,cargo-deny
+          tool: cargo-deny
 
       - name: Lockfile (pin versi untuk reproducibility scan)
         if: steps.detect.outputs.found == 'true'
         run: cargo generate-lockfile --manifest-path "${{ matrix.crate }}/Cargo.toml"
 
-      - name: cargo-audit (advisory RustSec)
-        if: steps.detect.outputs.found == 'true'
-        run: cargo audit --file "${{ matrix.crate }}/Cargo.lock" --deny warnings
-
       - name: cargo-deny (advisories · bans · licenses · sources)
+        # Gate advisory memakai DB RustSec yang sama dengan cargo-audit, jadi satu gate ini
+        # sudah mencakup audit + bans + licenses + sources (satu sumber kebijakan: deny.toml).
+        # --config WAJIB: tanpa itu cargo-deny mencari config di dir crate, bukan root.
         if: steps.detect.outputs.found == 'true'
-        run: cargo deny --manifest-path "${{ matrix.crate }}/Cargo.toml" check
+        run: cargo deny --manifest-path "${{ matrix.crate }}/Cargo.toml" --config deny.toml check
 
       - name: SBOM CycloneDX
         if: steps.detect.outputs.found == 'true'

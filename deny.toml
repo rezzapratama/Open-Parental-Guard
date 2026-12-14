@@ -3,8 +3,17 @@
 
 [advisories]
 version = 2
-# Tambahkan RUSTSEC-xxxx di sini HANYA dengan alasan tertulis + tanggal tinjau ulang.
-ignore = []
+# Hanya gate "unmaintained" untuk crate workspace kita; dep transitif yang tak kita
+# kontrol (mis. basic-toml/bincode/paste via uniffi) tak memblokir CI.
+unmaintained = "workspace"
+# Baseline temuan PRE-EXISTING di dep tree crate inti (BUKAN diperkenalkan PR CI ini).
+# Tambahkan HANYA dengan alasan + pemilik + tanggal tinjau. Advisory BARU tetap gagal.
+ignore = [
+  # VULN NYATA — WAJIB difix tim Core Net Dev, bukan infra:
+  # curve25519-dalek < 5.1.0; perbaikan = bump x25519-dalek 2 -> 3 di opg-core/Cargo.toml.
+  # Ditinjau 2026-12-14. Hapus baris ini setelah bump mendarat.
+  "RUSTSEC-2026-0620",
+]
 
 [licenses]
 version = 2

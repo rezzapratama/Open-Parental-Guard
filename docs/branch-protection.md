@@ -20,9 +20,9 @@ Dengan begitu konteks `build` hanya dimiliki shim dan selalu hijau di semua PR.
 `.github/workflows/security.yml` (selalu jalan, tanpa path-filter):
 
 - `secret-scan (gitleaks)` — menolak rahasia ketanam; aturan di `.gitleaks.toml`, mirror lokal di `.pre-commit-config.yaml`.
-- `supply-chain (audit · deny · sbom)` — `cargo-audit` + `cargo-deny` (kebijakan `deny.toml`) + SBOM CycloneDX sebagai artefak.
+- `supply-chain (deny · sbom)` — `cargo-deny` (kebijakan `deny.toml`; DB advisory RustSec sama seperti cargo-audit, mencakup advisories+bans+licenses+sources) + SBOM CycloneDX sebagai artefak.
 
-Boleh dijadikan required nanti setelah terbukti stabil di beberapa PR (nama check: `secret-scan (gitleaks)` dan `supply-chain (audit · deny · sbom)`).
+Boleh dijadikan required nanti setelah terbukti stabil di beberapa PR (nama check: `secret-scan (gitleaks)` dan `supply-chain (deny · sbom)`).
 
 ## Setelan proteksi `main` (referensi)
 
