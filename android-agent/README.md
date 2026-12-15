@@ -34,6 +34,17 @@ What's here:
   Accessibility off, and locks uninstall, safe mode, factory reset, new users
   and the date and time.
 
+## Native core (opg-core)
+
+`app/src/main/jniLibs/<abi>/libopg_core.so` adalah hasil build `opg-core` untuk
+Android. ABI yang tersedia: `arm64-v8a`, `armeabi-v7a`, `x86_64`.
+
+- Binding Kotlin dibuat dengan UniFFI.
+- Uji instrumented membuktikan `.so` per-ABI termuat dan FFI berjalan:
+  `./gradlew connectedDebugAndroidTest` (butuh emulator atau perangkat).
+- `.so` dikomit sementara karena otomasi `cargo-ndk` belum ada. Bangun ulang
+  setelah perubahan FFI di `opg-core`.
+
 ## Not yet implemented
 
 - Local storage (Room/SQLite) for historical activity logs.
