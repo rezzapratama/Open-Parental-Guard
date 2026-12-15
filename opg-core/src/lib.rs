@@ -18,4 +18,8 @@ pub use pairing::{
     PairingAttempts, PairingAwaitingIdentity, PairingError, PairingRole, PairingStarted,
 };
 pub use session::{establish_session_id, session_nonce, Session, SessionError};
+pub use storage::{
+    ImportReport, MigrationReport, Record, RecordInput, RecordKind, Report, ReportCount, Storage,
+    StorageError,
+};
 pub use wire::{decode_frame, encode_frame, WireError, MAX_FRAME};
