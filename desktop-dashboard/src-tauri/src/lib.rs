@@ -154,6 +154,47 @@ fn set_time_limits(
 }
 
 #[tauri::command]
+fn list_records(
+    kind: opg_core::RecordKind,
+    from_ms: u64,
+    to_ms: u64,
+    limit: u32,
+    offset: u32,
+    state: tauri::State<Arc<SharedSyncState>>,
+) -> Result<Vec<opg_core::Record>, String> {
+    state
+        .lock()
+        .unwrap()
+        .records(kind, from_ms, to_ms, limit, offset)
+}
+
+#[tauri::command]
+fn write_records(
+    records: Vec<opg_core::RecordInput>,
+    state: tauri::State<Arc<SharedSyncState>>,
+) -> Result<(), String> {
+    state.lock().unwrap().write_records(records)
+}
+
+#[tauri::command]
+fn export_state(
+    path: String,
+    passphrase: String,
+    state: tauri::State<Arc<SharedSyncState>>,
+) -> Result<(), String> {
+    state.lock().unwrap().export_state(path, passphrase)
+}
+
+#[tauri::command]
+fn import_state(
+    path: String,
+    passphrase: String,
+    state: tauri::State<Arc<SharedSyncState>>,
+) -> Result<opg_core::ImportReport, String> {
+    state.lock().unwrap().import_state(path, passphrase)
+}
+
+#[tauri::command]
 fn get_weekly_report(token: String, state: tauri::State<Arc<SharedSyncState>>) -> WeeklyUsage {
     state
         .lock()
@@ -278,7 +319,7 @@ pub fn run() {
                     let _ = handle
                         .notification()
                         .builder()
-                        .title("Open Parental Guard")
+                        .title("Pagari Saja")
                         .body(alert)
                         .show();
                 })
@@ -334,6 +375,10 @@ fn commands<R: tauri::Runtime>(invoke: tauri::ipc::Invoke<R>) -> bool {
         set_always_allowed,
         get_time_limits,
         set_time_limits,
+        list_records,
+        write_records,
+        export_state,
+        import_state,
         get_weekly_report,
         get_comms,
         get_zones,
@@ -353,9 +398,9 @@ fn commands<R: tauri::Runtime>(invoke: tauri::ipc::Invoke<R>) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use serde_json::{json, Value};
+    use serde_json::{Value, json};
     use tauri::test::{
-        get_ipc_response, mock_builder, mock_context, noop_assets, MockRuntime, INVOKE_KEY,
+        INVOKE_KEY, MockRuntime, get_ipc_response, mock_builder, mock_context, noop_assets,
     };
 
     fn call(
@@ -400,12 +445,14 @@ mod tests {
         assert_eq!(call(&webview, "list_paired_devices", json!({})), locked);
         assert_eq!(call(&webview, "get_pairing_info", json!({})), locked);
         assert!(call(&webview, "lock_status", json!({})).is_ok());
-        assert!(call(
-            &webview,
-            "create_passphrase",
-            json!({ "passphrase": "correct horse" })
-        )
-        .is_ok());
+        assert!(
+            call(
+                &webview,
+                "create_passphrase",
+                json!({ "passphrase": "correct horse" })
+            )
+            .is_ok()
+        );
         assert_eq!(
             call(&webview, "list_paired_devices", json!({})),
             Ok(json!([]))
@@ -413,19 +460,23 @@ mod tests {
 
         assert!(call(&webview, "lock_dashboard", json!({})).is_ok());
         assert_eq!(call(&webview, "list_paired_devices", json!({})), locked);
-        assert!(call(
-            &webview,
-            "unlock_dashboard",
-            json!({ "passphrase": "wrong one" })
-        )
-        .is_err());
+        assert!(
+            call(
+                &webview,
+                "unlock_dashboard",
+                json!({ "passphrase": "wrong one" })
+            )
+            .is_err()
+        );
         assert_eq!(call(&webview, "list_paired_devices", json!({})), locked);
-        assert!(call(
-            &webview,
-            "unlock_dashboard",
-            json!({ "passphrase": "correct horse" })
-        )
-        .is_ok());
+        assert!(
+            call(
+                &webview,
+                "unlock_dashboard",
+                json!({ "passphrase": "correct horse" })
+            )
+            .is_ok()
+        );
         assert_eq!(
             call(&webview, "list_paired_devices", json!({})),
             Ok(json!([]))

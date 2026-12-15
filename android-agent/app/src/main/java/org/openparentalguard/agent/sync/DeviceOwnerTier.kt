@@ -35,7 +35,7 @@ object DeviceOwnerTier {
     private const val KEY_PAUSED = "paused"
 
     // Shown on the dialog a suspended app opens instead of itself.
-    private const val SUPPORT_MESSAGE = "Paused by your parent with Open Parental Guard."
+    private const val SUPPORT_MESSAGE = "Paused by your parent with Pagari Saja."
 
     private val RESTRICTIONS = buildList {
         add(UserManager.DISALLOW_SAFE_BOOT)

@@ -11,8 +11,6 @@ import org.openparentalguard.agent.service.SyncForegroundService
 
 private const val PREFS_NAME = "pairing"
 private const val KEY_RELEASE_CODE = "release_code"
-private const val RULES_PREFS_NAME = "rules_cache"
-private const val KEY_RULES = "rules_json"
 private const val TAG = "SyncClient"
 private const val POLL_INTERVAL_MS = 30_000L
 
@@ -124,7 +122,7 @@ object SyncClient {
     @Synchronized
     fun loadCachedRules(context: Context) {
         if (RulesStore.rulesLoaded) return
-        val json = context.getSharedPreferences(RULES_PREFS_NAME, Context.MODE_PRIVATE).getString(KEY_RULES, null) ?: return
+        val json = RulesStore.loadRules(context) ?: return
         if (!applyRules(json, context)) {
             Log.w(TAG, "Ignoring unreadable cached rules; waiting for the next sync")
         }
@@ -163,7 +161,7 @@ object SyncClient {
         }
         val response = conn.inputStream.bufferedReader().use { it.readText() } // throws on any other error
         if (applyRules(response, context)) {
-            context.getSharedPreferences(RULES_PREFS_NAME, Context.MODE_PRIVATE).edit().putString(KEY_RULES, response).apply()
+            RulesStore.saveRules(context, response)
         }
         return true
     }
@@ -172,7 +170,7 @@ object SyncClient {
     private fun unpairedByParent(context: Context) {
         DeviceOwnerTier.release(context)
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit().clear().apply()
-        context.getSharedPreferences(RULES_PREFS_NAME, Context.MODE_PRIVATE).edit().clear().apply()
+        RulesStore.wipe(context)
         RulesStore.clear()
         RulesStore.rulesLoaded = true
         KeywordAlerts.delivered(context, KeywordAlerts.pending(context))

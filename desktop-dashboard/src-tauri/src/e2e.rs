@@ -12,8 +12,8 @@
 use std::time::Duration;
 
 use opg_core::{
-    establish_session_id, generate_keypair, generate_pairing_code, pair_begin, pair_exchange,
-    pair_finish, session_nonce, PairedPeer, PairingError, PairingRole, Session,
+    PairedPeer, PairingError, PairingRole, Session, establish_session_id, generate_keypair,
+    generate_pairing_code, pair_begin, pair_exchange, pair_finish, session_nonce,
 };
 use opg_net::{mdns, tcp};
 use serde::Serialize;
@@ -67,8 +67,7 @@ pub fn e2e_pairing_code() -> String {
 /// melaporkan apakah kedua sisi saling mengenali public key.
 #[tauri::command]
 pub fn e2e_pair_selftest(code: String) -> Result<PairCheck, String> {
-    let (peer_a, peer_b, pub_a, pub_b) =
-        pair_happy_path(&code).map_err(|e| e.to_string())?;
+    let (peer_a, peer_b, pub_a, pub_b) = pair_happy_path(&code).map_err(|e| e.to_string())?;
     Ok(PairCheck {
         // peer_b = identitas A (orang tua) seperti dilihat anak; peer_a = identitas B (anak).
         orang_tua_name: peer_b.name,
@@ -94,7 +93,9 @@ pub fn e2e_session_selftest() -> Result<String, String> {
     let mut sess_a = Session::new(kp_a, pub_b, sid);
     let mut sess_b = Session::new(kp_b, pub_a, sid);
 
-    let sealed = sess_a.seal_message(1_000, b"halo pagari").map_err(|e| e.to_string())?;
+    let sealed = sess_a
+        .seal_message(1_000, b"halo pagari")
+        .map_err(|e| e.to_string())?;
     let opened = sess_b.open_message(&sealed).map_err(|e| e.to_string())?;
     String::from_utf8(opened).map_err(|e| e.to_string())
 }

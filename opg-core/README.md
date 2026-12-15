@@ -1,6 +1,6 @@
 # opg-core
 
-Inti bersama **Pagari Saja** (Open Parental Guard). Logika non-OS ditulis & diuji
+Inti bersama **Pagari Saja**. Logika non-OS ditulis & diuji
 sekali di Rust, dipakai semua platform via UniFFI (Kotlin/Swift) dan sebagai crate
 langsung oleh desktop (Tauri).
 
