@@ -72,11 +72,11 @@ Repositori multi-bagian: `opg-core/`, `android-agent/`, `desktop-dashboard/`.
 
 **Independent Test**: Tulis lewat dashboard, baca ulang, hentikan proses, lalu buka lagi.
 
-- [ ] T018 [US2] Tulis uji integrasi di `desktop-dashboard/src-tauri/tests/storage_integration.rs`: tulis catatan lewat `Storage`, baca ulang setelah buka ulang, dan pastikan tidak ada berkas JSON state yang ditulis; pastikan uji gagal.
-- [ ] T019 [US2] Tambah `Storage` ke state dashboard di `desktop-dashboard/src-tauri/src/sync.rs` dan buka dari `load_or_init`.
-- [ ] T020 [US2] Ganti baca/tulis berkas JSON state di `desktop-dashboard/src-tauri/src/sync.rs` dengan API `Storage` untuk model aturan, zona, comms, kata kunci, dan laporan.
-- [ ] T021 [US2] Tambah perintah Tauri baca/tulis daftar catatan dan rentang waktu di `desktop-dashboard/src-tauri/src/lib.rs`.
-- [ ] T022 [US2] Jalankan `cargo test --manifest-path desktop-dashboard/src-tauri/Cargo.toml` sampai uji integrasi US2 lulus.
+- [X] T018 [US2] Tulis uji integrasi di `desktop-dashboard/src-tauri/tests/storage_integration.rs`: tulis catatan lewat `Storage`, baca ulang setelah buka ulang, dan pastikan tidak ada berkas JSON state yang ditulis; pastikan uji gagal.
+- [X] T019 [US2] Tambah `Storage` ke state dashboard di `desktop-dashboard/src-tauri/src/sync.rs` dan buka dari `load_or_init`.
+- [X] T020 [US2] Ganti baca/tulis berkas JSON state di `desktop-dashboard/src-tauri/src/sync.rs` dengan API `Storage` untuk model aturan, zona, comms, kata kunci, dan laporan.
+- [X] T021 [US2] Tambah perintah Tauri baca/tulis daftar catatan dan rentang waktu di `desktop-dashboard/src-tauri/src/lib.rs`.
+- [X] T022 [US2] Jalankan `cargo test --manifest-path desktop-dashboard/src-tauri/Cargo.toml` sampai uji integrasi US2 lulus.
 
 **Checkpoint**: US2 selesai. Satu sumber kebenaran data.
 
