@@ -20,6 +20,8 @@ interface DeviceLocation {
   lon: number;
   accuracy_m: number;
   time: number;
+  /** false when the phone reported a mock provider; absent from older agents. */
+  trusted?: boolean;
 }
 
 interface DeviceStatus {
@@ -28,6 +30,8 @@ interface DeviceStatus {
   timestamp: number;
   usage_today_ms: number;
   location?: DeviceLocation | null;
+  /** Why location is not flowing: ok, no_permission or disabled. Absent from older agents. */
+  location_status?: string | null;
   zones?: string[];
   enforcement_tier?: string;
   /** False when the agent's Accessibility service is off; absent from older agents. */
@@ -327,12 +331,20 @@ function describeStatus(status: DeviceStatus | undefined): string {
   const ageSec = Math.max(0, Math.round(Date.now() / MS_PER_SECOND - status.timestamp));
   const loc = status.location;
   const zones = status.zones ?? [];
+  const locationNote =
+    status.location_status === "no_permission"
+      ? "⚠️ location permission denied"
+      : status.location_status === "disabled"
+        ? "⚠️ location is off"
+        : "";
   return [
     status.foreground_package,
     `${usageMin}m used today`,
     loc
       ? `📍 ${loc.lat.toFixed(COORD_DECIMALS)}, ${loc.lon.toFixed(COORD_DECIMALS)} (±${Math.round(loc.accuracy_m)} m)`
       : "",
+    loc && loc.trusted === false ? "⚠️ mock location" : "",
+    locationNote,
     zones.length > 0 ? `in ${zones.join(", ")}` : "",
     TIER_LABELS[status.enforcement_tier ?? ""] ?? "",
     status.accessibility_on === false

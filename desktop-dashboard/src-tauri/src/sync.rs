@@ -9,6 +9,10 @@ use std::sync::Mutex;
 const EARTH_RADIUS_M: f64 = 6_371_000.0;
 const MAX_GEOFENCE_EVENTS: usize = 200;
 const MINUTES_PER_DAY: u64 = 1440;
+/// A fix dated further ahead than this is treated as a clock error and stored at `now`.
+const MAX_CLOCK_AHEAD_MS: u64 = 24 * 60 * 60 * 1000;
+/// Expired location records are pruned at most this often.
+const LOCATION_PRUNE_INTERVAL_MS: u64 = 60 * 60 * 1000;
 /// Per device, per log (calls, SMS); and for keyword alerts, across devices.
 const MAX_LOG_ENTRIES: usize = 500;
 /// Keyword alerts from one push shown one by one; the rest as one summary line.
@@ -27,6 +31,13 @@ pub struct Location {
     /// Fix time, unix seconds (device clock).
     #[serde(default)]
     pub time: u64,
+    /// false when the device reported a mock provider; older agents omit it.
+    #[serde(default = "trusted_default")]
+    pub trusted: bool,
+}
+
+fn trusted_default() -> bool {
+    true
 }
 
 /// Incoming-call rules the phones enforce (the agent's CallGuardService). Numbers are
@@ -272,6 +283,11 @@ impl StateStore {
             return Ok(());
         };
         for kind in opg_core::RecordKind::ALL {
+            // Location history is appended directly and can hold thousands of
+            // rows; the state map only holds singleton state.
+            if kind == opg_core::RecordKind::Location {
+                continue;
+            }
             let mut offset = 0;
             loop {
                 let page = storage
@@ -409,6 +425,8 @@ pub struct SyncState {
     /// re-seeds it silently (no events); persist it if restarts must not miss a transition.
     presence: HashMap<String, HashSet<String>>,
     pub geofence_events: Vec<GeofenceEvent>,
+    /// Last time expired location records were pruned from storage.
+    last_prune_ms: u64,
     /// Call/SMS log and contacts per device (token -> Comms), persisted. The logs
     /// are merged rather than replaced, so a call deleted on the phone stays visible.
     pub comms: HashMap<String, Comms>,
@@ -549,15 +567,16 @@ impl SyncState {
     /// Updates a device's zone presence from a new fix and logs enter/exit
     /// events. Returns the zones it is now inside (sorted) and the events this
     /// fix produced.
-    /// shortcut: evaluated once per status push (~30 s), so a visit shorter than
-    /// that, or one made while the device was offline, logs nothing; evaluate on
-    /// the agent and sync buffered events if short visits must be caught.
+    /// shortcut: only a fallback for agents that do not evaluate zones
+    /// themselves (see handle_status); it runs once per status push (~30 s), so a
+    /// visit shorter than that logs nothing. M5 agents evaluate on the phone.
     pub fn record_location(
         &mut self,
         token: &str,
         loc: &Location,
         now: u64,
     ) -> (Vec<String>, Vec<GeofenceEvent>) {
+        self.store_location_sample(token, loc, now);
         let inside = zones_containing(&self.zones, loc);
         // The first sighting since start-up only seeds presence: nothing to diff against.
         let events: Vec<GeofenceEvent> = self
@@ -588,6 +607,63 @@ impl SyncState {
         names.sort();
         self.presence.insert(token.to_string(), inside);
         (names, events)
+    }
+
+    /// Appends one location sample to the encrypted history, then prunes expired
+    /// ones at most hourly. The record id is derived from the fix, so a resent
+    /// status push is skipped instead of stored twice.
+    fn store_location_sample(&mut self, token: &str, loc: &Location, now: u64) {
+        let Some(storage) = self.store.storage.clone() else {
+            return;
+        };
+        if !(-90.0..=90.0).contains(&loc.lat) || !(-180.0..=180.0).contains(&loc.lon) {
+            return;
+        }
+        let time_ms = if loc.time == 0 {
+            now
+        } else {
+            loc.time.saturating_mul(1000)
+        };
+        let occurred = if time_ms > now.saturating_add(MAX_CLOCK_AHEAD_MS) {
+            now
+        } else {
+            time_ms
+        };
+        let exists = storage
+            .query(
+                opg_core::RecordKind::Location,
+                occurred,
+                occurred.saturating_add(1),
+                1,
+                0,
+            )
+            .map(|page| page.iter().any(|r| r.device_id == token))
+            .unwrap_or(false);
+        if !exists {
+            let payload = serde_json::json!({
+                "token": token,
+                "lat": loc.lat,
+                "lon": loc.lon,
+                "accuracy_m": loc.accuracy_m,
+                "time": occurred,
+                "trusted": loc.trusted,
+            })
+            .to_string();
+            let record = opg_core::RecordInput {
+                id: format!("location:{token}:{occurred}:{:.6}:{:.6}", loc.lat, loc.lon),
+                kind: opg_core::RecordKind::Location,
+                device_id: token.to_string(),
+                occurred_at_ms: occurred,
+                payload_json: payload,
+            };
+            if let Err(e) = storage.append(record) {
+                eprintln!("could not store location sample: {e}");
+            }
+        }
+        if now.saturating_sub(self.last_prune_ms) >= LOCATION_PRUNE_INTERVAL_MS {
+            let _ = storage.prune(now);
+            self.last_prune_ms = now;
+        }
     }
 
     /// Merges a device's pushed call and SMS logs into its stored ones, and
@@ -1257,7 +1333,8 @@ mod tests {
                 lat: -6.2,
                 lon: 106.8,
                 accuracy_m: 12.5,
-                time: 4
+                time: 4,
+                trusted: true
             })
         );
     }
@@ -1362,6 +1439,44 @@ mod tests {
     }
 
     #[test]
+    fn location_samples_are_stored_once_and_pruned() {
+        let (mut s, dir) = fresh_state("location-history");
+        let now = 1_000_000_000_000u64;
+        let fix = Location {
+            lat: -6.2,
+            lon: 106.8,
+            accuracy_m: 12.0,
+            time: now / 1000,
+            trusted: false,
+        };
+        s.record_location("tok", &fix, now);
+        // The same fix in the next status push is not stored twice.
+        s.record_location("tok", &fix, now + 30_000);
+        {
+            let storage = s.store.storage.clone().unwrap();
+            let page = storage
+                .query(opg_core::RecordKind::Location, 0, u64::MAX, 10, 0)
+                .unwrap();
+            assert_eq!(page.len(), 1);
+            assert!(page[0].payload_json.contains("\"trusted\":false"));
+        }
+        // Eight days later the old sample is gone after the hourly prune.
+        let later = now + 8 * 24 * 60 * 60 * 1000;
+        let newer = Location {
+            time: later / 1000,
+            ..fix
+        };
+        s.record_location("tok", &newer, later);
+        let storage = s.store.storage.clone().unwrap();
+        let page = storage
+            .query(opg_core::RecordKind::Location, 0, u64::MAX, 10, 0)
+            .unwrap();
+        assert_eq!(page.len(), 1);
+        assert_eq!(page[0].occurred_at_ms, later);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
     fn a_corrupt_rules_record_stops_the_phone_lifting_every_limit() {
         let (_, dir) = fresh_state("corrupt-rules");
         {
@@ -1445,12 +1560,14 @@ mod tests {
         lon: 106.8272,
         accuracy_m: 5.0,
         time: 0,
+        trusted: true,
     };
     const FAR_AWAY: Location = Location {
         lat: -6.9175,
         lon: 107.6191,
         accuracy_m: 5.0,
         time: 0,
+        trusted: true,
     };
 
     #[test]
