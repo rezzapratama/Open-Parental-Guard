@@ -1,10 +1,10 @@
 # Pagari Saja - panduan simbol
 
-Versi 1, 2026-12-15. Hanya simbol; belum ada wordmark.
+Versi 2, 2026-12-16. Simbol dan lockup nama.
 
 ## 1. Arti
 
-Bunga tumbuh di balik pagar. Maknanya: merawat, bukan mengawasi.
+Pagar sejajar: dua orang tua yang berdiri setara. Bunga: anak. Batang: tumbuh kembang. Pagar: batas aman, bukan kurungan.
 
 ## 2. Warna
 
@@ -13,16 +13,25 @@ Final: varian A "Taman".
 | Bagian | Nama | HEX |
 |---|---|---|
 | Pagar dan batang | Hijau Tumbuh | #1F6B45 |
-| Daun | Hijau Daun | #6A994E |
-| Kelopak | Terracotta | #D95F43 |
+| Daun | Hijau Daun | #5E8A45 |
+| Kelopak | Terracotta | #B83E30 |
 | Pusat bunga | Marigold | #F6C453 |
 | Latar terang | Krem | #F7F2E8 |
 
-Kontras kelopak ke krem 3,3:1. Kontras pagar ke krem 5,8:1.
+Kontras kelopak ke krem 4,99:1. Kontras pagar ke krem 5,8:1. Kontras daun ke krem 3,62:1. Kontras pusat ke kelopak 3,43:1.
 
 Versi reversed: latar #1F6B45, pagar dan pusat #F7F2E8, kelopak #F6C453, daun #A3C585.
 
 Versi satu warna tetap wajib untuk 16 px dan cetak satu warna.
+
+## 2b. Lockup nama
+
+- File: `lockups/pagari-saja-lockup-riang.svg`.
+- Tipografi: Baloo 2 SemiBold, sudah di-outline menjadi path.
+- "Pagari": #111111. "Saja": #D01717.
+- Arti: hitam adalah batas yang jelas; merah adalah energi anak.
+- Lebar minimum: 320 px. Di README: 640 px.
+- Alt text: "Pagari Saja".
 
 ## 3. Ruang kosong
 
@@ -57,6 +66,9 @@ Sisakan minimal 0,25 kali tinggi simbol di setiap sisi. Jangan letakkan teks ata
 - `color/pagari-saja-symbol-taman.svg` - simbol final berwarna.
 - `color/app-icon-taman.svg` - app icon persegi.
 - `color/maskable-taman.svg` - ikon maskable.
+- `lockups/pagari-saja-lockup-riang.svg` - lockup nama final.
+- `lockups/wordmark-comparison.png` - perbandingan tiga arah tipografi.
+- `lockups/kontras-wcag.md` - catatan kontras dan sumber.
 - `web/` - favicon, app icon, manifest, OG image, snippet metadata.
 - `web/head-snippet-relative.html` - tempel ke `<head>` tanpa domain.
 - `web/head-seo-snippet.html` - tempel setelah `SITE_URL` diisi.
