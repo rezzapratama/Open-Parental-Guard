@@ -16,3 +16,4 @@ desktop-dashboard/src-tauri/target/
 # OS
 .DS_Store
 Thumbs.db
+remote/tsnetshim/*.aar
