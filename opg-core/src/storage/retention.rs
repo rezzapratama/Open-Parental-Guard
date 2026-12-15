@@ -171,7 +171,7 @@ mod tests {
         assert_eq!(storage.prune(10_000_000_000).unwrap(), 1);
         assert_eq!(storage.retention_days(RecordKind::Event).unwrap(), 10);
         assert!(export.exists());
-        storage.close();
+        storage.close_connection();
         open(&dir); // meta and schema survive a prune
     }
 

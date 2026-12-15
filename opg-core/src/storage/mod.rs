@@ -49,7 +49,7 @@ impl Storage {
     }
 
     /// Drops the connection. Later calls fail with a controlled error.
-    pub fn close(&self) {
+    pub fn close_connection(&self) {
         let mut guard = self.lock();
         if let Some(conn) = guard.take() {
             let _ = conn.execute_batch("PRAGMA wal_checkpoint(TRUNCATE)");
@@ -464,10 +464,10 @@ pub(crate) mod tests {
                 .unwrap();
             assert_eq!(version, schema::SCHEMA_VERSION);
         }
-        storage.close();
+        storage.close_connection();
         assert!(storage.lock().is_none());
         let again = Storage::open(path, SECRET.to_vec()).unwrap();
-        again.close();
+        again.close_connection();
     }
 
     #[test]
@@ -504,7 +504,7 @@ pub(crate) mod tests {
             panic!("poison the lock");
         })
         .join();
-        storage.close();
+        storage.close_connection();
         assert!(storage.lock().is_none());
     }
 
@@ -536,7 +536,7 @@ pub(crate) mod tests {
             assert_eq!(rows[0].kind, kind);
             assert!(rows[0].payload_json.contains(marker));
         }
-        storage.close();
+        storage.close_connection();
         let bytes = std::fs::read(&path).unwrap();
         assert!(!bytes.windows(marker.len()).any(|w| w == marker.as_bytes()));
     }
@@ -549,7 +549,7 @@ pub(crate) mod tests {
         storage
             .append(record("a", RecordKind::Event, now_ms(), "{}"))
             .unwrap();
-        storage.close();
+        storage.close_connection();
         let other = Storage::open(path, vec![4u8; 16]).unwrap();
         assert!(matches!(
             other.query(RecordKind::Event, 0, u64::MAX, 1000, 0),
