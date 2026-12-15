@@ -5,7 +5,6 @@ import android.util.Log
 import java.io.OutputStreamWriter
 import java.net.HttpURLConnection
 import java.net.URL
-import org.json.JSONException
 import org.openparentalguard.agent.pairing.TlsPinning
 import org.openparentalguard.agent.service.AppMonitorAccessibilityService
 import org.openparentalguard.agent.service.SyncForegroundService
@@ -81,6 +80,9 @@ object SyncClient {
     }
 
     private fun pushStatus(host: String, port: Int, token: String, pin: String, context: Context, tier: String) {
+        val accessibilityOn = AppMonitorAccessibilityService.isOn(context)
+        if (accessibilityOn) EnforcementFailures.resolve("accessibility_off")
+        else EnforcementFailures.report("accessibility_off")
         val conn = (URL("https://$host:$port/status").openConnection() as HttpURLConnection).apply {
             requestMethod = "POST"
             doOutput = true
@@ -102,7 +104,7 @@ object SyncClient {
         val body = SyncProtocol.statusBody(
             token, fg, System.currentTimeMillis() / 1000, usageMs, weekly,
             Consent.location(LocationTracker.lastFix, caps), comms, alerts, tier,
-            AppMonitorAccessibilityService.isOn(context), DeviceOwnerTier.paused(context),
+            accessibilityOn, DeviceOwnerTier.paused(context), EnforcementFailures.snapshot(),
         )
         OutputStreamWriter(conn.outputStream).use { it.write(body) }
         conn.inputStream.use { it.readBytes() }
@@ -123,10 +125,8 @@ object SyncClient {
     fun loadCachedRules(context: Context) {
         if (RulesStore.rulesLoaded) return
         val json = context.getSharedPreferences(RULES_PREFS_NAME, Context.MODE_PRIVATE).getString(KEY_RULES, null) ?: return
-        try {
-            applyRules(json, context)
-        } catch (e: JSONException) {
-            Log.w(TAG, "Ignoring unreadable cached rules", e)
+        if (!applyRules(json, context)) {
+            Log.w(TAG, "Ignoring unreadable cached rules; waiting for the next sync")
         }
     }
 
@@ -135,8 +135,12 @@ object SyncClient {
     private fun applyDeviceOwnerPolicies(context: Context) {
         try {
             val hasReleaseCode = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).getString(KEY_RELEASE_CODE, null) != null
-            DeviceOwnerTier.enforce(context, hasReleaseCode)
+            val failed = DeviceOwnerTier.enforce(context, hasReleaseCode)
+            EnforcementFailures.retain("suspend_refused", failed)
+            failed.forEach { EnforcementFailures.report("suspend_refused", it) }
+            EnforcementFailures.resolve("suspend_error")
         } catch (e: Exception) {
+            EnforcementFailures.report("suspend_error")
             Log.w(TAG, "Device Owner policies failed; retrying next tick", e)
         }
     }
@@ -158,8 +162,9 @@ object SyncClient {
             }
         }
         val response = conn.inputStream.bufferedReader().use { it.readText() } // throws on any other error
-        applyRules(response, context)
-        context.getSharedPreferences(RULES_PREFS_NAME, Context.MODE_PRIVATE).edit().putString(KEY_RULES, response).apply()
+        if (applyRules(response, context)) {
+            context.getSharedPreferences(RULES_PREFS_NAME, Context.MODE_PRIVATE).edit().putString(KEY_RULES, response).apply()
+        }
         return true
     }
 
@@ -168,29 +173,29 @@ object SyncClient {
         DeviceOwnerTier.release(context)
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit().clear().apply()
         context.getSharedPreferences(RULES_PREFS_NAME, Context.MODE_PRIVATE).edit().clear().apply()
-        applyRules("{}", context)
+        RulesStore.clear()
+        RulesStore.rulesLoaded = true
         KeywordAlerts.delivered(context, KeywordAlerts.pending(context))
         Log.i(TAG, "Unpaired by the parent: rules lifted, Device Owner tier released")
     }
 
+    /**
+     * Hands one payload to the shared engine. Returns false when the payload is
+     * invalid: the last good rules stay in force and the caller must not cache it.
+     */
     @Synchronized
-    private fun applyRules(json: String, context: Context) {
-        // Parse everything before assigning: malformed JSON throws here and the
-        // last-known rules stay, rather than a half-updated set.
-        val blocked = SyncProtocol.parseBlockedPackages(json)
-        val limits = SyncProtocol.parseTimeLimits(json)
-        val domains = SyncProtocol.parseBlockedDomains(json)
-        val keywords = SyncProtocol.parseKeywords(json)
-        val calls = SyncProtocol.parseCallRules(json)
-        val caps = SyncProtocol.parseCapabilities(json)
-        val changed = caps != RulesStore.capabilities || !RulesStore.rulesLoaded
-        RulesStore.blockedPackages = blocked
-        RulesStore.timeLimits = limits
-        RulesStore.blockedDomains = domains
-        RulesStore.keywords = Consent.keywords(keywords, caps)
-        RulesStore.callRules = calls
-        RulesStore.capabilities = caps
+    private fun applyRules(json: String, context: Context): Boolean {
+        val wasLoaded = RulesStore.rulesLoaded
+        val before = RulesStore.capabilities
+        val accepted = RulesStore.replace(json)
+        if (!accepted) {
+            Log.w(TAG, "Rules rejected; keeping the last good set")
+            EnforcementFailures.report("rules_rejected")
+            return false
+        }
+        EnforcementFailures.resolve("rules_rejected")
         RulesStore.rulesLoaded = true
-        if (changed) SyncForegroundService.showNotice(context)
+        if (!wasLoaded || RulesStore.capabilities != before) SyncForegroundService.showNotice(context)
+        return true
     }
 }

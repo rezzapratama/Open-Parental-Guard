@@ -14,11 +14,11 @@ import org.openparentalguard.agent.sync.CallRules
 import org.openparentalguard.agent.sync.CommsSnapshot
 import org.openparentalguard.agent.sync.DeviceOwnerTier
 import org.openparentalguard.agent.sync.Contact
-import org.openparentalguard.agent.sync.DomainMatcher
 import org.openparentalguard.agent.sync.KeywordAlert
 import org.openparentalguard.agent.sync.LocationFix
 import org.openparentalguard.agent.sync.SmsEntry
 import org.openparentalguard.agent.sync.SyncProtocol
+import uniffi.opg_core.EnforcementFailure
 
 /** Locks the dashboard sync wire format the agent produces and consumes. */
 class ProtocolTest {
@@ -107,6 +107,25 @@ class ProtocolTest {
         assertEquals(DeviceOwnerTier.ACCESSIBILITY, obj.getString("enforcement_tier"))
         assertTrue(obj.getBoolean("accessibility_on"))
         assertEquals(0, obj.getJSONArray("paused_packages").length())
+        assertEquals(0, obj.getJSONArray("enforcement_failures").length())
+    }
+
+    @Test
+    fun statusBodyReportsEnforcementFailuresSorted() {
+        val obj = JSONObject(
+            SyncProtocol.statusBody(
+                "tok", "com.x", 1L, 0L, emptyMap(),
+                enforcementFailures = listOf(
+                    EnforcementFailure("suspend_error", ""),
+                    EnforcementFailure("home_failed", "com.b"),
+                    EnforcementFailure("home_failed", "com.a"),
+                ),
+            ),
+        )
+        assertEquals(
+            """[{"code":"home_failed","package":"com.a"},{"code":"home_failed","package":"com.b"},{"code":"suspend_error","package":""}]""",
+            obj.getJSONArray("enforcement_failures").toString(),
+        )
     }
 
     @Test
@@ -256,20 +275,21 @@ class ProtocolTest {
 
     @Test
     fun extractHostFromUrlForms() {
-        assertEquals("example.com", DomainMatcher.extractHost("example.com"))
-        assertEquals("example.com", DomainMatcher.extractHost("https://www.example.com/path?q=1"))
-        assertEquals("sub.example.com", DomainMatcher.extractHost("http://sub.example.com:8080/x"))
-        assertEquals("", DomainMatcher.extractHost("   "))
+        val engine = NativePolicy.engine("""{"blocked_domains":[]}""")
+        assertEquals("example.com", engine.checkDomain("example.com").host)
+        assertEquals("example.com", engine.checkDomain("https://www.example.com/path?q=1").host)
+        assertEquals("sub.example.com", engine.checkDomain("http://sub.example.com:8080/x").host)
+        assertEquals("", engine.checkDomain("   ").host)
     }
 
     @Test
     fun isBlockedMatchesHostAndSubdomainsOnly() {
-        val blocked = setOf("example.com")
-        assertTrue(DomainMatcher.isBlocked("example.com", blocked))
-        assertTrue(DomainMatcher.isBlocked("m.example.com", blocked))
-        assertFalse(DomainMatcher.isBlocked("notexample.com", blocked))
-        assertFalse(DomainMatcher.isBlocked("example.com.evil.net", blocked))
-        assertFalse(DomainMatcher.isBlocked("", blocked))
+        val engine = NativePolicy.engine("""{"blocked_domains":["example.com"]}""")
+        assertTrue(engine.checkDomain("example.com").blocked)
+        assertTrue(engine.checkDomain("m.example.com").blocked)
+        assertFalse(engine.checkDomain("notexample.com").blocked)
+        assertFalse(engine.checkDomain("example.com.evil.net").blocked)
+        assertFalse(engine.checkDomain("").blocked)
     }
 
     @Test

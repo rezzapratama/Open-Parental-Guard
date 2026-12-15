@@ -50,8 +50,9 @@ object SmsKeywordScanner {
                     newest = maxOf(newest, time)
                     val kind = if (c.getInt(1) == Telephony.Sms.MESSAGE_TYPE_INBOX) KIND_SMS_RECEIVED else KIND_SMS_SENT
                     val address = c.getString(0).orEmpty()
-                    KeywordMatcher.find(c.getString(3).orEmpty(), keywords)
-                        .mapTo(alerts) { KeywordAlert(it, kind, "", address, time) }
+                    RulesStore.policy?.findKeywords(c.getString(3).orEmpty())
+                        ?.filter { it in keywords }
+                        ?.mapTo(alerts) { KeywordAlert(it, kind, "", address, time) }
                 }
             }
         } catch (e: SecurityException) {

@@ -14,7 +14,11 @@ static WRITES: AtomicU64 = AtomicU64::new(0);
 /// window) never write into the same temp file.
 pub fn write_atomic(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
     let mut tmp = path.as_os_str().to_owned();
-    tmp.push(format!(".{}-{}.tmp", std::process::id(), WRITES.fetch_add(1, Ordering::Relaxed)));
+    tmp.push(format!(
+        ".{}-{}.tmp",
+        std::process::id(),
+        WRITES.fetch_add(1, Ordering::Relaxed)
+    ));
     let tmp = PathBuf::from(tmp);
     let result = std::fs::File::create(&tmp).and_then(|mut file| {
         file.write_all(bytes)?;
@@ -24,6 +28,13 @@ pub fn write_atomic(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
     });
     if result.is_err() {
         let _ = std::fs::remove_file(&tmp);
+        return result;
+    }
+    // The rename itself must survive a power cut, or the old value comes back.
+    // Windows cannot open a directory; there the rename stays best effort.
+    #[cfg(unix)]
+    if let Some(dir) = path.parent() {
+        std::fs::File::open(dir)?.sync_all()?;
     }
     result
 }
@@ -35,12 +46,17 @@ pub fn save_json<T: serde::Serialize + ?Sized>(path: &Path, value: &T) -> Result
 }
 
 /// As `save_json`, without indentation, for the logs that grow.
-pub fn save_json_compact<T: serde::Serialize + ?Sized>(path: &Path, value: &T) -> Result<(), String> {
+pub fn save_json_compact<T: serde::Serialize + ?Sized>(
+    path: &Path,
+    value: &T,
+) -> Result<(), String> {
     save(path, serde_json::to_vec(value))
 }
 
 fn save(path: &Path, json: serde_json::Result<Vec<u8>>) -> Result<(), String> {
-    let result = json.map_err(|e| e.to_string()).and_then(|b| write_atomic(path, &b).map_err(|e| e.to_string()));
+    let result = json
+        .map_err(|e| e.to_string())
+        .and_then(|b| write_atomic(path, &b).map_err(|e| e.to_string()));
     if let Err(e) = &result {
         eprintln!("could not save {}: {e}", path.display());
     }
@@ -59,8 +75,10 @@ mod tests {
     }
 
     fn names(d: &Path) -> Vec<String> {
-        let mut n: Vec<String> =
-            std::fs::read_dir(d).unwrap().map(|e| e.unwrap().file_name().to_string_lossy().into_owned()).collect();
+        let mut n: Vec<String> = std::fs::read_dir(d)
+            .unwrap()
+            .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+            .collect();
         n.sort();
         n
     }
@@ -71,7 +89,8 @@ mod tests {
         let path = d.join("rules.json");
         std::fs::write(&path, "[\"old\"]").unwrap();
         save_json(&path, &vec!["new"]).unwrap();
-        let back: Vec<String> = serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+        let back: Vec<String> =
+            serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
         assert_eq!(back, vec!["new"]);
         assert_eq!(names(&d), vec!["rules.json"]);
         std::fs::remove_dir_all(&d).unwrap();
@@ -89,7 +108,10 @@ mod tests {
         let result = save_json(&path, &Vec::<String>::new());
         std::fs::set_permissions(&d, std::fs::Permissions::from_mode(0o755)).unwrap();
         assert!(result.is_err());
-        assert_eq!(std::fs::read_to_string(&path).unwrap(), "[\"com.blocked.app\"]");
+        assert_eq!(
+            std::fs::read_to_string(&path).unwrap(),
+            "[\"com.blocked.app\"]"
+        );
         std::fs::remove_dir_all(&d).unwrap();
     }
 
@@ -113,7 +135,8 @@ mod tests {
                 s.spawn(move || (0..50).for_each(|_| save_json(path, v).unwrap()));
             }
         });
-        let back: Vec<String> = serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+        let back: Vec<String> =
+            serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
         assert!(values.contains(&back));
         assert_eq!(names(&d), vec!["rules.json"]);
         std::fs::remove_dir_all(&d).unwrap();

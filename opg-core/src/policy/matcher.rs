@@ -1,0 +1,380 @@
+//! Pencocokan murni: domain, nomor panggilan, dan kata kunci.
+//!
+//! Semua fungsi di sini tanpa state Android, sehingga hasilnya sama di Rust,
+//! JVM, dan dashboard.
+
+use crate::policy::model::{CallDecision, CallReason, CallRules, DomainDecision};
+use unicode_normalization::char::is_combining_mark;
+use unicode_normalization::UnicodeNormalization;
+use unicode_script::{Script, UnicodeScript};
+
+/// Ambil host dari teks URL bar. Kembalikan string kosong bila tidak ada.
+pub fn extract_host(text: &str) -> String {
+    let mut s = text.trim().to_lowercase();
+    if s.is_empty() {
+        return String::new();
+    }
+    if let Some(pos) = s.find("://") {
+        s = s[pos + 3..].to_string();
+    }
+    for separator in ['/', '?', '#'] {
+        if let Some(pos) = s.find(separator) {
+            s.truncate(pos);
+        }
+    }
+    if let Some(pos) = s.find(' ') {
+        s.truncate(pos);
+    }
+    if let Some(pos) = s.rfind('@') {
+        s = s[pos + 1..].to_string();
+    }
+    if let Some(pos) = s.find(':') {
+        s.truncate(pos);
+    }
+    s.strip_prefix("www.").unwrap_or(&s).to_string()
+}
+
+/// Cocokkan host dengan daftar domain. Kembalikan domain yang cocok.
+pub fn match_blocked_domain(host: &str, blocked: &[String]) -> Option<String> {
+    if host.is_empty() {
+        return None;
+    }
+    blocked.iter().find_map(|raw| {
+        let normalized = raw.trim().to_lowercase();
+        let domain = normalized.strip_prefix("www.").unwrap_or(&normalized);
+        if !domain.is_empty() && (host == domain || host.ends_with(&format!(".{domain}"))) {
+            Some(domain.to_string())
+        } else {
+            None
+        }
+    })
+}
+
+/// Keputusan domain lengkap untuk satu teks URL bar.
+pub fn check_domain(text: &str, blocked: &[String]) -> DomainDecision {
+    let host = extract_host(text);
+    let matched_domain = match_blocked_domain(&host, blocked);
+    DomainDecision {
+        blocked: matched_domain.is_some(),
+        host,
+        matched_domain,
+    }
+}
+
+fn digits(number: &str) -> String {
+    number.chars().filter(|c| c.is_numeric()).collect()
+}
+
+/// Nomor sama bila kedua nomor punya minimal 9 digit dan 9 digit terakhirnya
+/// sama. Di bawah itu hanya cocok persis, agar kode pendek tidak cocok dengan
+/// ekor nomor panjang.
+pub fn same_number(a: &str, b: &str) -> bool {
+    let da = digits(a);
+    let db = digits(b);
+    if da.is_empty() || db.is_empty() {
+        return false;
+    }
+    if da.chars().count() >= 9 && db.chars().count() >= 9 {
+        let tail = |d: &str| d.chars().skip(d.chars().count() - 9).collect::<String>();
+        tail(&da) == tail(&db)
+    } else {
+        da == db
+    }
+}
+
+/// Keputusan panggilan masuk beserta alasannya.
+pub fn reject_call(number: Option<&str>, rules: &CallRules) -> CallDecision {
+    let hidden = number.is_none_or(|n| !n.chars().any(|c| c.is_numeric()));
+    if hidden {
+        return CallDecision {
+            reject: rules.allowed_only,
+            reason: CallReason::HiddenOrInvalid,
+        };
+    }
+    let number = number.unwrap_or_default();
+    if rules
+        .blocked
+        .iter()
+        .any(|blocked| same_number(blocked, number))
+    {
+        return CallDecision {
+            reject: true,
+            reason: CallReason::BlockedNumber,
+        };
+    }
+    if rules.allowed_only
+        && !rules
+            .allowed
+            .iter()
+            .any(|allowed| same_number(allowed, number))
+    {
+        return CallDecision {
+            reject: true,
+            reason: CallReason::NotAllowed,
+        };
+    }
+    CallDecision {
+        reject: false,
+        reason: CallReason::Allowed,
+    }
+}
+
+/// Normalisasi teks: NFD, buang tanda, huruf kecil, satu spasi, trim.
+pub fn normalize(text: &str) -> String {
+    let decomposed: String = text
+        .nfd()
+        .filter(|c| !is_combining_mark(*c))
+        .flat_map(char::to_lowercase)
+        .collect();
+    let mut out = String::with_capacity(decomposed.len());
+    let mut pending_space = false;
+    for c in decomposed.chars() {
+        if c.is_whitespace() {
+            pending_space = !out.is_empty();
+        } else {
+            if pending_space {
+                out.push(' ');
+                pending_space = false;
+            }
+            out.push(c);
+        }
+    }
+    out
+}
+
+fn needs_boundary(c: char) -> bool {
+    c.is_alphanumeric()
+        && !matches!(
+            c.script(),
+            Script::Han
+                | Script::Hiragana
+                | Script::Katakana
+                | Script::Thai
+                | Script::Lao
+                | Script::Khmer
+                | Script::Myanmar
+        )
+}
+
+fn occurs_as_word(haystack: &str, needle: &str) -> bool {
+    let check_start = needle.chars().next().is_some_and(needs_boundary);
+    let check_end = needle.chars().next_back().is_some_and(needs_boundary);
+    let mut from = 0;
+    while let Some(pos) = haystack[from..].find(needle) {
+        let start = from + pos;
+        let end = start + needle.len();
+        let start_ok = !check_start
+            || start == 0
+            || !haystack[..start]
+                .chars()
+                .next_back()
+                .is_some_and(|c| c.is_alphanumeric());
+        let end_ok = !check_end
+            || end == haystack.len()
+            || !haystack[end..]
+                .chars()
+                .next()
+                .is_some_and(|c| c.is_alphanumeric());
+        if start_ok && end_ok {
+            return true;
+        }
+        from = start + haystack[start..].chars().next().map_or(1, char::len_utf8);
+    }
+    false
+}
+
+/// Kata kunci asli yang cocok, menurut urutan aturan, tanpa duplikat.
+pub fn find_keywords(text: &str, keywords: &[String]) -> Vec<String> {
+    let haystack = normalize(text);
+    let mut found: Vec<String> = Vec::new();
+    for keyword in keywords {
+        let needle = normalize(keyword);
+        if needle.is_empty()
+            || !needle.chars().any(|c| c.is_alphanumeric())
+            || found.contains(keyword)
+        {
+            continue;
+        }
+        if occurs_as_word(&haystack, &needle) {
+            found.push(keyword.clone());
+        }
+    }
+    found
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn rules(blocked: &[&str], allowed: &[&str], allowed_only: bool) -> CallRules {
+        CallRules {
+            blocked: blocked.iter().map(|s| s.to_string()).collect(),
+            allowed: allowed.iter().map(|s| s.to_string()).collect(),
+            allowed_only,
+        }
+    }
+
+    fn words(list: &[&str]) -> Vec<String> {
+        list.iter().map(|s| s.to_string()).collect()
+    }
+
+    #[test]
+    fn local_and_international_forms_are_the_same_number() {
+        assert!(same_number("+62 812-3456-7890", "081234567890"));
+        assert!(same_number("(650) 555-1234", "+16505551234"));
+        assert!(!same_number("081234567890", "081234567891"));
+    }
+
+    #[test]
+    fn short_codes_match_only_exactly() {
+        assert!(same_number("1500", "1500"));
+        assert!(!same_number("1500", "0811500"));
+        assert!(!same_number("112", "08112"));
+        // A short code must not match the 9-digit tail of a full number.
+        assert!(!same_number("4567890", "+62 812 3456 7890"));
+        assert!(same_number("0812 3456 7890", "+62 812 3456 7890"));
+    }
+
+    #[test]
+    fn text_without_digits_is_never_a_number() {
+        assert!(!same_number("Mom", "---"));
+        assert!(!same_number("", ""));
+    }
+
+    #[test]
+    fn no_rules_let_every_call_ring() {
+        let none = CallRules::default();
+        assert!(!reject_call(Some("+16505551234"), &none).reject);
+        assert!(!reject_call(None, &none).reject);
+        assert!(!reject_call(Some(""), &none).reject);
+    }
+
+    #[test]
+    fn blocked_numbers_are_rejected_in_any_format() {
+        let r = rules(&["0812-3456-7890"], &[], false);
+        assert!(reject_call(Some("+6281234567890"), &r).reject);
+        assert!(!reject_call(Some("+6281234567899"), &r).reject);
+    }
+
+    #[test]
+    fn allowed_only_lets_only_listed_numbers_and_hides_nothing() {
+        let r = rules(&[], &["+1 650 555 1234"], true);
+        assert!(!reject_call(Some("6505551234"), &r).reject);
+        assert!(reject_call(Some("6505559999"), &r).reject);
+        assert!(reject_call(None, &r).reject);
+        assert!(reject_call(Some(""), &r).reject);
+    }
+
+    #[test]
+    fn allowed_list_is_ignored_until_allowed_only_is_on() {
+        let r = rules(&[], &["6505551234"], false);
+        assert!(!reject_call(Some("6505559999"), &r).reject);
+    }
+
+    #[test]
+    fn block_wins_over_allow() {
+        let r = rules(&["6505551234"], &["6505551234"], true);
+        assert!(reject_call(Some("6505551234"), &r).reject);
+    }
+
+    #[test]
+    fn matches_ignoring_case_accents_and_spacing() {
+        let keywords = words(&["judi online", "cafe"]);
+        assert_eq!(
+            find_keywords("Main JUDI\n   Online di Café!", &keywords),
+            keywords
+        );
+        assert_eq!(
+            find_keywords("ke cafe", &words(&["café"])),
+            words(&["café"])
+        );
+    }
+
+    #[test]
+    fn returns_keywords_as_the_parent_wrote_them() {
+        assert_eq!(
+            find_keywords("jual narkoba", &words(&["Narkoba"])),
+            words(&["Narkoba"])
+        );
+    }
+
+    #[test]
+    fn only_whole_words_match() {
+        assert!(find_keywords(
+            "first class skills; judicial",
+            &words(&["ass", "kill", "judi"])
+        )
+        .is_empty());
+        assert_eq!(
+            find_keywords("don't kill it", &words(&["kill"])),
+            words(&["kill"])
+        );
+        assert_eq!(find_keywords("kill", &words(&["kill"])), words(&["kill"]));
+        assert_eq!(
+            find_keywords("film 18+ gratis", &words(&["18+"])),
+            words(&["18+"])
+        );
+    }
+
+    #[test]
+    fn a_later_occurrence_counts_when_the_first_is_inside_a_word() {
+        assert_eq!(
+            find_keywords("skills to kill", &words(&["kill"])),
+            words(&["kill"])
+        );
+    }
+
+    #[test]
+    fn scripts_without_spaces_match_inside_a_sentence() {
+        assert_eq!(
+            find_keywords("我想去赌博了", &words(&["赌博"])),
+            words(&["赌博"])
+        );
+    }
+
+    #[test]
+    fn blank_keywords_never_match() {
+        assert!(find_keywords("anything at all", &words(&["", "   "])).is_empty());
+    }
+
+    #[test]
+    fn extract_host_from_url_forms() {
+        assert_eq!(extract_host("example.com"), "example.com");
+        assert_eq!(
+            extract_host("https://www.example.com/path?q=1"),
+            "example.com"
+        );
+        assert_eq!(
+            extract_host("http://sub.example.com:8080/x"),
+            "sub.example.com"
+        );
+        assert_eq!(extract_host("   "), "");
+        assert_eq!(extract_host("user@example.com"), "example.com");
+        assert_eq!(extract_host("example.com cari"), "example.com");
+        assert_eq!(extract_host("www."), "");
+    }
+
+    #[test]
+    fn is_blocked_matches_host_and_subdomains_only() {
+        let blocked = words(&["example.com"]);
+        assert!(check_domain("example.com", &blocked).blocked);
+        assert!(check_domain("m.example.com", &blocked).blocked);
+        assert!(!check_domain("notexample.com", &blocked).blocked);
+        assert!(!check_domain("example.com.evil.net", &blocked).blocked);
+        assert!(!check_domain("", &blocked).blocked);
+    }
+
+    #[test]
+    fn blocked_list_is_normalized_before_matching() {
+        let blocked = words(&[" WWW.Example.COM "]);
+        let decision = check_domain("https://www.example.com/x", &blocked);
+        assert!(decision.blocked);
+        assert_eq!(decision.matched_domain.as_deref(), Some("example.com"));
+        assert_eq!(decision.host, "example.com");
+    }
+
+    #[test]
+    fn empty_blocked_domain_never_matches() {
+        assert!(!check_domain("example.com", &words(&["", "  "])).blocked);
+    }
+}

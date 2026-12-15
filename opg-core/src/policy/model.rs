@@ -1,0 +1,132 @@
+//! Tipe aturan dan keputusan mesin kebijakan.
+//!
+//! Semua tipe di sini dipakai bersama oleh Rust, UniFFI (Android), dan
+//! dashboard desktop (crate langsung). Bentuk JSON mengikuti
+//! `specs/002-m2-policy-engine/data-model.md`.
+
+use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
+
+/// Satu set kebijakan untuk satu perangkat anak.
+#[derive(uniffi::Record, Serialize, Deserialize, Clone, Debug, Default, PartialEq, Eq)]
+#[serde(default)]
+pub struct FamilyRules {
+    pub blocked_packages: Vec<String>,
+    pub time_limits: HashMap<String, u32>,
+    pub blocked_domains: Vec<String>,
+    pub keywords: Vec<String>,
+    pub call_rules: CallRules,
+    pub capabilities: Capabilities,
+    pub downtime: Vec<DowntimeSchedule>,
+    pub always_allowed: Vec<String>,
+}
+
+/// Aturan panggilan masuk.
+#[derive(uniffi::Record, Serialize, Deserialize, Clone, Debug, Default, PartialEq, Eq)]
+#[serde(default)]
+pub struct CallRules {
+    pub blocked: Vec<String>,
+    pub allowed: Vec<String>,
+    pub allowed_only: bool,
+}
+
+/// Kapabilitas sensor yang diizinkan orang tua.
+#[derive(uniffi::Record, Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[serde(default)]
+pub struct Capabilities {
+    pub location: bool,
+    pub comms: bool,
+    pub keywords: bool,
+}
+
+/// Satu jendela downtime. Hari menyatakan hari mulai jendela.
+#[derive(uniffi::Record, Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct DowntimeSchedule {
+    pub active: bool,
+    pub days: Vec<Weekday>,
+    pub start_minute: u32,
+    pub end_minute: u32,
+}
+
+/// Hari dalam sepekan. JSON memakai huruf kecil.
+#[derive(uniffi::Enum, Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[serde(rename_all = "lowercase")]
+pub enum Weekday {
+    Mon,
+    Tue,
+    Wed,
+    Thu,
+    Fri,
+    Sat,
+    Sun,
+}
+
+/// Aksi penegakan aplikasi yang murni diputuskan mesin.
+#[derive(uniffi::Enum, Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum AppAction {
+    Allow,
+    Close,
+}
+
+/// Alasan keputusan aplikasi.
+#[derive(uniffi::Enum, Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum DecisionReason {
+    Allowed,
+    BlockedPackage,
+    TimeLimitExceeded,
+    Downtime,
+}
+
+/// Keputusan untuk satu paket aplikasi.
+#[derive(uniffi::Record, Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+pub struct AppDecision {
+    pub action: AppAction,
+    pub reason: DecisionReason,
+}
+
+/// Keputusan untuk satu teks domain atau URL.
+#[derive(uniffi::Record, Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct DomainDecision {
+    pub blocked: bool,
+    pub host: String,
+    pub matched_domain: Option<String>,
+}
+
+/// Alasan keputusan panggilan masuk.
+#[derive(uniffi::Enum, Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum CallReason {
+    Allowed,
+    BlockedNumber,
+    NotAllowed,
+    HiddenOrInvalid,
+}
+
+/// Keputusan untuk satu nomor panggilan masuk.
+#[derive(uniffi::Record, Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+pub struct CallDecision {
+    pub reject: bool,
+    pub reason: CallReason,
+}
+
+/// Kegagalan penegakan yang dilaporkan perangkat ke dashboard.
+#[derive(uniffi::Record, Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct EnforcementFailure {
+    pub code: String,
+    pub package: String,
+}
+
+/// Kesalahan parse atau validasi aturan.
+#[derive(Debug, thiserror::Error, uniffi::Error, PartialEq, Eq)]
+pub enum PolicyError {
+    #[error("JSON aturan rusak")]
+    MalformedJson,
+    #[error("bentuk aturan tidak valid")]
+    InvalidShape,
+    #[error("nilai aturan tidak valid")]
+    InvalidValue,
+    #[error("jadwal downtime tidak valid")]
+    InvalidSchedule,
+}

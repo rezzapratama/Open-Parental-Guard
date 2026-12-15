@@ -7,6 +7,7 @@ uniffi::setup_scaffolding!();
 
 mod crypto;
 mod pairing;
+pub mod policy;
 mod session;
 mod wire;
 

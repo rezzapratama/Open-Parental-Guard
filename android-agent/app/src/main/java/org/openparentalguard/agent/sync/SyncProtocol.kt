@@ -3,6 +3,7 @@ package org.openparentalguard.agent.sync
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
+import uniffi.opg_core.EnforcementFailure
 
 /**
  * Wire format for /status (push) and /rules (pull). Pure — no Android framework
@@ -63,6 +64,7 @@ object SyncProtocol {
         enforcementTier: String = DeviceOwnerTier.ACCESSIBILITY,
         accessibilityOn: Boolean = true,
         pausedPackages: Set<String> = emptySet(),
+        enforcementFailures: List<EnforcementFailure> = emptyList(),
     ): String {
         val weekly = JSONObject()
         for ((pkg, ms) in weeklyUsage) weekly.put(pkg, ms)
@@ -76,6 +78,13 @@ object SyncProtocol {
             // Off means blocking and limits stopped (or, as device owner, apps with a limit paused).
             .put("accessibility_on", accessibilityOn)
             .put("paused_packages", JSONArray(pausedPackages.sorted()))
+            .put(
+                "enforcement_failures",
+                JSONArray(
+                    enforcementFailures.sortedWith(compareBy({ it.code }, { it.`package` }))
+                        .map { JSONObject().put("code", it.code).put("package", it.`package`) },
+                ),
+            )
         // Omitted (not null) when there is no fix yet, e.g. location not granted.
         if (location != null) {
             body.put(
