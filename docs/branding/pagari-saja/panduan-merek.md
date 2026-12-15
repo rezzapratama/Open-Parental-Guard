@@ -67,7 +67,6 @@ Sisakan minimal 0,25 kali tinggi simbol di setiap sisi. Jangan letakkan teks ata
 - `color/app-icon-taman.svg` - app icon persegi.
 - `color/maskable-taman.svg` - ikon maskable.
 - `lockups/pagari-saja-lockup-riang.svg` - lockup nama final.
-- `lockups/wordmark-comparison.png` - perbandingan tiga arah tipografi.
 - `lockups/kontras-wcag.md` - catatan kontras dan sumber.
 - `web/` - favicon, app icon, manifest, OG image, snippet metadata.
 - `web/head-snippet-relative.html` - tempel ke `<head>` tanpa domain.
