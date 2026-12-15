@@ -10,11 +10,11 @@
 
 ## 2. Palet
 
-**Keputusan**: Varian A "Taman": #1F6B45, #6A994E, #D95F43, #F6C453, latar #F7F2E8.
+**Keputusan**: Varian A "Taman" dengan nilai aksesibel: #1F6B45, #5E8A45, #B83E30, #F6C453, latar #F7F2E8. Teks wordmark: #111111 dan #D01717.
 
-**Alasan**: Tiga warna tambahan sesuai permintaan. Kontras kelopak 3,3:1 dan pagar 5,8:1.
+**Alasan**: Tiga warna tambahan sesuai permintaan. Kontras kelopak 4,99:1, daun 3,62:1, pagar 5,8:1, dan teks merah 4,93:1.
 
-**Alternatif ditolak**: Varian B (kelopak kuning, kontras 1,5:1). Varian C (reversed, hanya untuk latar gelap).
+**Alternatif ditolak**: Varian B (kelopak kuning, kontras 1,45:1). Varian C (reversed, hanya untuk latar gelap). Terracotta #B83E30 untuk teks (lolos, tetapi tidak dipilih).
 
 ## 3. Ukuran kecil
 

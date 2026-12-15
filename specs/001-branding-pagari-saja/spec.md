@@ -88,7 +88,7 @@ Pemilik situs ingin tautan tampil rapi di media sosial dan mesin pencari. Domain
 - **FR-001**: Simbol MUST memakai ide bunga tumbuh di balik pagar.
 - **FR-002**: Simbol MUST tanpa gradien, bayangan, glow, atau teks.
 - **FR-003**: Simbol MUST tetap satu komponen pada 16 px dengan potongan kecil.
-- **FR-004**: Palet final MUST memakai Taman: #1F6B45, #6A994E, #D95F43, #F6C453, latar #F7F2E8.
+- **FR-004**: Palet final MUST memakai Taman aksesibel: #1F6B45, #5E8A45, #B83E30, #F6C453, latar #F7F2E8. Teks wordmark memakai #111111 dan #D01717.
 - **FR-005**: Paket MUST menyediakan versi hitam, reversed, dan berwarna.
 - **FR-006**: Paket MUST menyediakan favicon.ico, favicon.svg, apple touch icon, 192 px, 512 px, dan maskable 512 px.
 - **FR-007**: Manifest MUST memakai path relatif dan `start_url: "."`.
@@ -99,6 +99,9 @@ Pemilik situs ingin tautan tampil rapi di media sosial dan mesin pencari. Domain
 - **FR-012**: Semua aset MUST bebas token, kunci, atau data rahasia.
 - **FR-013**: Nama file MUST deskriptif dan konsisten.
 - **FR-014**: Ikon maskable MUST menempatkan konten di zona aman.
+- **FR-015**: Lockup nama MUST memakai Baloo 2 SemiBold yang sudah di-outline.
+- **FR-016**: README MUST menampilkan lockup dengan alt text deskriptif.
+- **FR-017**: Teks wordmark MUST lolos kontras minimal 4,5:1 terhadap latar.
 
 ### Key Entities
 
@@ -112,7 +115,7 @@ Pemilik situs ingin tautan tampil rapi di media sosial dan mesin pencari. Domain
 - **SC-001**: Simbol 16 px tetap satu komponen pada render uji.
 - **SC-002**: Tiga SVG final mendapat skor audit minimal 99.
 - **SC-003**: Setiap ikon memiliki dimensi persis: 16, 32, 48, 180, 192, dan 512 px.
-- **SC-004**: Kontras kelopak ke latar minimal 3:1; kontras pagar minimal 4,5:1.
+- **SC-004**: Kontras kelopak ke latar minimal 3:1; kontras pagar dan teks wordmark minimal 4,5:1.
 - **SC-005**: Pemindaian rahasia menghasilkan nol temuan.
 - **SC-006**: Panduan memuat semua bagian pada FR-011.
 - **SC-007**: Snippet relatif memuat nol URL absolut.

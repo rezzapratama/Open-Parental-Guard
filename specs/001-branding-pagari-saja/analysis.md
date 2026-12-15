@@ -14,7 +14,7 @@ Tidak ada temuan kritis atau tinggi. Dokumen konsisten.
 | FR-001 ide simbol | T003, T006 | Selesai |
 | FR-002 tanpa efek | T009 | Selesai |
 | FR-003 16 px | T007, T010 | Selesai |
-| FR-004 palet Taman | T005, T016 | Selesai |
+| FR-004 palet Taman aksesibel | T005, T016, T030 | Selesai |
 | FR-005 varian warna | T006-T008, T011 | Selesai |
 | FR-006 set ikon web | T011, T014 | Selesai |
 | FR-007 manifest relatif | T012 | Selesai |
@@ -25,6 +25,9 @@ Tidak ada temuan kritis atau tinggi. Dokumen konsisten.
 | FR-012 tanpa rahasia | T024 | Selesai |
 | FR-013 nama file | T018 | Selesai |
 | FR-014 maskable | T011, T014 | Selesai |
+| FR-015 lockup nama | T031 | Selesai |
+| FR-016 lockup di README | T032 | Selesai |
+| FR-017 kontras teks | T030, T033 | Selesai |
 
 ## Catatan
 

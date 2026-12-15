@@ -6,7 +6,7 @@
 
 **Tests**: Tidak ada tugas uji terpisah. Verifikasi memakai audit SVG, render ukuran, dan hitung kontras.
 
-**Organization**: Tugas dikelompokkan per user story. Spesifikasi ini retrospektif: T001-T026 sudah selesai.
+**Organization**: Tugas dikelompokkan per user story. Spesifikasi ini retrospektif: T001-T034 sudah selesai.
 
 ## Format: `[ID] [P?] [Story] Description`
 
@@ -102,9 +102,21 @@
 - [x] T024 Pindai rahasia di `docs/branding/pagari-saja/`
 - [x] T025 Commit aset final sebagai `85df3f3`
 - [x] T026 Bersihkan file non-final dan buat cadangan `pagari-saja-backup-2026-12-15.tar.gz`
-- [ ] T027 Push commit `85df3f3`
+- [ ] T027 Push commit branding yang tertunda
 - [ ] T028 Unggah aset web ke root situs
 - [ ] T029 Jalankan `quickstart.md` di lingkungan nyata
+
+---
+
+## Phase 8: Pembaruan identitas (2026-12-16)
+
+- [x] T030 [US1] Terapkan palet aksesibel #B83E30 dan #5E8A45 pada simbol, app icon, maskable, dan OG
+- [x] T031 [US1] Buat lockup nama Baloo 2 SemiBold di `final/lockups/`
+- [x] T032 [US2] Pasang lockup di README dengan alt text "Pagari Saja"
+- [x] T033 [US3] Tulis catatan kontras di `final/lockups/kontras-wcag.md`
+- [x] T034 [US2] Sinkronkan aset ke `docs/branding/pagari-saja/` dan commit `4f9432b`
+
+**Catatan**: Commit `4f9432b` berada di branch `004-location-geofence-sos` dan belum di-push.
 
 ---
 
