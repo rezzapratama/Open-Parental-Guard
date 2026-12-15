@@ -202,6 +202,9 @@ pub struct SyncState {
     /// Packages exempt from downtime only (never from blocks or time limits).
     pub always_allowed: Vec<String>,
     always_allowed_file: PathBuf,
+    /// True when a file that feeds /rules exists but cannot be read. /rules then answers
+    /// 503, so the phone keeps its last rules instead of lifting every limit.
+    rules_corrupt: bool,
 }
 
 /// Saves a parent's change, and only then keeps it: what the phones are sent must
@@ -330,11 +333,16 @@ impl SyncState {
     /// replaces its contacts unless the push has none (contacts not granted).
     pub fn record_comms(&mut self, token: &str, pushed: Comms) {
         let stored = self.comms.entry(token.to_string()).or_default();
+        // The key is identity, not just time+sender: two rows at the same millisecond
+        // stay apart when the kind (or a call's duration) differs.
         merge_log(&mut stored.calls, pushed.calls, |c| {
-            (c.time_ms, c.number.clone())
+            (
+                c.time_ms,
+                format!("{}|{}|{}", c.number, c.kind, c.duration_s),
+            )
         });
         merge_log(&mut stored.sms, pushed.sms, |s| {
-            (s.time_ms, s.address.clone())
+            (s.time_ms, format!("{}|{}", s.address, s.kind))
         });
         if !pushed.contacts.is_empty() {
             stored.contacts = pushed.contacts;
@@ -494,11 +502,23 @@ pub type SharedSyncState = Mutex<SyncState>;
 /// file starts empty. File names are fixed here rather than passed in, so two
 /// same-typed paths can't be swapped at the call site.
 pub fn load_or_init(data_dir: &Path) -> SyncState {
-    fn load<T: serde::de::DeserializeOwned + Default>(path: &Path) -> T {
-        fs::read_to_string(path)
-            .ok()
-            .and_then(|s| serde_json::from_str(&s).ok())
-            .unwrap_or_default()
+    // Missing means first run (empty is correct). Unreadable means damage: report it,
+    // and let the caller decide, because an empty block list would lift every limit.
+    fn load<T: serde::de::DeserializeOwned + Default>(path: &Path) -> (T, bool) {
+        match fs::read_to_string(path) {
+            Ok(s) => match serde_json::from_str(&s) {
+                Ok(value) => (value, false),
+                Err(e) => {
+                    eprintln!("state file {} is unreadable: {e}", path.display());
+                    (T::default(), true)
+                }
+            },
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => (T::default(), false),
+            Err(e) => {
+                eprintln!("could not read {}: {e}", path.display());
+                (T::default(), true)
+            }
+        }
     }
     let rules_file = data_dir.join("rules.json");
     let domains_file = data_dir.join("blocked-domains.json");
@@ -513,35 +533,58 @@ pub fn load_or_init(data_dir: &Path) -> SyncState {
     let capabilities_file = data_dir.join("capabilities.json");
     let downtime_file = data_dir.join("downtime.json");
     let always_allowed_file = data_dir.join("always-allowed.json");
+    let mut rules_corrupt = false;
+    let (blocked_packages, bad) = load(&rules_file);
+    rules_corrupt |= bad;
+    let (blocked_domains, bad) = load(&domains_file);
+    rules_corrupt |= bad;
+    let (time_limits, bad) = load(&time_limits_file);
+    rules_corrupt |= bad;
+    let (weekly_usage, _) = load(&weekly_usage_file);
+    let (zones, _) = load(&zones_file);
+    let (geofence_events, _) = load(&events_file);
+    let (comms, _) = load(&comms_file);
+    let (keywords, bad) = load(&keywords_file);
+    rules_corrupt |= bad;
+    let (keyword_alerts, _) = load(&keyword_alerts_file);
+    let (call_rules, bad) = load(&call_rules_file);
+    rules_corrupt |= bad;
+    let (capabilities, bad) = load(&capabilities_file);
+    rules_corrupt |= bad;
+    let (downtime, bad) = load(&downtime_file);
+    rules_corrupt |= bad;
+    let (always_allowed, bad) = load(&always_allowed_file);
+    rules_corrupt |= bad;
     SyncState {
-        blocked_packages: load(&rules_file),
+        blocked_packages,
         rules_file,
-        blocked_domains: load(&domains_file),
+        blocked_domains,
         domains_file,
-        time_limits: load(&time_limits_file),
+        time_limits,
         time_limits_file,
         statuses: HashMap::new(),
-        weekly_usage: load(&weekly_usage_file),
+        weekly_usage,
         weekly_usage_file,
-        zones: load(&zones_file),
+        zones,
         zones_file,
         presence: HashMap::new(),
-        geofence_events: load(&events_file),
+        geofence_events,
         events_file,
-        comms: load(&comms_file),
+        comms,
         comms_file,
-        keywords: load(&keywords_file),
+        keywords,
         keywords_file,
-        keyword_alerts: load(&keyword_alerts_file),
+        keyword_alerts,
         keyword_alerts_file,
-        call_rules: load(&call_rules_file),
+        call_rules,
         call_rules_file,
-        capabilities: load(&capabilities_file),
+        capabilities,
         capabilities_file,
-        downtime: load(&downtime_file),
+        downtime,
         downtime_file,
-        always_allowed: load(&always_allowed_file),
+        always_allowed,
         always_allowed_file,
+        rules_corrupt,
     }
 }
 
@@ -573,7 +616,12 @@ struct RulesResponse {
 }
 
 pub fn handle_rules(sync: &SharedSyncState) -> tiny_http::Response<std::io::Cursor<Vec<u8>>> {
-    tiny_http::Response::from_string(rules_json(&sync.lock().unwrap()))
+    let guard = sync.lock().unwrap();
+    if guard.rules_corrupt {
+        // Never answer with an empty rule set: the phone keeps what it already has.
+        return tiny_http::Response::from_string("state_corrupt").with_status_code(503);
+    }
+    tiny_http::Response::from_string(rules_json(&guard))
 }
 
 fn rules_json(s: &SyncState) -> String {
@@ -997,6 +1045,54 @@ mod tests {
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(&dir).unwrap();
         (load_or_init(&dir), dir)
+    }
+
+    #[test]
+    fn a_corrupt_rules_file_stops_the_phone_lifting_every_limit() {
+        let (_, dir) = fresh_state("corrupt-rules");
+        fs::write(dir.join("rules.json"), "{not json").unwrap();
+        let state = Mutex::new(load_or_init(&dir));
+        assert!(state.lock().unwrap().rules_corrupt);
+        assert_eq!(handle_rules(&state).status_code().0, 503);
+    }
+
+    #[test]
+    fn a_missing_rules_file_is_not_corruption() {
+        let (_, dir) = fresh_state("missing-rules");
+        let state = Mutex::new(load_or_init(&dir));
+        assert!(!state.lock().unwrap().rules_corrupt);
+        assert_eq!(handle_rules(&state).status_code().0, 200);
+    }
+
+    #[test]
+    fn two_log_rows_at_the_same_millisecond_are_both_kept() {
+        let (mut state, _) = fresh_state("same-ms-log");
+        let push = || Comms {
+            calls: vec![CallEntry {
+                number: "0812".into(),
+                name: String::new(),
+                kind: "incoming".into(),
+                time_ms: 7,
+                duration_s: 0,
+            }],
+            sms: vec![
+                SmsEntry {
+                    address: "0812".into(),
+                    kind: "received".into(),
+                    time_ms: 7,
+                },
+                SmsEntry {
+                    address: "0812".into(),
+                    kind: "sent".into(),
+                    time_ms: 7,
+                },
+            ],
+            contacts: vec![],
+        };
+        state.record_comms("tok", push());
+        state.record_comms("tok", push()); // the same rows again must not duplicate
+        assert_eq!(state.comms["tok"].calls.len(), 1);
+        assert_eq!(state.comms["tok"].sms.len(), 2);
     }
 
     fn school() -> Zone {
