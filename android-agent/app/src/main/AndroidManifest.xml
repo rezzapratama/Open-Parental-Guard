@@ -15,8 +15,9 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- Location reporting + dashboard-side geofencing. Background is required
-         ("Allow all the time"): the sync FGS is not location-typed, so it does not
-         get while-in-use location access on its own. -->
+         ("Allow all the time"): the sync FGS now declares the location type while the
+         parent has location on, but "all the time" is still requested so samples keep
+         flowing when the service restarts in the background. -->
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
@@ -26,6 +27,9 @@
     <uses-permission android:name="android.permission.READ_CALL_LOG" />
     <uses-permission android:name="android.permission.READ_SMS" />
     <uses-permission android:name="android.permission.READ_CONTACTS" />
+    <!-- SOS fallback only: one short text to the parent's configured number when
+         the sync channel cannot carry the alert. -->
+    <uses-permission android:name="android.permission.SEND_SMS" />
     <uses-feature android:name="android.hardware.telephony" android:required="false" />
 
     <!-- DeviceOwnerTier looks up the app that turns Accessibility on, to never suspend it. -->

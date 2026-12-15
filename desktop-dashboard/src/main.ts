@@ -55,6 +55,14 @@ interface Zone {
   radius_m: number;
 }
 
+interface SosAlert {
+  id: string;
+  token: string;
+  time: number;
+  lat: number | null;
+  lon: number | null;
+}
+
 interface GeofenceEvent {
   token: string;
   zone: string;
@@ -768,6 +776,43 @@ async function renderPerDevice(selector: string, render: (d: PairedDevice) => Pr
   container.append(...blocks.flat());
 }
 
+async function refreshSos() {
+  const [alerts, devices] = await Promise.all([
+    invoke<SosAlert[]>("get_sos_alerts"),
+    invoke<PairedDevice[]>("list_paired_devices"),
+  ]);
+  const banner = document.querySelector<HTMLElement>("#sos-banner");
+  const listEl = document.querySelector("#sos-list");
+  if (!banner || !listEl) return;
+  banner.hidden = alerts.length === 0;
+  const names = new Map(devices.map((d) => [d.token, d.device_name]));
+  listEl.replaceChildren(
+    ...alerts.map((alert) => {
+      const li = document.createElement("li");
+      const when = new Date(alert.time * MS_PER_SECOND).toLocaleString();
+      const where =
+        alert.lat !== null && alert.lon !== null
+          ? ` at ${alert.lat.toFixed(COORD_DECIMALS)}, ${alert.lon.toFixed(COORD_DECIMALS)}`
+          : "";
+      li.textContent = `${when} — ${names.get(alert.token) ?? "unpaired device"}${where} `;
+      const dismissBtn = document.createElement("button");
+      dismissBtn.textContent = "Dismiss";
+      dismissBtn.addEventListener("click", async () => {
+        await invoke("dismiss_sos", { id: alert.id });
+        refreshSos();
+      });
+      li.appendChild(dismissBtn);
+      return li;
+    }),
+  );
+}
+
+async function refreshEmergencyContact() {
+  const input = document.querySelector<HTMLInputElement>("#emergency-contact");
+  if (!input || document.activeElement === input) return;
+  input.value = await invoke<string>("get_emergency_contact");
+}
+
 async function refreshWeeklyReport() {
   await renderPerDevice("#weekly-report", (d) =>
     invoke<WeeklyUsage>("get_weekly_report", { token: d.token }).then((weekly) =>
@@ -838,6 +883,8 @@ function refreshAll() {
   refreshTimeLimits();
   refreshZones();
   refreshGeofenceEvents();
+  refreshSos();
+  refreshEmergencyContact();
   refreshWeeklyReport();
   // Manual refresh only, like the weekly report: re-rendering would close
   // whichever list the parent has open.
@@ -866,7 +913,21 @@ window.addEventListener("DOMContentLoaded", () => {
     refreshDeviceList();
     refreshGeofenceEvents();
     refreshKeywordAlerts();
+    refreshSos();
   }, AUTO_REFRESH_MS);
+  document.querySelector("#emergency-contact-save")?.addEventListener("click", async () => {
+    const input = document.querySelector<HTMLInputElement>("#emergency-contact");
+    if (!input) return;
+    try {
+      await invoke("set_emergency_contact", { number: input.value });
+    } catch (e) {
+      input.setCustomValidity(String(e));
+      input.reportValidity();
+      input.setCustomValidity("");
+      return;
+    }
+    refreshEmergencyContact();
+  });
   document.querySelector("#zone-add-btn")?.addEventListener("click", async () => {
     const nameInput = document.querySelector<HTMLInputElement>("#zone-name-input");
     const latInput = document.querySelector<HTMLInputElement>("#zone-lat-input");

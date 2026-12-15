@@ -23,6 +23,9 @@ data class LocationFix(
 /** One zone transition evaluated on the phone, queued until the dashboard takes it. */
 data class GeofenceEvent(val zone: String, val entered: Boolean, val timeMs: Long)
 
+/** One queued SOS, as /status sends it. Coordinates only when a fix exists. */
+data class SosEvent(val id: String, val timeMs: Long, val lat: Double?, val lon: Double?)
+
 /** One call-log row: who, when, how long. Never audio. */
 data class CallEntry(val number: String, val name: String, val kind: String, val timeMs: Long, val durationSec: Long)
 
@@ -71,6 +74,7 @@ object SyncProtocol {
         location: LocationFix? = null,
         locationStatus: String? = null,
         geofenceEvents: List<GeofenceEvent>? = null,
+        sos: List<SosEvent>? = null,
         comms: CommsSnapshot? = null,
         keywordAlerts: List<KeywordAlert> = emptyList(),
         enforcementTier: String = DeviceOwnerTier.ACCESSIBILITY,
@@ -119,6 +123,20 @@ object SyncProtocol {
                 JSONArray().apply {
                     geofenceEvents.forEach {
                         put(JSONObject().put("zone", it.zone).put("entered", it.entered).put("time", it.timeMs))
+                    }
+                },
+            )
+        }
+        if (sos != null) {
+            body.put(
+                "sos",
+                JSONArray().apply {
+                    sos.forEach {
+                        put(
+                            JSONObject().put("id", it.id).put("time", it.timeMs)
+                                .put("lat", it.lat ?: JSONObject.NULL)
+                                .put("lon", it.lon ?: JSONObject.NULL),
+                        )
                     }
                 },
             )

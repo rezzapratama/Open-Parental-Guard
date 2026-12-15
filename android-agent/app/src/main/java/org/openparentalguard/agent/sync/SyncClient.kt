@@ -72,6 +72,8 @@ object SyncClient {
                     // LAN hiccup or dashboard offline; just retry next tick. Logged, because
                     // a bug in building the push lands here too and is invisible otherwise.
                     Log.w(TAG, "Sync failed; retrying next tick", e)
+                    // Data could not get through: text the parent's number once per SOS.
+                    SosSender.sendSmsFallback(context)
                 }
                 // Also with the dashboard unreachable: limits still run out and Accessibility can still go off.
                 if (!policiesApplied) applyDeviceOwnerPolicies(context)
@@ -105,11 +107,13 @@ object SyncClient {
         // Present (even empty) while location is on: tells the dashboard the phone
         // evaluates zones itself. Null keeps the old dashboard-side evaluation.
         val geofence = if (caps.location) GeofenceStore.pending(context) else null
+        // SOS is safety, not a monitored feature: it rides every push.
+        val sos = SosSender.pending(context).map { SosEvent(it.id, it.timeMs, it.lat, it.lon) }
         val body = SyncProtocol.statusBody(
             token, fg, System.currentTimeMillis() / 1000, usageMs, weekly,
             Consent.location(LocationTracker.lastFix, caps),
             if (caps.location) LocationTracker.availability(context) else null,
-            geofence, comms, alerts, tier,
+            geofence, sos, comms, alerts, tier,
             accessibilityOn, DeviceOwnerTier.paused(context), EnforcementFailures.snapshot(),
         )
         OutputStreamWriter(conn.outputStream).use { it.write(body) }
@@ -121,6 +125,7 @@ object SyncClient {
         // they are resent; the dashboard drops the duplicates.
         KeywordAlerts.delivered(context, alerts)
         if (geofence != null) GeofenceStore.delivered(context, geofence.size)
+        SosSender.delivered(context, sos.size)
     }
 
     /**
@@ -183,6 +188,7 @@ object SyncClient {
         RulesStore.clear()
         RulesStore.rulesLoaded = true
         GeofenceStore.clear(context)
+        SosSender.clear(context)
         KeywordAlerts.delivered(context, KeywordAlerts.pending(context))
         Log.i(TAG, "Unpaired by the parent: rules lifted, Device Owner tier released")
     }
