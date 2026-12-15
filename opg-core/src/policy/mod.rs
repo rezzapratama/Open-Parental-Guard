@@ -1,0 +1,157 @@
+//! Mesin kebijakan bersama: model aturan, parser ketat, matcher, dan keputusan.
+
+pub mod decision;
+pub mod matcher;
+pub mod model;
+pub mod parse;
+
+use crate::policy::model::{
+    AppDecision, CallDecision, DomainDecision, FamilyRules, PolicyError, Weekday,
+};
+use crate::policy::parse::parse_rules_json;
+use std::sync::{Arc, Mutex};
+
+#[derive(Default)]
+pub(crate) struct State {
+    pub(crate) rules: FamilyRules,
+    pub(crate) downtime_latch: Option<u64>,
+}
+
+/// Objek stateful yang memegang snapshot aturan berlaku.
+#[derive(uniffi::Object)]
+pub struct PolicyEngine {
+    state: Mutex<State>,
+}
+
+#[uniffi::export]
+impl PolicyEngine {
+    #[uniffi::constructor]
+    pub fn new() -> Arc<Self> {
+        Arc::new(Self {
+            state: Mutex::new(State::default()),
+        })
+    }
+
+    /// Ganti seluruh aturan. Payload tidak valid tidak mengubah snapshot.
+    pub fn replace_rules_json(&self, json: String) -> Result<(), PolicyError> {
+        let rules = parse_rules_json(&json)?;
+        let mut state = self.lock();
+        state.rules = rules;
+        state.downtime_latch = None;
+        Ok(())
+    }
+
+    /// Kosongkan aturan dan latch.
+    pub fn clear(&self) {
+        let mut state = self.lock();
+        state.rules = FamilyRules::default();
+        state.downtime_latch = None;
+    }
+
+    /// Salinan snapshot aturan berlaku.
+    pub fn rules(&self) -> FamilyRules {
+        self.lock().rules.clone()
+    }
+
+    /// Keputusan untuk satu paket aplikasi.
+    pub fn decide_app(
+        &self,
+        package: String,
+        used_ms_today: u64,
+        local_minute: u32,
+        weekday: Weekday,
+        monotonic_ms: u64,
+    ) -> AppDecision {
+        self.lock()
+            .decide_app(&package, used_ms_today, local_minute, weekday, monotonic_ms)
+    }
+
+    /// Keputusan untuk satu teks domain atau URL.
+    pub fn check_domain(&self, text: String) -> DomainDecision {
+        let blocked = self.lock().rules.blocked_domains.clone();
+        matcher::check_domain(&text, &blocked)
+    }
+
+    /// Keputusan untuk satu nomor panggilan masuk.
+    pub fn should_reject_call(&self, number: Option<String>) -> CallDecision {
+        let rules = self.lock().rules.call_rules.clone();
+        matcher::reject_call(number.as_deref(), &rules)
+    }
+
+    /// Kata kunci asli yang cocok dengan teks, tanpa duplikat.
+    pub fn find_keywords(&self, text: String) -> Vec<String> {
+        let keywords = self.lock().rules.keywords.clone();
+        matcher::find_keywords(&text, &keywords)
+    }
+}
+
+impl PolicyEngine {
+    fn lock(&self) -> std::sync::MutexGuard<'_, State> {
+        self.state
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn valid_payload_replaces_rules() {
+        let engine = PolicyEngine::new();
+        engine
+            .replace_rules_json(r#"{"keywords": ["judi"]}"#.into())
+            .expect("payload valid harus diterima");
+        assert_eq!(engine.rules().keywords, vec!["judi"]);
+    }
+
+    #[test]
+    fn invalid_payload_keeps_old_rules() {
+        let engine = PolicyEngine::new();
+        engine
+            .replace_rules_json(r#"{"keywords": ["judi"]}"#.into())
+            .expect("payload valid harus diterima");
+        assert_eq!(
+            engine.replace_rules_json(r#"{"time_limits": {"a": -1}}"#.into()),
+            Err(PolicyError::InvalidValue)
+        );
+        assert_eq!(engine.rules().keywords, vec!["judi"]);
+    }
+
+    #[test]
+    fn clear_resets_rules_and_latch() {
+        let engine = PolicyEngine::new();
+        engine
+            .replace_rules_json(r#"{"keywords": ["judi"]}"#.into())
+            .expect("payload valid harus diterima");
+        engine.lock().downtime_latch = Some(42);
+        engine.clear();
+        assert_eq!(engine.rules(), FamilyRules::default());
+        assert_eq!(engine.lock().downtime_latch, None);
+    }
+
+    #[test]
+    fn replace_clears_latch() {
+        let engine = PolicyEngine::new();
+        engine.lock().downtime_latch = Some(42);
+        engine
+            .replace_rules_json(r#"{"keywords": ["judi"]}"#.into())
+            .expect("payload valid harus diterima");
+        assert_eq!(engine.lock().downtime_latch, None);
+    }
+
+    #[test]
+    fn rules_returns_independent_snapshot() {
+        let engine = PolicyEngine::new();
+        engine
+            .replace_rules_json(r#"{"keywords": ["judi"]}"#.into())
+            .expect("payload valid harus diterima");
+        let snapshot = engine.rules();
+        engine
+            .replace_rules_json(r#"{"keywords": ["slot"]}"#.into())
+            .expect("payload valid harus diterima");
+        assert_eq!(snapshot.keywords, vec!["judi"]);
+        assert_eq!(engine.rules().keywords, vec!["slot"]);
+    }
+}

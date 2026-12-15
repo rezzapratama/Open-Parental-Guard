@@ -1,0 +1,290 @@
+//! Keputusan aplikasi dan jadwal downtime.
+
+use crate::policy::model::{AppAction, AppDecision, DecisionReason, DowntimeSchedule, Weekday};
+use crate::policy::State;
+
+impl State {
+    /// Urutan: blokir paket, batas waktu, downtime, selalu-diizinkan.
+    pub fn decide_app(
+        &mut self,
+        package: &str,
+        used_ms_today: u64,
+        local_minute: u32,
+        weekday: Weekday,
+        monotonic_ms: u64,
+    ) -> AppDecision {
+        if self.rules.blocked_packages.iter().any(|p| p == package) {
+            return decision(AppAction::Close, DecisionReason::BlockedPackage);
+        }
+
+        if let Some(limit) = self.rules.time_limits.get(package) {
+            if used_ms_today >= u64::from(*limit).saturating_mul(60_000) {
+                return decision(AppAction::Close, DecisionReason::TimeLimitExceeded);
+            }
+        }
+
+        if let Some(until) = self.downtime_latch {
+            if monotonic_ms >= until {
+                self.downtime_latch = None;
+            }
+        }
+        let remaining = active_remaining(&self.rules.downtime, local_minute, weekday);
+        let latched = self.downtime_latch.is_some();
+
+        if remaining.is_none() && !latched {
+            return decision(AppAction::Allow, DecisionReason::Allowed);
+        }
+        if self.rules.always_allowed.iter().any(|p| p == package) {
+            return decision(AppAction::Allow, DecisionReason::Allowed);
+        }
+        if let Some(minutes) = remaining {
+            let until = monotonic_ms.saturating_add(u64::from(minutes).saturating_mul(60_000));
+            self.downtime_latch = Some(until);
+        }
+        decision(AppAction::Close, DecisionReason::Downtime)
+    }
+}
+
+fn decision(action: AppAction, reason: DecisionReason) -> AppDecision {
+    AppDecision { action, reason }
+}
+
+fn weekday_index(day: Weekday) -> usize {
+    match day {
+        Weekday::Mon => 0,
+        Weekday::Tue => 1,
+        Weekday::Wed => 2,
+        Weekday::Thu => 3,
+        Weekday::Fri => 4,
+        Weekday::Sat => 5,
+        Weekday::Sun => 6,
+    }
+}
+
+fn weekday_from_index(index: usize) -> Weekday {
+    match index % 7 {
+        0 => Weekday::Mon,
+        1 => Weekday::Tue,
+        2 => Weekday::Wed,
+        3 => Weekday::Thu,
+        4 => Weekday::Fri,
+        5 => Weekday::Sat,
+        _ => Weekday::Sun,
+    }
+}
+
+/// Sisa menit sampai blokir downtime berakhir, bila sedang aktif.
+///
+/// Jendela `[start, end)`. Hari adalah hari mulai. Jadwal beririsan dihitung
+/// satu blokir dengan akhir terjauh.
+fn active_remaining(schedules: &[DowntimeSchedule], minute: u32, weekday: Weekday) -> Option<u32> {
+    if minute > 1439 {
+        return None;
+    }
+    let today = weekday_index(weekday);
+    let yesterday = weekday_from_index((today + 6) % 7);
+    let mut best: Option<u32> = None;
+    for schedule in schedules {
+        if !schedule.active || schedule.days.is_empty() {
+            continue;
+        }
+        if schedule.start_minute == schedule.end_minute {
+            continue;
+        }
+        let active = if schedule.start_minute < schedule.end_minute {
+            schedule.days.contains(&weekday)
+                && schedule.start_minute <= minute
+                && minute < schedule.end_minute
+        } else {
+            (schedule.days.contains(&weekday) && minute >= schedule.start_minute)
+                || (schedule.days.contains(&yesterday) && minute < schedule.end_minute)
+        };
+        if !active {
+            continue;
+        }
+        let remaining = if schedule.end_minute > minute {
+            schedule.end_minute - minute
+        } else {
+            schedule.end_minute + 1440 - minute
+        };
+        best = Some(best.map_or(remaining, |current| current.max(remaining)));
+    }
+    best
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::policy::PolicyEngine;
+
+    fn engine(rules: &str) -> std::sync::Arc<PolicyEngine> {
+        let engine = PolicyEngine::new();
+        engine
+            .replace_rules_json(rules.to_string())
+            .expect("payload uji harus valid");
+        engine
+    }
+
+    fn app(
+        engine: &PolicyEngine,
+        package: &str,
+        used: u64,
+        minute: u32,
+        day: Weekday,
+        mono: u64,
+    ) -> AppDecision {
+        engine.decide_app(package.to_string(), used, minute, day, mono)
+    }
+
+    #[test]
+    fn blocked_package_always_closes() {
+        let e = engine(
+            r#"{"blocked_packages":["com.game"],"always_allowed":["com.game"],"downtime":[{"active":true,"days":["mon"],"start_minute":0,"end_minute":1439}]}"#,
+        );
+        let d = app(&e, "com.game", 0, 60, Weekday::Mon, 0);
+        assert_eq!(d.action, AppAction::Close);
+        assert_eq!(d.reason, DecisionReason::BlockedPackage);
+    }
+
+    #[test]
+    fn zero_limit_closes_at_zero_usage() {
+        let e = engine(r#"{"time_limits":{"com.game":0}}"#);
+        let d = app(&e, "com.game", 0, 0, Weekday::Mon, 0);
+        assert_eq!(d.action, AppAction::Close);
+        assert_eq!(d.reason, DecisionReason::TimeLimitExceeded);
+    }
+
+    #[test]
+    fn limit_boundary_is_exact() {
+        let e = engine(r#"{"time_limits":{"com.game":30}}"#);
+        assert_eq!(
+            app(&e, "com.game", 1_799_999, 0, Weekday::Mon, 0).action,
+            AppAction::Allow
+        );
+        assert_eq!(
+            app(&e, "com.game", 1_800_000, 0, Weekday::Mon, 0).action,
+            AppAction::Close
+        );
+        assert_eq!(
+            app(&e, "com.game", 1_800_001, 0, Weekday::Mon, 0).action,
+            AppAction::Close
+        );
+    }
+
+    #[test]
+    fn downtime_closes_but_always_allowed_is_exempt() {
+        let e = engine(
+            r#"{"always_allowed":["com.school"],"downtime":[{"active":true,"days":["mon"],"start_minute":1320,"end_minute":1380}]}"#,
+        );
+        let blocked = app(&e, "com.game", 0, 1330, Weekday::Mon, 0);
+        assert_eq!(blocked.action, AppAction::Close);
+        assert_eq!(blocked.reason, DecisionReason::Downtime);
+        assert_eq!(
+            app(&e, "com.school", 0, 1330, Weekday::Mon, 0).action,
+            AppAction::Allow
+        );
+    }
+
+    #[test]
+    fn midnight_crossing_window_uses_start_day() {
+        let rules =
+            r#"{"downtime":[{"active":true,"days":["mon"],"start_minute":1320,"end_minute":360}]}"#;
+        assert_eq!(
+            app(&engine(rules), "com.x", 0, 1380, Weekday::Mon, 0).reason,
+            DecisionReason::Downtime
+        );
+        assert_eq!(
+            app(&engine(rules), "com.x", 0, 300, Weekday::Tue, 0).reason,
+            DecisionReason::Downtime
+        );
+        assert_eq!(
+            app(&engine(rules), "com.x", 0, 360, Weekday::Tue, 0).reason,
+            DecisionReason::Allowed
+        );
+        assert_eq!(
+            app(&engine(rules), "com.x", 0, 1319, Weekday::Mon, 0).reason,
+            DecisionReason::Allowed
+        );
+    }
+
+    #[test]
+    fn inactive_schedule_and_empty_days_never_apply() {
+        let e = engine(
+            r#"{"downtime":[{"active":false,"days":["mon"],"start_minute":0,"end_minute":1439},{"active":true,"days":[],"start_minute":0,"end_minute":1439}]}"#,
+        );
+        assert_eq!(
+            app(&e, "com.x", 0, 60, Weekday::Mon, 0).reason,
+            DecisionReason::Allowed
+        );
+    }
+
+    #[test]
+    fn overlapping_windows_are_one_block_with_the_farthest_end() {
+        let e = engine(
+            r#"{"downtime":[{"active":true,"days":["mon"],"start_minute":1320,"end_minute":1380},{"active":true,"days":["mon"],"start_minute":1350,"end_minute":1410}]}"#,
+        );
+        assert_eq!(
+            app(&e, "com.x", 0, 1365, Weekday::Mon, 1_000).reason,
+            DecisionReason::Downtime
+        );
+        // 1410 - 1365 = 45 menit lagi.
+        assert_eq!(e.lock().downtime_latch, Some(1_000 + 45 * 60_000));
+    }
+
+    #[test]
+    fn latch_holds_after_the_local_clock_leaves_the_window() {
+        let e = engine(
+            r#"{"downtime":[{"active":true,"days":["mon"],"start_minute":1320,"end_minute":1380}]}"#,
+        );
+        let t = 1_000_000u64;
+        assert_eq!(
+            app(&e, "com.x", 0, 1325, Weekday::Mon, t).reason,
+            DecisionReason::Downtime
+        );
+        let until = t + 55 * 60_000;
+        assert_eq!(e.lock().downtime_latch, Some(until));
+        // Jam lokal mundur ke luar jadwal, waktu monotonik belum lewat.
+        assert_eq!(
+            app(&e, "com.x", 0, 5, Weekday::Mon, until - 1).reason,
+            DecisionReason::Downtime
+        );
+        // Waktu monotonik lewat: jadwal lokal dipakai lagi.
+        assert_eq!(
+            app(&e, "com.x", 0, 5, Weekday::Mon, until).reason,
+            DecisionReason::Allowed
+        );
+        assert_eq!(e.lock().downtime_latch, None);
+    }
+
+    #[test]
+    fn out_of_range_minute_does_not_panic_and_keeps_latch() {
+        let e = engine(
+            r#"{"downtime":[{"active":true,"days":["mon"],"start_minute":1320,"end_minute":1380}]}"#,
+        );
+        let t = 5_000u64;
+        assert_eq!(
+            app(&e, "com.x", 0, 1330, Weekday::Mon, t).reason,
+            DecisionReason::Downtime
+        );
+        assert_eq!(
+            app(&e, "com.x", 0, 1440, Weekday::Mon, t + 1).reason,
+            DecisionReason::Downtime
+        );
+        assert_eq!(
+            app(&e, "com.x", 0, 1440, Weekday::Mon, t + 60 * 60_000).reason,
+            DecisionReason::Allowed
+        );
+    }
+
+    #[test]
+    fn rule_replacement_clears_the_latch() {
+        let e = engine(
+            r#"{"downtime":[{"active":true,"days":["mon"],"start_minute":1320,"end_minute":1380}]}"#,
+        );
+        app(&e, "com.x", 0, 1330, Weekday::Mon, 0);
+        assert!(e.lock().downtime_latch.is_some());
+        e.replace_rules_json(r#"{"keywords":["judi"]}"#.into())
+            .expect("payload valid");
+        assert_eq!(e.lock().downtime_latch, None);
+    }
+}
