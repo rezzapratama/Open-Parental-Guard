@@ -6,8 +6,8 @@
 //! unlocked. Not the data folder: whoever can read or delete files there gets
 //! past any check made by this app, so that is left to the computer's own login.
 
-use argon2::password_hash::{PasswordHasher, PasswordVerifier};
 use argon2::Argon2;
+use argon2::password_hash::{PasswordHasher, PasswordVerifier};
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 

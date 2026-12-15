@@ -742,6 +742,38 @@ internal interface UniffiForeignFutureCompleteVoid : com.sun.jna.Callback {
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 // A JNA Library to expose the extern-C FFI definitions.
 // This is an implementation detail which will be called internally by the public API.
 
@@ -781,6 +813,40 @@ internal interface UniffiLib : Library {
     ): RustBuffer.ByValue
     fun uniffi_opg_core_fn_method_policyengine_should_reject_call(`ptr`: Pointer,`number`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
+    fun uniffi_opg_core_fn_clone_storage(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
+    ): Pointer
+    fun uniffi_opg_core_fn_free_storage(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
+    ): Unit
+    fun uniffi_opg_core_fn_constructor_storage_open(`path`: RustBuffer.ByValue,`pairingSecret`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): Pointer
+    fun uniffi_opg_core_fn_method_storage_append(`ptr`: Pointer,`record`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): Unit
+    fun uniffi_opg_core_fn_method_storage_close_connection(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
+    ): Unit
+    fun uniffi_opg_core_fn_method_storage_delete(`ptr`: Pointer,`id`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): Byte
+    fun uniffi_opg_core_fn_method_storage_delete_all(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
+    ): Long
+    fun uniffi_opg_core_fn_method_storage_delete_kind(`ptr`: Pointer,`kind`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): Long
+    fun uniffi_opg_core_fn_method_storage_export(`ptr`: Pointer,`path`: RustBuffer.ByValue,`passphrase`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): Unit
+    fun uniffi_opg_core_fn_method_storage_import(`ptr`: Pointer,`path`: RustBuffer.ByValue,`passphrase`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_opg_core_fn_method_storage_migrate_legacy_json(`ptr`: Pointer,`dir`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_opg_core_fn_method_storage_prune(`ptr`: Pointer,`nowMs`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    ): Long
+    fun uniffi_opg_core_fn_method_storage_query(`ptr`: Pointer,`kind`: RustBuffer.ByValue,`fromMs`: Long,`toMs`: Long,`limit`: Int,`offset`: Int,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_opg_core_fn_method_storage_report(`ptr`: Pointer,`fromMs`: Long,`toMs`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_opg_core_fn_method_storage_retention_days(`ptr`: Pointer,`kind`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): Int
+    fun uniffi_opg_core_fn_method_storage_set_retention_days(`ptr`: Pointer,`kind`: RustBuffer.ByValue,`days`: Int,uniffi_out_err: UniffiRustCallStatus, 
+    ): Unit
+    fun uniffi_opg_core_fn_method_storage_update(`ptr`: Pointer,`record`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): Unit
     fun uniffi_opg_core_fn_func_generate_keypair(uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     fun uniffi_opg_core_fn_func_generate_pairing_code(uniffi_out_err: UniffiRustCallStatus, 
@@ -931,7 +997,37 @@ internal interface UniffiLib : Library {
     ): Short
     fun uniffi_opg_core_checksum_method_policyengine_should_reject_call(
     ): Short
+    fun uniffi_opg_core_checksum_method_storage_append(
+    ): Short
+    fun uniffi_opg_core_checksum_method_storage_close_connection(
+    ): Short
+    fun uniffi_opg_core_checksum_method_storage_delete(
+    ): Short
+    fun uniffi_opg_core_checksum_method_storage_delete_all(
+    ): Short
+    fun uniffi_opg_core_checksum_method_storage_delete_kind(
+    ): Short
+    fun uniffi_opg_core_checksum_method_storage_export(
+    ): Short
+    fun uniffi_opg_core_checksum_method_storage_import(
+    ): Short
+    fun uniffi_opg_core_checksum_method_storage_migrate_legacy_json(
+    ): Short
+    fun uniffi_opg_core_checksum_method_storage_prune(
+    ): Short
+    fun uniffi_opg_core_checksum_method_storage_query(
+    ): Short
+    fun uniffi_opg_core_checksum_method_storage_report(
+    ): Short
+    fun uniffi_opg_core_checksum_method_storage_retention_days(
+    ): Short
+    fun uniffi_opg_core_checksum_method_storage_set_retention_days(
+    ): Short
+    fun uniffi_opg_core_checksum_method_storage_update(
+    ): Short
     fun uniffi_opg_core_checksum_constructor_policyengine_new(
+    ): Short
+    fun uniffi_opg_core_checksum_constructor_storage_open(
     ): Short
     fun ffi_opg_core_uniffi_contract_version(
     ): Int
@@ -989,7 +1085,52 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
     if (lib.uniffi_opg_core_checksum_method_policyengine_should_reject_call() != 46255.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if (lib.uniffi_opg_core_checksum_method_storage_append() != 4150.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_opg_core_checksum_method_storage_close_connection() != 20279.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_opg_core_checksum_method_storage_delete() != 51891.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_opg_core_checksum_method_storage_delete_all() != 42682.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_opg_core_checksum_method_storage_delete_kind() != 47472.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_opg_core_checksum_method_storage_export() != 48677.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_opg_core_checksum_method_storage_import() != 53169.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_opg_core_checksum_method_storage_migrate_legacy_json() != 1621.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_opg_core_checksum_method_storage_prune() != 4294.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_opg_core_checksum_method_storage_query() != 4207.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_opg_core_checksum_method_storage_report() != 33488.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_opg_core_checksum_method_storage_retention_days() != 19378.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_opg_core_checksum_method_storage_set_retention_days() != 49528.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_opg_core_checksum_method_storage_update() != 52711.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if (lib.uniffi_opg_core_checksum_constructor_policyengine_new() != 41077.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_opg_core_checksum_constructor_storage_open() != 33839.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
 }
@@ -1621,6 +1762,512 @@ public object FfiConverterTypePolicyEngine: FfiConverter<PolicyEngine, Pointer> 
 }
 
 
+// This template implements a class for working with a Rust struct via a Pointer/Arc<T>
+// to the live Rust struct on the other side of the FFI.
+//
+// Each instance implements core operations for working with the Rust `Arc<T>` and the
+// Kotlin Pointer to work with the live Rust struct on the other side of the FFI.
+//
+// There's some subtlety here, because we have to be careful not to operate on a Rust
+// struct after it has been dropped, and because we must expose a public API for freeing
+// theq Kotlin wrapper object in lieu of reliable finalizers. The core requirements are:
+//
+//   * Each instance holds an opaque pointer to the underlying Rust struct.
+//     Method calls need to read this pointer from the object's state and pass it in to
+//     the Rust FFI.
+//
+//   * When an instance is no longer needed, its pointer should be passed to a
+//     special destructor function provided by the Rust FFI, which will drop the
+//     underlying Rust struct.
+//
+//   * Given an instance, calling code is expected to call the special
+//     `destroy` method in order to free it after use, either by calling it explicitly
+//     or by using a higher-level helper like the `use` method. Failing to do so risks
+//     leaking the underlying Rust struct.
+//
+//   * We can't assume that calling code will do the right thing, and must be prepared
+//     to handle Kotlin method calls executing concurrently with or even after a call to
+//     `destroy`, and to handle multiple (possibly concurrent!) calls to `destroy`.
+//
+//   * We must never allow Rust code to operate on the underlying Rust struct after
+//     the destructor has been called, and must never call the destructor more than once.
+//     Doing so may trigger memory unsafety.
+//
+//   * To mitigate many of the risks of leaking memory and use-after-free unsafety, a `Cleaner`
+//     is implemented to call the destructor when the Kotlin object becomes unreachable.
+//     This is done in a background thread. This is not a panacea, and client code should be aware that
+//      1. the thread may starve if some there are objects that have poorly performing
+//     `drop` methods or do significant work in their `drop` methods.
+//      2. the thread is shared across the whole library. This can be tuned by using `android_cleaner = true`,
+//         or `android = true` in the [`kotlin` section of the `uniffi.toml` file](https://mozilla.github.io/uniffi-rs/kotlin/configuration.html).
+//
+// If we try to implement this with mutual exclusion on access to the pointer, there is the
+// possibility of a race between a method call and a concurrent call to `destroy`:
+//
+//    * Thread A starts a method call, reads the value of the pointer, but is interrupted
+//      before it can pass the pointer over the FFI to Rust.
+//    * Thread B calls `destroy` and frees the underlying Rust struct.
+//    * Thread A resumes, passing the already-read pointer value to Rust and triggering
+//      a use-after-free.
+//
+// One possible solution would be to use a `ReadWriteLock`, with each method call taking
+// a read lock (and thus allowed to run concurrently) and the special `destroy` method
+// taking a write lock (and thus blocking on live method calls). However, we aim not to
+// generate methods with any hidden blocking semantics, and a `destroy` method that might
+// block if called incorrectly seems to meet that bar.
+//
+// So, we achieve our goals by giving each instance an associated `AtomicLong` counter to track
+// the number of in-flight method calls, and an `AtomicBoolean` flag to indicate whether `destroy`
+// has been called. These are updated according to the following rules:
+//
+//    * The initial value of the counter is 1, indicating a live object with no in-flight calls.
+//      The initial value for the flag is false.
+//
+//    * At the start of each method call, we atomically check the counter.
+//      If it is 0 then the underlying Rust struct has already been destroyed and the call is aborted.
+//      If it is nonzero them we atomically increment it by 1 and proceed with the method call.
+//
+//    * At the end of each method call, we atomically decrement and check the counter.
+//      If it has reached zero then we destroy the underlying Rust struct.
+//
+//    * When `destroy` is called, we atomically flip the flag from false to true.
+//      If the flag was already true we silently fail.
+//      Otherwise we atomically decrement and check the counter.
+//      If it has reached zero then we destroy the underlying Rust struct.
+//
+// Astute readers may observe that this all sounds very similar to the way that Rust's `Arc<T>` works,
+// and indeed it is, with the addition of a flag to guard against multiple calls to `destroy`.
+//
+// The overall effect is that the underlying Rust struct is destroyed only when `destroy` has been
+// called *and* all in-flight method calls have completed, avoiding violating any of the expectations
+// of the underlying Rust code.
+//
+// This makes a cleaner a better alternative to _not_ calling `destroy()` as
+// and when the object is finished with, but the abstraction is not perfect: if the Rust object's `drop`
+// method is slow, and/or there are many objects to cleanup, and it's on a low end Android device, then the cleaner
+// thread may be starved, and the app will leak memory.
+//
+// In this case, `destroy`ing manually may be a better solution.
+//
+// The cleaner can live side by side with the manual calling of `destroy`. In the order of responsiveness, uniffi objects
+// with Rust peers are reclaimed:
+//
+// 1. By calling the `destroy` method of the object, which calls `rustObject.free()`. If that doesn't happen:
+// 2. When the object becomes unreachable, AND the Cleaner thread gets to call `rustObject.free()`. If the thread is starved then:
+// 3. The memory is reclaimed when the process terminates.
+//
+// [1] https://stackoverflow.com/questions/24376768/can-java-finalize-an-object-when-it-is-still-in-scope/24380219
+//
+
+
+/**
+ * One open device database. Every operation takes the mutex; a panic in one
+ * caller must not make the store unusable for the rest.
+ */
+public interface StorageInterface {
+    
+    /**
+     * Stores a new record. An existing id is refused.
+     */
+    fun `append`(`record`: RecordInput)
+    
+    /**
+     * Drops the connection. Later calls fail with a controlled error.
+     */
+    fun `closeConnection`()
+    
+    fun `delete`(`id`: kotlin.String): kotlin.Boolean
+    
+    fun `deleteAll`(): kotlin.ULong
+    
+    fun `deleteKind`(`kind`: RecordKind): kotlin.ULong
+    
+    /**
+     * Writes every record to one passphrase-protected file, atomically.
+     */
+    fun `export`(`path`: kotlin.String, `passphrase`: kotlin.String)
+    
+    /**
+     * Merges one export file: new ids are inserted, identical ids skipped,
+     * different ids reported as conflicts. Nothing changes on any error.
+     */
+    fun `import`(`path`: kotlin.String, `passphrase`: kotlin.String): ImportReport
+    
+    /**
+     * Moves the old dashboard JSON files into the store once. Readable files
+     * are renamed to `<name>.migrated`; anything else is left where it is.
+     */
+    fun `migrateLegacyJson`(`dir`: kotlin.String): MigrationReport
+    
+    /**
+     * Deletes records older than each kind's window. Idempotent.
+     */
+    fun `prune`(`nowMs`: kotlin.ULong): kotlin.ULong
+    
+    /**
+     * Rows in `[from_ms, to_ms)`, newest first, id ascending on a tie.
+     */
+    fun `query`(`kind`: RecordKind, `fromMs`: kotlin.ULong, `toMs`: kotlin.ULong, `limit`: kotlin.UInt, `offset`: kotlin.UInt): List<Record>
+    
+    /**
+     * Counts per kind over `[from_ms, to_ms)`, every kind present.
+     */
+    fun `report`(`fromMs`: kotlin.ULong, `toMs`: kotlin.ULong): Report
+    
+    fun `retentionDays`(`kind`: RecordKind): kotlin.UInt
+    
+    fun `setRetentionDays`(`kind`: RecordKind, `days`: kotlin.UInt)
+    
+    /**
+     * Replaces an existing record, re-encrypting it.
+     */
+    fun `update`(`record`: RecordInput)
+    
+    companion object
+}
+
+/**
+ * One open device database. Every operation takes the mutex; a panic in one
+ * caller must not make the store unusable for the rest.
+ */
+open class Storage: Disposable, AutoCloseable, StorageInterface {
+
+    constructor(pointer: Pointer) {
+        this.pointer = pointer
+        this.cleanable = UniffiLib.CLEANER.register(this, UniffiCleanAction(pointer))
+    }
+
+    /**
+     * This constructor can be used to instantiate a fake object. Only used for tests. Any
+     * attempt to actually use an object constructed this way will fail as there is no
+     * connected Rust object.
+     */
+    @Suppress("UNUSED_PARAMETER")
+    constructor(noPointer: NoPointer) {
+        this.pointer = null
+        this.cleanable = UniffiLib.CLEANER.register(this, UniffiCleanAction(pointer))
+    }
+
+    protected val pointer: Pointer?
+    protected val cleanable: UniffiCleaner.Cleanable
+
+    private val wasDestroyed = AtomicBoolean(false)
+    private val callCounter = AtomicLong(1)
+
+    override fun destroy() {
+        // Only allow a single call to this method.
+        // TODO: maybe we should log a warning if called more than once?
+        if (this.wasDestroyed.compareAndSet(false, true)) {
+            // This decrement always matches the initial count of 1 given at creation time.
+            if (this.callCounter.decrementAndGet() == 0L) {
+                cleanable.clean()
+            }
+        }
+    }
+
+    @Synchronized
+    override fun close() {
+        this.destroy()
+    }
+
+    internal inline fun <R> callWithPointer(block: (ptr: Pointer) -> R): R {
+        // Check and increment the call counter, to keep the object alive.
+        // This needs a compare-and-set retry loop in case of concurrent updates.
+        do {
+            val c = this.callCounter.get()
+            if (c == 0L) {
+                throw IllegalStateException("${this.javaClass.simpleName} object has already been destroyed")
+            }
+            if (c == Long.MAX_VALUE) {
+                throw IllegalStateException("${this.javaClass.simpleName} call counter would overflow")
+            }
+        } while (! this.callCounter.compareAndSet(c, c + 1L))
+        // Now we can safely do the method call without the pointer being freed concurrently.
+        try {
+            return block(this.uniffiClonePointer())
+        } finally {
+            // This decrement always matches the increment we performed above.
+            if (this.callCounter.decrementAndGet() == 0L) {
+                cleanable.clean()
+            }
+        }
+    }
+
+    // Use a static inner class instead of a closure so as not to accidentally
+    // capture `this` as part of the cleanable's action.
+    private class UniffiCleanAction(private val pointer: Pointer?) : Runnable {
+        override fun run() {
+            pointer?.let { ptr ->
+                uniffiRustCall { status ->
+                    UniffiLib.INSTANCE.uniffi_opg_core_fn_free_storage(ptr, status)
+                }
+            }
+        }
+    }
+
+    fun uniffiClonePointer(): Pointer {
+        return uniffiRustCall() { status ->
+            UniffiLib.INSTANCE.uniffi_opg_core_fn_clone_storage(pointer!!, status)
+        }
+    }
+
+    
+    /**
+     * Stores a new record. An existing id is refused.
+     */
+    @Throws(StorageException::class)override fun `append`(`record`: RecordInput)
+        = 
+    callWithPointer {
+    uniffiRustCallWithError(StorageException) { _status ->
+    UniffiLib.INSTANCE.uniffi_opg_core_fn_method_storage_append(
+        it, FfiConverterTypeRecordInput.lower(`record`),_status)
+}
+    }
+    
+    
+
+    
+    /**
+     * Drops the connection. Later calls fail with a controlled error.
+     */override fun `closeConnection`()
+        = 
+    callWithPointer {
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_opg_core_fn_method_storage_close_connection(
+        it, _status)
+}
+    }
+    
+    
+
+    
+    @Throws(StorageException::class)override fun `delete`(`id`: kotlin.String): kotlin.Boolean {
+            return FfiConverterBoolean.lift(
+    callWithPointer {
+    uniffiRustCallWithError(StorageException) { _status ->
+    UniffiLib.INSTANCE.uniffi_opg_core_fn_method_storage_delete(
+        it, FfiConverterString.lower(`id`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    @Throws(StorageException::class)override fun `deleteAll`(): kotlin.ULong {
+            return FfiConverterULong.lift(
+    callWithPointer {
+    uniffiRustCallWithError(StorageException) { _status ->
+    UniffiLib.INSTANCE.uniffi_opg_core_fn_method_storage_delete_all(
+        it, _status)
+}
+    }
+    )
+    }
+    
+
+    
+    @Throws(StorageException::class)override fun `deleteKind`(`kind`: RecordKind): kotlin.ULong {
+            return FfiConverterULong.lift(
+    callWithPointer {
+    uniffiRustCallWithError(StorageException) { _status ->
+    UniffiLib.INSTANCE.uniffi_opg_core_fn_method_storage_delete_kind(
+        it, FfiConverterTypeRecordKind.lower(`kind`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * Writes every record to one passphrase-protected file, atomically.
+     */
+    @Throws(StorageException::class)override fun `export`(`path`: kotlin.String, `passphrase`: kotlin.String)
+        = 
+    callWithPointer {
+    uniffiRustCallWithError(StorageException) { _status ->
+    UniffiLib.INSTANCE.uniffi_opg_core_fn_method_storage_export(
+        it, FfiConverterString.lower(`path`),FfiConverterString.lower(`passphrase`),_status)
+}
+    }
+    
+    
+
+    
+    /**
+     * Merges one export file: new ids are inserted, identical ids skipped,
+     * different ids reported as conflicts. Nothing changes on any error.
+     */
+    @Throws(StorageException::class)override fun `import`(`path`: kotlin.String, `passphrase`: kotlin.String): ImportReport {
+            return FfiConverterTypeImportReport.lift(
+    callWithPointer {
+    uniffiRustCallWithError(StorageException) { _status ->
+    UniffiLib.INSTANCE.uniffi_opg_core_fn_method_storage_import(
+        it, FfiConverterString.lower(`path`),FfiConverterString.lower(`passphrase`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * Moves the old dashboard JSON files into the store once. Readable files
+     * are renamed to `<name>.migrated`; anything else is left where it is.
+     */
+    @Throws(StorageException::class)override fun `migrateLegacyJson`(`dir`: kotlin.String): MigrationReport {
+            return FfiConverterTypeMigrationReport.lift(
+    callWithPointer {
+    uniffiRustCallWithError(StorageException) { _status ->
+    UniffiLib.INSTANCE.uniffi_opg_core_fn_method_storage_migrate_legacy_json(
+        it, FfiConverterString.lower(`dir`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * Deletes records older than each kind's window. Idempotent.
+     */
+    @Throws(StorageException::class)override fun `prune`(`nowMs`: kotlin.ULong): kotlin.ULong {
+            return FfiConverterULong.lift(
+    callWithPointer {
+    uniffiRustCallWithError(StorageException) { _status ->
+    UniffiLib.INSTANCE.uniffi_opg_core_fn_method_storage_prune(
+        it, FfiConverterULong.lower(`nowMs`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * Rows in `[from_ms, to_ms)`, newest first, id ascending on a tie.
+     */
+    @Throws(StorageException::class)override fun `query`(`kind`: RecordKind, `fromMs`: kotlin.ULong, `toMs`: kotlin.ULong, `limit`: kotlin.UInt, `offset`: kotlin.UInt): List<Record> {
+            return FfiConverterSequenceTypeRecord.lift(
+    callWithPointer {
+    uniffiRustCallWithError(StorageException) { _status ->
+    UniffiLib.INSTANCE.uniffi_opg_core_fn_method_storage_query(
+        it, FfiConverterTypeRecordKind.lower(`kind`),FfiConverterULong.lower(`fromMs`),FfiConverterULong.lower(`toMs`),FfiConverterUInt.lower(`limit`),FfiConverterUInt.lower(`offset`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * Counts per kind over `[from_ms, to_ms)`, every kind present.
+     */
+    @Throws(StorageException::class)override fun `report`(`fromMs`: kotlin.ULong, `toMs`: kotlin.ULong): Report {
+            return FfiConverterTypeReport.lift(
+    callWithPointer {
+    uniffiRustCallWithError(StorageException) { _status ->
+    UniffiLib.INSTANCE.uniffi_opg_core_fn_method_storage_report(
+        it, FfiConverterULong.lower(`fromMs`),FfiConverterULong.lower(`toMs`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    @Throws(StorageException::class)override fun `retentionDays`(`kind`: RecordKind): kotlin.UInt {
+            return FfiConverterUInt.lift(
+    callWithPointer {
+    uniffiRustCallWithError(StorageException) { _status ->
+    UniffiLib.INSTANCE.uniffi_opg_core_fn_method_storage_retention_days(
+        it, FfiConverterTypeRecordKind.lower(`kind`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    @Throws(StorageException::class)override fun `setRetentionDays`(`kind`: RecordKind, `days`: kotlin.UInt)
+        = 
+    callWithPointer {
+    uniffiRustCallWithError(StorageException) { _status ->
+    UniffiLib.INSTANCE.uniffi_opg_core_fn_method_storage_set_retention_days(
+        it, FfiConverterTypeRecordKind.lower(`kind`),FfiConverterUInt.lower(`days`),_status)
+}
+    }
+    
+    
+
+    
+    /**
+     * Replaces an existing record, re-encrypting it.
+     */
+    @Throws(StorageException::class)override fun `update`(`record`: RecordInput)
+        = 
+    callWithPointer {
+    uniffiRustCallWithError(StorageException) { _status ->
+    UniffiLib.INSTANCE.uniffi_opg_core_fn_method_storage_update(
+        it, FfiConverterTypeRecordInput.lower(`record`),_status)
+}
+    }
+    
+    
+
+    
+
+    
+    companion object {
+        
+    /**
+     * Opens or creates the database. The pairing secret is not stored.
+     */
+    @Throws(StorageException::class) fun `open`(`path`: kotlin.String, `pairingSecret`: kotlin.ByteArray): Storage {
+            return FfiConverterTypeStorage.lift(
+    uniffiRustCallWithError(StorageException) { _status ->
+    UniffiLib.INSTANCE.uniffi_opg_core_fn_constructor_storage_open(
+        FfiConverterString.lower(`path`),FfiConverterByteArray.lower(`pairingSecret`),_status)
+}
+    )
+    }
+    
+
+        
+    }
+    
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeStorage: FfiConverter<Storage, Pointer> {
+
+    override fun lower(value: Storage): Pointer {
+        return value.uniffiClonePointer()
+    }
+
+    override fun lift(value: Pointer): Storage {
+        return Storage(value)
+    }
+
+    override fun read(buf: ByteBuffer): Storage {
+        // The Rust code always writes pointers as 8 bytes, and will
+        // fail to compile if they don't fit.
+        return lift(Pointer(buf.getLong()))
+    }
+
+    override fun allocationSize(value: Storage) = 8UL
+
+    override fun write(value: Storage, buf: ByteBuffer) {
+        // The Rust code always expects pointers written as 8 bytes,
+        // and will fail to compile if they don't fit.
+        buf.putLong(Pointer.nativeValue(lower(value)))
+    }
+}
+
+
 
 /**
  * Keputusan untuk satu paket aplikasi.
@@ -1946,6 +2593,42 @@ public object FfiConverterTypeFamilyRules: FfiConverterRustBuffer<FamilyRules> {
 
 
 
+data class ImportReport (
+    var `inserted`: kotlin.ULong, 
+    var `skipped`: kotlin.ULong, 
+    var `conflicts`: List<kotlin.String>
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeImportReport: FfiConverterRustBuffer<ImportReport> {
+    override fun read(buf: ByteBuffer): ImportReport {
+        return ImportReport(
+            FfiConverterULong.read(buf),
+            FfiConverterULong.read(buf),
+            FfiConverterSequenceString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: ImportReport) = (
+            FfiConverterULong.allocationSize(value.`inserted`) +
+            FfiConverterULong.allocationSize(value.`skipped`) +
+            FfiConverterSequenceString.allocationSize(value.`conflicts`)
+    )
+
+    override fun write(value: ImportReport, buf: ByteBuffer) {
+            FfiConverterULong.write(value.`inserted`, buf)
+            FfiConverterULong.write(value.`skipped`, buf)
+            FfiConverterSequenceString.write(value.`conflicts`, buf)
+    }
+}
+
+
+
 /**
  * Keypair perangkat. `secret` menyeberang FFI sebagai plaintext pada tiap
  * panggilan `seal`/`open`; crate ini TIDAK menegakkan enkripsi-at-rest. Pemanggil
@@ -1978,6 +2661,202 @@ public object FfiConverterTypeKeyPair: FfiConverterRustBuffer<KeyPair> {
     override fun write(value: KeyPair, buf: ByteBuffer) {
             FfiConverterByteArray.write(value.`public`, buf)
             FfiConverterByteArray.write(value.`secret`, buf)
+    }
+}
+
+
+
+data class MigrationReport (
+    var `migrated`: kotlin.ULong, 
+    var `skipped`: kotlin.ULong, 
+    var `files`: List<kotlin.String>
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeMigrationReport: FfiConverterRustBuffer<MigrationReport> {
+    override fun read(buf: ByteBuffer): MigrationReport {
+        return MigrationReport(
+            FfiConverterULong.read(buf),
+            FfiConverterULong.read(buf),
+            FfiConverterSequenceString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: MigrationReport) = (
+            FfiConverterULong.allocationSize(value.`migrated`) +
+            FfiConverterULong.allocationSize(value.`skipped`) +
+            FfiConverterSequenceString.allocationSize(value.`files`)
+    )
+
+    override fun write(value: MigrationReport, buf: ByteBuffer) {
+            FfiConverterULong.write(value.`migrated`, buf)
+            FfiConverterULong.write(value.`skipped`, buf)
+            FfiConverterSequenceString.write(value.`files`, buf)
+    }
+}
+
+
+
+data class Record (
+    var `id`: kotlin.String, 
+    var `kind`: RecordKind, 
+    var `deviceId`: kotlin.String, 
+    var `occurredAtMs`: kotlin.ULong, 
+    var `payloadJson`: kotlin.String
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeRecord: FfiConverterRustBuffer<Record> {
+    override fun read(buf: ByteBuffer): Record {
+        return Record(
+            FfiConverterString.read(buf),
+            FfiConverterTypeRecordKind.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterULong.read(buf),
+            FfiConverterString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: Record) = (
+            FfiConverterString.allocationSize(value.`id`) +
+            FfiConverterTypeRecordKind.allocationSize(value.`kind`) +
+            FfiConverterString.allocationSize(value.`deviceId`) +
+            FfiConverterULong.allocationSize(value.`occurredAtMs`) +
+            FfiConverterString.allocationSize(value.`payloadJson`)
+    )
+
+    override fun write(value: Record, buf: ByteBuffer) {
+            FfiConverterString.write(value.`id`, buf)
+            FfiConverterTypeRecordKind.write(value.`kind`, buf)
+            FfiConverterString.write(value.`deviceId`, buf)
+            FfiConverterULong.write(value.`occurredAtMs`, buf)
+            FfiConverterString.write(value.`payloadJson`, buf)
+    }
+}
+
+
+
+data class RecordInput (
+    var `id`: kotlin.String, 
+    var `kind`: RecordKind, 
+    var `deviceId`: kotlin.String, 
+    var `occurredAtMs`: kotlin.ULong, 
+    var `payloadJson`: kotlin.String
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeRecordInput: FfiConverterRustBuffer<RecordInput> {
+    override fun read(buf: ByteBuffer): RecordInput {
+        return RecordInput(
+            FfiConverterString.read(buf),
+            FfiConverterTypeRecordKind.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterULong.read(buf),
+            FfiConverterString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: RecordInput) = (
+            FfiConverterString.allocationSize(value.`id`) +
+            FfiConverterTypeRecordKind.allocationSize(value.`kind`) +
+            FfiConverterString.allocationSize(value.`deviceId`) +
+            FfiConverterULong.allocationSize(value.`occurredAtMs`) +
+            FfiConverterString.allocationSize(value.`payloadJson`)
+    )
+
+    override fun write(value: RecordInput, buf: ByteBuffer) {
+            FfiConverterString.write(value.`id`, buf)
+            FfiConverterTypeRecordKind.write(value.`kind`, buf)
+            FfiConverterString.write(value.`deviceId`, buf)
+            FfiConverterULong.write(value.`occurredAtMs`, buf)
+            FfiConverterString.write(value.`payloadJson`, buf)
+    }
+}
+
+
+
+data class Report (
+    var `fromMs`: kotlin.ULong, 
+    var `toMs`: kotlin.ULong, 
+    var `generatedAtMs`: kotlin.ULong, 
+    var `counts`: List<ReportCount>
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeReport: FfiConverterRustBuffer<Report> {
+    override fun read(buf: ByteBuffer): Report {
+        return Report(
+            FfiConverterULong.read(buf),
+            FfiConverterULong.read(buf),
+            FfiConverterULong.read(buf),
+            FfiConverterSequenceTypeReportCount.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: Report) = (
+            FfiConverterULong.allocationSize(value.`fromMs`) +
+            FfiConverterULong.allocationSize(value.`toMs`) +
+            FfiConverterULong.allocationSize(value.`generatedAtMs`) +
+            FfiConverterSequenceTypeReportCount.allocationSize(value.`counts`)
+    )
+
+    override fun write(value: Report, buf: ByteBuffer) {
+            FfiConverterULong.write(value.`fromMs`, buf)
+            FfiConverterULong.write(value.`toMs`, buf)
+            FfiConverterULong.write(value.`generatedAtMs`, buf)
+            FfiConverterSequenceTypeReportCount.write(value.`counts`, buf)
+    }
+}
+
+
+
+data class ReportCount (
+    var `kind`: RecordKind, 
+    var `count`: kotlin.ULong
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeReportCount: FfiConverterRustBuffer<ReportCount> {
+    override fun read(buf: ByteBuffer): ReportCount {
+        return ReportCount(
+            FfiConverterTypeRecordKind.read(buf),
+            FfiConverterULong.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: ReportCount) = (
+            FfiConverterTypeRecordKind.allocationSize(value.`kind`) +
+            FfiConverterULong.allocationSize(value.`count`)
+    )
+
+    override fun write(value: ReportCount, buf: ByteBuffer) {
+            FfiConverterTypeRecordKind.write(value.`kind`, buf)
+            FfiConverterULong.write(value.`count`, buf)
     }
 }
 
@@ -2301,6 +3180,186 @@ public object FfiConverterTypePolicyError : FfiConverterRustBuffer<PolicyExcepti
 
 
 /**
+ * The six kinds of data the store keeps. Never message text or media.
+ */
+
+enum class RecordKind {
+    
+    EVENT,
+    REPORT,
+    LOCATION,
+    DOMAIN,
+    KEYWORD,
+    ENFORCEMENT_FAILURE;
+    companion object
+}
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeRecordKind: FfiConverterRustBuffer<RecordKind> {
+    override fun read(buf: ByteBuffer) = try {
+        RecordKind.values()[buf.getInt() - 1]
+    } catch (e: IndexOutOfBoundsException) {
+        throw RuntimeException("invalid enum value, something is very wrong!!", e)
+    }
+
+    override fun allocationSize(value: RecordKind) = 4UL
+
+    override fun write(value: RecordKind, buf: ByteBuffer) {
+        buf.putInt(value.ordinal + 1)
+    }
+}
+
+
+
+
+
+
+
+sealed class StorageException: kotlin.Exception() {
+    
+    class InvalidPath(
+        ) : StorageException() {
+        override val message
+            get() = ""
+    }
+    
+    class OpenFailed(
+        ) : StorageException() {
+        override val message
+            get() = ""
+    }
+    
+    class SchemaTooNew(
+        ) : StorageException() {
+        override val message
+            get() = ""
+    }
+    
+    class KeyInvalid(
+        ) : StorageException() {
+        override val message
+            get() = ""
+    }
+    
+    class InvalidRecord(
+        ) : StorageException() {
+        override val message
+            get() = ""
+    }
+    
+    class InvalidExport(
+        ) : StorageException() {
+        override val message
+            get() = ""
+    }
+    
+    class Io(
+        ) : StorageException() {
+        override val message
+            get() = ""
+    }
+    
+
+    companion object ErrorHandler : UniffiRustCallStatusErrorHandler<StorageException> {
+        override fun lift(error_buf: RustBuffer.ByValue): StorageException = FfiConverterTypeStorageError.lift(error_buf)
+    }
+
+    
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeStorageError : FfiConverterRustBuffer<StorageException> {
+    override fun read(buf: ByteBuffer): StorageException {
+        
+
+        return when(buf.getInt()) {
+            1 -> StorageException.InvalidPath()
+            2 -> StorageException.OpenFailed()
+            3 -> StorageException.SchemaTooNew()
+            4 -> StorageException.KeyInvalid()
+            5 -> StorageException.InvalidRecord()
+            6 -> StorageException.InvalidExport()
+            7 -> StorageException.Io()
+            else -> throw RuntimeException("invalid error enum value, something is very wrong!!")
+        }
+    }
+
+    override fun allocationSize(value: StorageException): ULong {
+        return when(value) {
+            is StorageException.InvalidPath -> (
+                // Add the size for the Int that specifies the variant plus the size needed for all fields
+                4UL
+            )
+            is StorageException.OpenFailed -> (
+                // Add the size for the Int that specifies the variant plus the size needed for all fields
+                4UL
+            )
+            is StorageException.SchemaTooNew -> (
+                // Add the size for the Int that specifies the variant plus the size needed for all fields
+                4UL
+            )
+            is StorageException.KeyInvalid -> (
+                // Add the size for the Int that specifies the variant plus the size needed for all fields
+                4UL
+            )
+            is StorageException.InvalidRecord -> (
+                // Add the size for the Int that specifies the variant plus the size needed for all fields
+                4UL
+            )
+            is StorageException.InvalidExport -> (
+                // Add the size for the Int that specifies the variant plus the size needed for all fields
+                4UL
+            )
+            is StorageException.Io -> (
+                // Add the size for the Int that specifies the variant plus the size needed for all fields
+                4UL
+            )
+        }
+    }
+
+    override fun write(value: StorageException, buf: ByteBuffer) {
+        when(value) {
+            is StorageException.InvalidPath -> {
+                buf.putInt(1)
+                Unit
+            }
+            is StorageException.OpenFailed -> {
+                buf.putInt(2)
+                Unit
+            }
+            is StorageException.SchemaTooNew -> {
+                buf.putInt(3)
+                Unit
+            }
+            is StorageException.KeyInvalid -> {
+                buf.putInt(4)
+                Unit
+            }
+            is StorageException.InvalidRecord -> {
+                buf.putInt(5)
+                Unit
+            }
+            is StorageException.InvalidExport -> {
+                buf.putInt(6)
+                Unit
+            }
+            is StorageException.Io -> {
+                buf.putInt(7)
+                Unit
+            }
+        }.let { /* this makes the `when` an expression, which ensures it is exhaustive */ }
+    }
+
+}
+
+
+
+/**
  * Hari dalam sepekan. JSON memakai huruf kecil.
  */
 
@@ -2420,6 +3479,62 @@ public object FfiConverterSequenceTypeDowntimeSchedule: FfiConverterRustBuffer<L
         buf.putInt(value.size)
         value.iterator().forEach {
             FfiConverterTypeDowntimeSchedule.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeRecord: FfiConverterRustBuffer<List<Record>> {
+    override fun read(buf: ByteBuffer): List<Record> {
+        val len = buf.getInt()
+        return List<Record>(len) {
+            FfiConverterTypeRecord.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<Record>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeRecord.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<Record>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeRecord.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeReportCount: FfiConverterRustBuffer<List<ReportCount>> {
+    override fun read(buf: ByteBuffer): List<ReportCount> {
+        val len = buf.getInt()
+        return List<ReportCount>(len) {
+            FfiConverterTypeReportCount.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<ReportCount>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeReportCount.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<ReportCount>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeReportCount.write(it, buf)
         }
     }
 }

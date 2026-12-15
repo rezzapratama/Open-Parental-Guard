@@ -3,7 +3,7 @@ use opg_core::policy::model::{DowntimeSchedule, EnforcementFailure};
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::sync::Mutex;
 
 const EARTH_RADIUS_M: f64 = 6_371_000.0;
@@ -156,16 +156,246 @@ pub struct DeviceStatus {
     pub enforcement_failures: Vec<EnforcementFailure>,
 }
 
+/// Dashboard state, kept as one encrypted record per old JSON file.
+struct StateStore {
+    storage: Option<std::sync::Arc<opg_core::Storage>>,
+    /// Record id -> payload, as read at open and kept current on each save.
+    records: HashMap<String, String>,
+    /// Old JSON that could not be moved in, so rules may be incomplete.
+    migration_failed: bool,
+    /// Rules sources whose record could not be read.
+    bad: HashSet<String>,
+}
+
+const STATE_DB: &str = "state.db";
+const STORAGE_SECRET: &str = "storage.key";
+const DEVICE_ID: &str = "local";
+const STATE_PREFIX: &str = "state:";
+const LEGACY_PREFIX: &str = "legacy-v1:";
+
+fn state_id(name: &str) -> String {
+    format!("{STATE_PREFIX}{name}")
+}
+
+fn legacy_id(name: &str) -> String {
+    format!("{LEGACY_PREFIX}{name}")
+}
+
+fn kind_for(name: &str) -> opg_core::RecordKind {
+    use opg_core::RecordKind;
+    match name {
+        "weekly-usage.json" => RecordKind::Report,
+        "keyword-alerts.json" => RecordKind::Keyword,
+        _ => RecordKind::Event,
+    }
+}
+
+fn now_ms() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|since| since.as_millis() as u64)
+        .unwrap_or(0)
+}
+
+/// The dashboard's local key material: generated once, readable only by its user.
+fn load_or_create_secret(path: &Path) -> Result<Vec<u8>, String> {
+    match fs::read(path) {
+        Ok(bytes) if bytes.len() >= 16 => return Ok(bytes),
+        Ok(_) => return Err(format!("{} is too short", path.display())),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+        Err(e) => return Err(format!("could not read {}: {e}", path.display())),
+    }
+    let mut secret = vec![0u8; 32];
+    getrandom::fill(&mut secret).map_err(|e| format!("no OS randomness: {e}"))?;
+    let mut options = fs::OpenOptions::new();
+    options.write(true).create_new(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.mode(0o600);
+    }
+    match options.open(path) {
+        Ok(mut file) => {
+            use std::io::Write;
+            file.write_all(&secret)
+                .map_err(|e| format!("could not write {}: {e}", path.display()))?;
+            file.sync_all()
+                .map_err(|e| format!("could not write {}: {e}", path.display()))?;
+            Ok(secret)
+        }
+        Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {
+            let bytes =
+                fs::read(path).map_err(|e| format!("could not read {}: {e}", path.display()))?;
+            if bytes.len() >= 16 {
+                Ok(bytes)
+            } else {
+                Err(format!("{} is too short", path.display()))
+            }
+        }
+        Err(e) => Err(format!("could not create {}: {e}", path.display())),
+    }
+}
+
+impl StateStore {
+    fn open(data_dir: &Path) -> Result<Self, String> {
+        let secret = load_or_create_secret(&data_dir.join(STORAGE_SECRET))?;
+        let db = data_dir.join(STATE_DB);
+        let storage = opg_core::Storage::open(db.to_string_lossy().into_owned(), secret)
+            .map_err(|e| format!("could not open {}: {e}", db.display()))?;
+        let migration_failed =
+            match storage.migrate_legacy_json(data_dir.to_string_lossy().into_owned()) {
+                Ok(report) => {
+                    if report.skipped > 0 {
+                        eprintln!("legacy state migration skipped {} files", report.skipped);
+                    }
+                    report.skipped > 0
+                }
+                Err(e) => {
+                    eprintln!("legacy state migration failed: {e}");
+                    true
+                }
+            };
+        let mut store = Self {
+            storage: Some(storage),
+            records: HashMap::new(),
+            migration_failed,
+            bad: HashSet::new(),
+        };
+        store.reload()?;
+        Ok(store)
+    }
+
+    /// Re-reads every record, e.g. after an import changed the database.
+    fn reload(&mut self) -> Result<(), String> {
+        self.records.clear();
+        let Some(storage) = &self.storage else {
+            return Ok(());
+        };
+        for kind in opg_core::RecordKind::ALL {
+            let mut offset = 0;
+            loop {
+                let page = storage
+                    .query(kind, 0, u64::MAX, 1000, offset)
+                    .map_err(|e| format!("could not read state: {e}"))?;
+                let len = page.len();
+                for record in page {
+                    self.records.insert(record.id, record.payload_json);
+                }
+                if len < 1000 {
+                    break;
+                }
+                offset += 1000;
+            }
+        }
+        Ok(())
+    }
+
+    fn disabled() -> Self {
+        Self {
+            storage: None,
+            records: HashMap::new(),
+            migration_failed: false,
+            bad: HashSet::new(),
+        }
+    }
+
+    /// The id already holding this file's data: a migrated one if that is all
+    /// there is, otherwise the stable `state:` id.
+    fn id_for(&self, name: &str) -> String {
+        let id = state_id(name);
+        if self.records.contains_key(&id) {
+            return id;
+        }
+        let legacy = legacy_id(name);
+        if self.records.contains_key(&legacy) {
+            legacy
+        } else {
+            id
+        }
+    }
+
+    fn load<T: serde::de::DeserializeOwned + Default>(&self, name: &str) -> (T, bool) {
+        let Some(payload) = self.records.get(&self.id_for(name)) else {
+            return (T::default(), false);
+        };
+        let Some(value) = serde_json::from_str::<serde_json::Value>(payload).ok() else {
+            return (T::default(), true);
+        };
+        // New records wrap the state; migrated files wrap it as {"source","value"}.
+        if let Some(inner) = value.get("opg_state_v1") {
+            return match serde_json::from_value(inner.clone()) {
+                Ok(value) => (value, false),
+                Err(_) => (T::default(), true),
+            };
+        }
+        if value.get("source").is_some() {
+            return match value.get("value").cloned().map(serde_json::from_value) {
+                Some(Ok(value)) => (value, false),
+                _ => (T::default(), true),
+            };
+        }
+        match serde_json::from_value(value) {
+            Ok(value) => (value, false),
+            Err(_) => (T::default(), true),
+        }
+    }
+
+    /// Loads one of the eight /rules sources and tracks whether it is readable.
+    fn load_rules<T: serde::de::DeserializeOwned + Default>(&mut self, name: &str) -> T {
+        let (value, bad) = self.load(name);
+        if bad {
+            self.bad.insert(name.to_string());
+        } else {
+            self.bad.remove(name);
+        }
+        value
+    }
+
+    fn save<T: Serialize>(&mut self, name: &str, value: &T) -> Result<(), String> {
+        let storage = self
+            .storage
+            .as_ref()
+            .ok_or("Could not save: the state store is not open.")?;
+        // The store only accepts a JSON object, so the state rides under one key.
+        let payload = serde_json::to_string(&serde_json::json!({ "opg_state_v1": value }))
+            .map_err(|e| format!("Could not save: {e}"))?;
+        let id = self.id_for(name);
+        let record = opg_core::RecordInput {
+            id: id.clone(),
+            kind: kind_for(name),
+            device_id: DEVICE_ID.into(),
+            occurred_at_ms: now_ms(),
+            payload_json: payload.clone(),
+        };
+        if self.records.contains_key(&id) {
+            storage
+                .update(record)
+                .map_err(|e| format!("Could not save: {e}"))?;
+        } else {
+            storage
+                .append(record)
+                .map_err(|e| format!("Could not save: {e}"))?;
+        }
+        self.records.insert(id, payload);
+        // A successful rewrite clears the unreadable mark for this source.
+        self.bad.remove(name);
+        Ok(())
+    }
+}
+
+impl Default for StateStore {
+    fn default() -> Self {
+        Self::disabled()
+    }
+}
+
+#[derive(Default)]
 pub struct SyncState {
     pub blocked_packages: Vec<String>,
-    rules_file: PathBuf,
-    /// Domains (and their subdomains) to block in-browser; its own file, like rules.json.
+    /// Domains (and their subdomains) to block in-browser.
     pub blocked_domains: Vec<String>,
-    domains_file: PathBuf,
-    /// Package -> allowed minutes of foreground use per day. Persisted in its own
-    /// file so the existing rules.json (a plain string array) stays unchanged.
+    /// Package -> allowed minutes of foreground use per day.
     pub time_limits: HashMap<String, u64>,
-    time_limits_file: PathBuf,
     /// Last-known status per device, keyed by pairing token. Not persisted:
     /// it's a live snapshot, stale on restart is fine.
     pub statuses: HashMap<String, DeviceStatus>,
@@ -173,56 +403,59 @@ pub struct SyncState {
     /// report survives a dashboard restart even while the phone is offline; the
     /// agent re-pushes the full 7-day snapshot on every status sync.
     pub weekly_usage: HashMap<String, WeeklyUsage>,
-    weekly_usage_file: PathBuf,
     pub zones: Vec<Zone>,
-    zones_file: PathBuf,
     /// Zone names each device was last seen inside; drives enter/exit events.
     /// shortcut: not persisted, so the first sighting after a dashboard restart
     /// re-seeds it silently (no events); persist it if restarts must not miss a transition.
     presence: HashMap<String, HashSet<String>>,
     pub geofence_events: Vec<GeofenceEvent>,
-    events_file: PathBuf,
     /// Call/SMS log and contacts per device (token -> Comms), persisted. The logs
     /// are merged rather than replaced, so a call deleted on the phone stays visible.
     pub comms: HashMap<String, Comms>,
-    comms_file: PathBuf,
     /// Words and phrases the phones alert on (matched on the phone, whole words).
     pub keywords: Vec<String>,
-    keywords_file: PathBuf,
     /// Keyword alerts from all devices, newest first, persisted.
     pub keyword_alerts: Vec<KeywordAlert>,
-    keyword_alerts_file: PathBuf,
     pub call_rules: CallRules,
-    call_rules_file: PathBuf,
     pub capabilities: Capabilities,
-    capabilities_file: PathBuf,
     /// Daily windows when most apps are blocked; the shared engine validates each one.
     pub downtime: Vec<DowntimeSchedule>,
-    downtime_file: PathBuf,
     /// Packages exempt from downtime only (never from blocks or time limits).
     pub always_allowed: Vec<String>,
-    always_allowed_file: PathBuf,
-    /// True when a file that feeds /rules exists but cannot be read. /rules then answers
-    /// 503, so the phone keeps its last rules instead of lifting every limit.
-    rules_corrupt: bool,
+    /// Encrypted records that replace the old JSON files.
+    store: StateStore,
 }
 
 /// Saves a parent's change, and only then keeps it: what the phones are sent must
 /// survive a restart, and a failed save leaves the old rules both on disk and in force.
-fn save_then_keep<T: Serialize>(path: &Path, value: T, field: &mut T) -> Result<(), String> {
-    crate::persist::save_json(path, &value)
-        .map_err(|_| "Could not save the change. Check the disk and try again.")?;
+fn save_then_keep<T: Serialize>(
+    store: &mut StateStore,
+    name: &str,
+    value: T,
+    field: &mut T,
+) -> Result<(), String> {
+    store.save(name, &value)?;
     *field = value;
     Ok(())
 }
 
 impl SyncState {
     pub fn set_blocked_packages(&mut self, packages: Vec<String>) -> Result<(), String> {
-        save_then_keep(&self.rules_file, packages, &mut self.blocked_packages)
+        save_then_keep(
+            &mut self.store,
+            "rules.json",
+            packages,
+            &mut self.blocked_packages,
+        )
     }
 
     pub fn set_blocked_domains(&mut self, domains: Vec<String>) -> Result<(), String> {
-        save_then_keep(&self.domains_file, domains, &mut self.blocked_domains)
+        save_then_keep(
+            &mut self.store,
+            "blocked-domains.json",
+            domains,
+            &mut self.blocked_domains,
+        )
     }
 
     /// A limit over a day's 1440 minutes would also overflow the phone's Int.
@@ -232,11 +465,21 @@ impl SyncState {
                 "A daily limit can be at most {MINUTES_PER_DAY} minutes."
             ));
         }
-        save_then_keep(&self.time_limits_file, limits, &mut self.time_limits)
+        save_then_keep(
+            &mut self.store,
+            "time-limits.json",
+            limits,
+            &mut self.time_limits,
+        )
     }
 
     pub fn set_keywords(&mut self, keywords: Vec<String>) -> Result<(), String> {
-        save_then_keep(&self.keywords_file, keywords, &mut self.keywords)
+        save_then_keep(
+            &mut self.store,
+            "keywords.json",
+            keywords,
+            &mut self.keywords,
+        )
     }
 
     /// Turns one capability on or off by name; an unknown name changes nothing.
@@ -249,11 +492,21 @@ impl SyncState {
             _ => return Err(format!("unknown capability: {name}")),
         };
         *flag = enabled;
-        save_then_keep(&self.capabilities_file, caps, &mut self.capabilities)
+        save_then_keep(
+            &mut self.store,
+            "capabilities.json",
+            caps,
+            &mut self.capabilities,
+        )
     }
 
     pub fn set_call_rules(&mut self, rules: CallRules) -> Result<(), String> {
-        save_then_keep(&self.call_rules_file, rules, &mut self.call_rules)
+        save_then_keep(
+            &mut self.store,
+            "call-rules.json",
+            rules,
+            &mut self.call_rules,
+        )
     }
 
     /// Validates with the same engine the phone uses before saving.
@@ -261,12 +514,18 @@ impl SyncState {
         opg_core::policy::parse::validate_downtime(&downtime).map_err(|_| {
             "Invalid downtime schedule. Check the minutes and try again.".to_string()
         })?;
-        save_then_keep(&self.downtime_file, downtime, &mut self.downtime)
+        save_then_keep(
+            &mut self.store,
+            "downtime.json",
+            downtime,
+            &mut self.downtime,
+        )
     }
 
     pub fn set_always_allowed(&mut self, packages: Vec<String>) -> Result<(), String> {
         save_then_keep(
-            &self.always_allowed_file,
+            &mut self.store,
+            "always-allowed.json",
             packages,
             &mut self.always_allowed,
         )
@@ -274,12 +533,12 @@ impl SyncState {
 
     pub fn set_weekly_usage(&mut self, token: String, usage: WeeklyUsage) {
         self.weekly_usage.insert(token, usage);
-        let _ = crate::persist::save_json_compact(&self.weekly_usage_file, &self.weekly_usage);
+        let _ = self.store.save("weekly-usage.json", &self.weekly_usage);
     }
 
     pub fn set_zones(&mut self, zones: Vec<Zone>) -> Result<(), String> {
         let names: HashSet<String> = zones.iter().map(|z| z.name.clone()).collect();
-        save_then_keep(&self.zones_file, zones, &mut self.zones)?;
+        save_then_keep(&mut self.store, "zones.json", zones, &mut self.zones)?;
         // A deleted zone must not later produce a spurious "left" event.
         for inside in self.presence.values_mut() {
             inside.retain(|n| names.contains(n));
@@ -321,7 +580,9 @@ impl SyncState {
                 .len()
                 .saturating_sub(MAX_GEOFENCE_EVENTS);
             self.geofence_events.drain(..excess);
-            let _ = crate::persist::save_json_compact(&self.events_file, &self.geofence_events);
+            let _ = self
+                .store
+                .save("geofence-events.json", &self.geofence_events);
         }
         let mut names: Vec<String> = inside.iter().cloned().collect();
         names.sort();
@@ -391,20 +652,113 @@ impl SyncState {
         let before = self.geofence_events.len();
         self.geofence_events.retain(|e| e.token != token);
         if self.geofence_events.len() != before {
-            let _ = crate::persist::save_json_compact(&self.events_file, &self.geofence_events);
+            let _ = self
+                .store
+                .save("geofence-events.json", &self.geofence_events);
         }
         if self.weekly_usage.remove(token).is_some() {
-            let _ = crate::persist::save_json_compact(&self.weekly_usage_file, &self.weekly_usage);
+            let _ = self.store.save("weekly-usage.json", &self.weekly_usage);
         }
         self.presence.remove(token);
     }
 
-    fn save_keyword_alerts(&self) {
-        let _ = crate::persist::save_json_compact(&self.keyword_alerts_file, &self.keyword_alerts);
+    /// Records of one kind in `[from_ms, to_ms)`, for the dashboard's record view.
+    pub fn records(
+        &self,
+        kind: opg_core::RecordKind,
+        from_ms: u64,
+        to_ms: u64,
+        limit: u32,
+        offset: u32,
+    ) -> Result<Vec<opg_core::Record>, String> {
+        let storage = self
+            .store
+            .storage
+            .as_ref()
+            .ok_or("The state store is not open.")?;
+        storage
+            .query(kind, from_ms, to_ms, limit, offset)
+            .map_err(|e| e.to_string())
     }
 
-    fn save_comms(&self) {
-        let _ = crate::persist::save_json_compact(&self.comms_file, &self.comms);
+    /// Appends records the caller built. Existing ids are refused.
+    pub fn write_records(&mut self, records: Vec<opg_core::RecordInput>) -> Result<(), String> {
+        {
+            let storage = self
+                .store
+                .storage
+                .as_ref()
+                .ok_or("The state store is not open.")?;
+            for record in records {
+                storage.append(record).map_err(|e| e.to_string())?;
+            }
+        }
+        // The record map and the typed state must see what just landed.
+        self.store.reload()?;
+        self.load_into();
+        Ok(())
+    }
+
+    /// Reloads every persisted field from the store, keeping live-only fields
+    /// (device statuses and zone presence).
+    fn load_into(&mut self) {
+        self.blocked_packages = self.store.load_rules("rules.json");
+        self.blocked_domains = self.store.load_rules("blocked-domains.json");
+        self.time_limits = self.store.load_rules("time-limits.json");
+        self.weekly_usage = self.store.load("weekly-usage.json").0;
+        self.zones = self.store.load("zones.json").0;
+        self.geofence_events = self.store.load("geofence-events.json").0;
+        self.comms = self.store.load("comms.json").0;
+        self.keywords = self.store.load_rules("keywords.json");
+        self.keyword_alerts = self.store.load("keyword-alerts.json").0;
+        self.call_rules = self.store.load_rules("call-rules.json");
+        self.capabilities = self.store.load_rules("capabilities.json");
+        self.downtime = self.store.load_rules("downtime.json");
+        self.always_allowed = self.store.load_rules("always-allowed.json");
+    }
+
+    /// True when a record that feeds /rules cannot be read: /rules answers 503,
+    /// so the phone keeps its last rules instead of lifting every limit.
+    fn rules_corrupt(&self) -> bool {
+        self.store.storage.is_none() || self.store.migration_failed || !self.store.bad.is_empty()
+    }
+
+    pub fn export_state(&self, path: String, passphrase: String) -> Result<(), String> {
+        let storage = self
+            .store
+            .storage
+            .as_ref()
+            .ok_or("The state store is not open.")?;
+        storage.export(path, passphrase).map_err(|e| e.to_string())
+    }
+
+    /// Merges a backup, then reloads the in-memory state from the store.
+    pub fn import_state(
+        &mut self,
+        path: String,
+        passphrase: String,
+    ) -> Result<opg_core::ImportReport, String> {
+        let report = {
+            let storage = self
+                .store
+                .storage
+                .as_ref()
+                .ok_or("The state store is not open.")?;
+            storage
+                .import(path, passphrase)
+                .map_err(|e| e.to_string())?
+        };
+        self.store.reload()?;
+        self.load_into();
+        Ok(report)
+    }
+
+    fn save_keyword_alerts(&mut self) {
+        let _ = self.store.save("keyword-alerts.json", &self.keyword_alerts);
+    }
+
+    fn save_comms(&mut self) {
+        let _ = self.store.save("comms.json", &self.comms);
     }
 }
 
@@ -498,94 +852,24 @@ fn transitions(prev: &HashSet<String>, now: &HashSet<String>) -> Vec<(String, bo
 
 pub type SharedSyncState = Mutex<SyncState>;
 
-/// Loads all persisted dashboard state from `data_dir`; a missing or corrupt
-/// file starts empty. File names are fixed here rather than passed in, so two
-/// same-typed paths can't be swapped at the call site.
+/// Loads all persisted dashboard state from `data_dir`. Records live in one
+/// encrypted database; old JSON files are migrated once. A missing record starts
+/// empty, and an unreadable one starts empty and is reported, because an empty
+/// block list would lift every limit.
 pub fn load_or_init(data_dir: &Path) -> SyncState {
-    // Missing means first run (empty is correct). Unreadable means damage: report it,
-    // and let the caller decide, because an empty block list would lift every limit.
-    fn load<T: serde::de::DeserializeOwned + Default>(path: &Path) -> (T, bool) {
-        match fs::read_to_string(path) {
-            Ok(s) => match serde_json::from_str(&s) {
-                Ok(value) => (value, false),
-                Err(e) => {
-                    eprintln!("state file {} is unreadable: {e}", path.display());
-                    (T::default(), true)
-                }
-            },
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => (T::default(), false),
-            Err(e) => {
-                eprintln!("could not read {}: {e}", path.display());
-                (T::default(), true)
-            }
+    let store = match StateStore::open(data_dir) {
+        Ok(store) => store,
+        Err(e) => {
+            eprintln!("state store is unavailable: {e}");
+            StateStore::disabled()
         }
-    }
-    let rules_file = data_dir.join("rules.json");
-    let domains_file = data_dir.join("blocked-domains.json");
-    let time_limits_file = data_dir.join("time-limits.json");
-    let weekly_usage_file = data_dir.join("weekly-usage.json");
-    let zones_file = data_dir.join("zones.json");
-    let events_file = data_dir.join("geofence-events.json");
-    let comms_file = data_dir.join("comms.json");
-    let keywords_file = data_dir.join("keywords.json");
-    let keyword_alerts_file = data_dir.join("keyword-alerts.json");
-    let call_rules_file = data_dir.join("call-rules.json");
-    let capabilities_file = data_dir.join("capabilities.json");
-    let downtime_file = data_dir.join("downtime.json");
-    let always_allowed_file = data_dir.join("always-allowed.json");
-    let mut rules_corrupt = false;
-    let (blocked_packages, bad) = load(&rules_file);
-    rules_corrupt |= bad;
-    let (blocked_domains, bad) = load(&domains_file);
-    rules_corrupt |= bad;
-    let (time_limits, bad) = load(&time_limits_file);
-    rules_corrupt |= bad;
-    let (weekly_usage, _) = load(&weekly_usage_file);
-    let (zones, _) = load(&zones_file);
-    let (geofence_events, _) = load(&events_file);
-    let (comms, _) = load(&comms_file);
-    let (keywords, bad) = load(&keywords_file);
-    rules_corrupt |= bad;
-    let (keyword_alerts, _) = load(&keyword_alerts_file);
-    let (call_rules, bad) = load(&call_rules_file);
-    rules_corrupt |= bad;
-    let (capabilities, bad) = load(&capabilities_file);
-    rules_corrupt |= bad;
-    let (downtime, bad) = load(&downtime_file);
-    rules_corrupt |= bad;
-    let (always_allowed, bad) = load(&always_allowed_file);
-    rules_corrupt |= bad;
-    SyncState {
-        blocked_packages,
-        rules_file,
-        blocked_domains,
-        domains_file,
-        time_limits,
-        time_limits_file,
-        statuses: HashMap::new(),
-        weekly_usage,
-        weekly_usage_file,
-        zones,
-        zones_file,
-        presence: HashMap::new(),
-        geofence_events,
-        events_file,
-        comms,
-        comms_file,
-        keywords,
-        keywords_file,
-        keyword_alerts,
-        keyword_alerts_file,
-        call_rules,
-        call_rules_file,
-        capabilities,
-        capabilities_file,
-        downtime,
-        downtime_file,
-        always_allowed,
-        always_allowed_file,
-        rules_corrupt,
-    }
+    };
+    let mut state = SyncState {
+        store,
+        ..SyncState::default()
+    };
+    state.load_into();
+    state
 }
 
 /// Query-string token lookup: `/rules?token=...`. Avoids any header-parsing
@@ -617,14 +901,18 @@ struct RulesResponse {
 
 pub fn handle_rules(sync: &SharedSyncState) -> tiny_http::Response<std::io::Cursor<Vec<u8>>> {
     let guard = sync.lock().unwrap();
-    if guard.rules_corrupt {
+    if guard.rules_corrupt() {
         // Never answer with an empty rule set: the phone keeps what it already has.
         return tiny_http::Response::from_string("state_corrupt").with_status_code(503);
     }
-    tiny_http::Response::from_string(rules_json(&guard))
+    match try_rules_json(&guard) {
+        Ok(body) => tiny_http::Response::from_string(body),
+        // A half-written rule set is worse than none.
+        Err(_) => tiny_http::Response::from_string("state_unserializable").with_status_code(503),
+    }
 }
 
-fn rules_json(s: &SyncState) -> String {
+fn try_rules_json(s: &SyncState) -> Result<String, serde_json::Error> {
     serde_json::to_string(&RulesResponse {
         blocked_packages: s.blocked_packages.clone(),
         time_limits: s.time_limits.clone(),
@@ -635,7 +923,11 @@ fn rules_json(s: &SyncState) -> String {
         downtime: s.downtime.clone(),
         always_allowed: s.always_allowed.clone(),
     })
-    .unwrap_or_else(|_| "{}".to_string())
+}
+
+#[cfg(test)]
+fn rules_json(s: &SyncState) -> String {
+    try_rules_json(s).unwrap_or_else(|_| "{}".to_string())
 }
 
 #[derive(Deserialize)]
@@ -799,6 +1091,7 @@ pub fn handle_status(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::path::PathBuf;
 
     #[test]
     fn token_parsed_from_query() {
@@ -901,11 +1194,15 @@ mod tests {
         let alert = |before, now, tier| accessibility_alert("Pixel 7", before, now, tier);
         assert_eq!(
             alert(Some(true), Some(false), "accessibility").as_deref(),
-            Some("Pixel 7: the agent's Accessibility service is off. App blocking, time limits and website blocking are off until it is turned on.")
+            Some(
+                "Pixel 7: the agent's Accessibility service is off. App blocking, time limits and website blocking are off until it is turned on."
+            )
         );
         assert_eq!(
             alert(None, Some(false), "device_owner").as_deref(),
-            Some("Pixel 7: the agent's Accessibility service is off. Apps with a time limit are paused and website blocking is off until it is turned on.")
+            Some(
+                "Pixel 7: the agent's Accessibility service is off. Apps with a time limit are paused and website blocking is off until it is turned on."
+            )
         );
         assert_eq!(alert(Some(false), Some(false), "accessibility"), None); // already told
         assert_eq!(alert(Some(false), Some(true), "accessibility"), None);
@@ -977,8 +1274,10 @@ mod tests {
     fn every_capability_is_off_until_the_parent_turns_it_on() {
         let (s, dir) = fresh_state("caps-default");
         assert_eq!(s.capabilities, Capabilities::default());
-        assert!(rules_json(&s)
-            .contains(r#""capabilities":{"location":false,"comms":false,"keywords":false}"#));
+        assert!(
+            rules_json(&s)
+                .contains(r#""capabilities":{"location":false,"comms":false,"keywords":false}"#)
+        );
         let _ = fs::remove_dir_all(&dir);
     }
 
@@ -988,8 +1287,10 @@ mod tests {
         s.set_capability("location", true).unwrap();
         s.set_capability("comms", true).unwrap();
         s.set_capability("comms", false).unwrap();
-        assert!(rules_json(&s)
-            .contains(r#""capabilities":{"location":true,"comms":false,"keywords":false}"#));
+        assert!(
+            rules_json(&s)
+                .contains(r#""capabilities":{"location":true,"comms":false,"keywords":false}"#)
+        );
         let reloaded = load_or_init(&dir);
         assert_eq!(
             reloaded.capabilities,
@@ -1047,20 +1348,55 @@ mod tests {
         (load_or_init(&dir), dir)
     }
 
+    /// Every byte of the encrypted database and its WAL, for "nothing readable
+    /// reached the disk" assertions.
+    fn store_bytes(dir: &Path) -> Vec<u8> {
+        let mut bytes = Vec::new();
+        for entry in fs::read_dir(dir).unwrap() {
+            let entry = entry.unwrap();
+            if entry.file_name().to_string_lossy().starts_with("state.db") {
+                bytes.extend(fs::read(entry.path()).unwrap());
+            }
+        }
+        bytes
+    }
+
     #[test]
-    fn a_corrupt_rules_file_stops_the_phone_lifting_every_limit() {
+    fn a_corrupt_rules_record_stops_the_phone_lifting_every_limit() {
         let (_, dir) = fresh_state("corrupt-rules");
-        fs::write(dir.join("rules.json"), "{not json").unwrap();
+        {
+            let store = StateStore::open(&dir).unwrap();
+            store
+                .storage
+                .as_ref()
+                .unwrap()
+                .append(opg_core::RecordInput {
+                    id: state_id("rules.json"),
+                    kind: kind_for("rules.json"),
+                    device_id: DEVICE_ID.into(),
+                    occurred_at_ms: now_ms(),
+                    payload_json: "{}".into(), // valid JSON, wrong shape for the rules
+                })
+                .unwrap();
+        }
         let state = Mutex::new(load_or_init(&dir));
-        assert!(state.lock().unwrap().rules_corrupt);
+        assert!(state.lock().unwrap().rules_corrupt());
         assert_eq!(handle_rules(&state).status_code().0, 503);
+        // Saving the source again clears its unreadable mark without a restart.
+        state
+            .lock()
+            .unwrap()
+            .set_blocked_packages(vec!["com.ok".into()])
+            .unwrap();
+        assert!(!state.lock().unwrap().rules_corrupt());
+        assert_eq!(handle_rules(&state).status_code().0, 200);
     }
 
     #[test]
     fn a_missing_rules_file_is_not_corruption() {
         let (_, dir) = fresh_state("missing-rules");
         let state = Mutex::new(load_or_init(&dir));
-        assert!(!state.lock().unwrap().rules_corrupt);
+        assert!(!state.lock().unwrap().rules_corrupt());
         assert_eq!(handle_rules(&state).status_code().0, 200);
     }
 
@@ -1246,7 +1582,7 @@ mod tests {
             ]
         );
         assert_eq!(c.contacts, vec![mom]); // an empty list (not granted) keeps them
-                                           // Persisted, and gone once the device is unpaired.
+        // Persisted, and gone once the device is unpaired.
         assert_eq!(load_or_init(&dir).comms, s.comms);
         s.forget_device_logs("t");
         assert!(load_or_init(&dir).comms.is_empty());
@@ -1281,11 +1617,12 @@ mod tests {
             {"address":"+6281","kind":"received","time_ms":5,"body":"SECRET-TEXT"}]}}"#;
         handle_status(&pairing, &sync, body);
         assert_eq!(sync.lock().unwrap().comms["tok"].sms.len(), 1);
-        let saved = fs::read_to_string(dir.join("comms.json")).unwrap();
+        let disk = String::from_utf8_lossy(&store_bytes(&dir)).into_owned();
         assert!(
-            saved.contains("+6281") && !saved.contains("SECRET-TEXT"),
-            "{saved}"
+            !disk.contains("SECRET-TEXT"),
+            "the text must not reach the disk"
         );
+        assert_eq!(sync.lock().unwrap().comms["tok"].sms[0].address, "+6281");
         let _ = fs::remove_dir_all(&dir);
     }
     /// A status push from "tok" carrying `alerts` (a JSON array).
@@ -1338,10 +1675,10 @@ mod tests {
             &sync,
             r#"[{"token":"someone-else","keyword":"judi","kind":"seen","app":"com.x","time_ms":5,"text":"SECRET-TEXT"}]"#,
         );
-        let saved = fs::read_to_string(dir.join("keyword-alerts.json")).unwrap();
+        let disk = String::from_utf8_lossy(&store_bytes(&dir)).into_owned();
         assert!(
-            saved.contains("judi") && !saved.contains("SECRET-TEXT"),
-            "{saved}"
+            !disk.contains("judi") && !disk.contains("SECRET-TEXT"),
+            "{disk}"
         );
         assert_eq!(sync.lock().unwrap().keyword_alerts[0].token, "tok");
         let _ = fs::remove_dir_all(&dir);
@@ -1435,9 +1772,10 @@ mod tests {
         let (mut s, dir) = fresh_state("limit-bounds");
         s.set_time_limits(HashMap::from([("com.x".to_string(), 1440)]))
             .unwrap();
-        assert!(s
-            .set_time_limits(HashMap::from([("com.x".to_string(), 1441)]))
-            .is_err());
+        assert!(
+            s.set_time_limits(HashMap::from([("com.x".to_string(), 1441)]))
+                .is_err()
+        );
         assert_eq!(load_or_init(&dir).time_limits["com.x"], 1440); // the refused one never saved
         let _ = fs::remove_dir_all(&dir);
     }
@@ -1445,12 +1783,11 @@ mod tests {
     #[test]
     fn a_change_that_cannot_be_saved_never_reaches_the_phone() {
         let (mut s, dir) = fresh_state("unsaved-changes");
-        for f in ["time-limits.json", "rules.json", "capabilities.json"] {
-            fs::create_dir(dir.join(f)).unwrap(); // a folder where the file goes
-        }
-        assert!(s
-            .set_time_limits(HashMap::from([("com.x".to_string(), 30)]))
-            .is_err());
+        s.store.storage = None; // a store that cannot write, like a full or dead disk
+        assert!(
+            s.set_time_limits(HashMap::from([("com.x".to_string(), 30)]))
+                .is_err()
+        );
         assert!(s.set_blocked_packages(vec!["com.y".into()]).is_err());
         assert!(s.set_capability("comms", true).is_err());
         let rules = rules_json(&s);
@@ -1459,6 +1796,36 @@ mod tests {
             "{rules}"
         );
         assert!(!s.capabilities.comms);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn importing_a_backup_reloads_the_running_state() {
+        let (mut s, dir) = fresh_state("import-reload");
+        s.set_blocked_packages(vec!["com.a".into()]).unwrap();
+        let backup = dir.join("backup.opgx");
+        s.export_state(
+            backup.to_string_lossy().into_owned(),
+            "correct horse".into(),
+        )
+        .unwrap();
+        s.store
+            .storage
+            .as_ref()
+            .unwrap()
+            .delete(state_id("rules.json"))
+            .unwrap();
+        s.store.reload().unwrap();
+        s.load_into();
+        assert!(s.blocked_packages.is_empty());
+        let report = s
+            .import_state(
+                backup.to_string_lossy().into_owned(),
+                "correct horse".into(),
+            )
+            .unwrap();
+        assert_eq!(report.inserted, 1);
+        assert_eq!(s.blocked_packages, vec!["com.a"]);
         let _ = fs::remove_dir_all(&dir);
     }
 
