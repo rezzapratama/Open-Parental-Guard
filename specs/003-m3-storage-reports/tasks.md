@@ -124,7 +124,7 @@ Repositori multi-bagian: `opg-core/`, `android-agent/`, `desktop-dashboard/`.
 - [X] T034 [US4] Implementasikan penulisan ekspor berversi, header Argon2id, AEAD, dan rename atomik di `opg-core/src/storage/export.rs`.
 - [X] T035 [US4] Implementasikan impor: validasi seluruh baris, transaksi tunggal, lewati duplikat, laporkan konflik, tanpa perubahan saat gagal.
 - [X] T036 [US4] Tambah uji bahwa ekspor dan impor membuka nol koneksi jaringan.
-- [ ] T037 [US4] Tambah perintah dashboard untuk ekspor dan impor di `desktop-dashboard/src-tauri/src/lib.rs`.
+- [X] T037 [US4] Tambah perintah dashboard untuk ekspor dan impor di `desktop-dashboard/src-tauri/src/lib.rs`.
 
 **Checkpoint**: US4 selesai.
 

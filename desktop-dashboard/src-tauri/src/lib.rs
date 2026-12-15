@@ -177,6 +177,24 @@ fn write_records(
 }
 
 #[tauri::command]
+fn export_state(
+    path: String,
+    passphrase: String,
+    state: tauri::State<Arc<SharedSyncState>>,
+) -> Result<(), String> {
+    state.lock().unwrap().export_state(path, passphrase)
+}
+
+#[tauri::command]
+fn import_state(
+    path: String,
+    passphrase: String,
+    state: tauri::State<Arc<SharedSyncState>>,
+) -> Result<opg_core::ImportReport, String> {
+    state.lock().unwrap().import_state(path, passphrase)
+}
+
+#[tauri::command]
 fn get_weekly_report(token: String, state: tauri::State<Arc<SharedSyncState>>) -> WeeklyUsage {
     state
         .lock()
@@ -359,6 +377,8 @@ fn commands<R: tauri::Runtime>(invoke: tauri::ipc::Invoke<R>) -> bool {
         set_time_limits,
         list_records,
         write_records,
+        export_state,
+        import_state,
         get_weekly_report,
         get_comms,
         get_zones,
