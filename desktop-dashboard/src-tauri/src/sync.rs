@@ -241,7 +241,20 @@ impl StateStore {
         if let Err(e) = storage.migrate_legacy_json(data_dir.to_string_lossy().into_owned()) {
             eprintln!("legacy state migration failed: {e}");
         }
-        let mut records = HashMap::new();
+        let mut store = Self {
+            storage: Some(storage),
+            records: HashMap::new(),
+        };
+        store.reload()?;
+        Ok(store)
+    }
+
+    /// Re-reads every record, e.g. after an import changed the database.
+    fn reload(&mut self) -> Result<(), String> {
+        self.records.clear();
+        let Some(storage) = &self.storage else {
+            return Ok(());
+        };
         for kind in opg_core::RecordKind::ALL {
             let mut offset = 0;
             loop {
@@ -250,7 +263,7 @@ impl StateStore {
                     .map_err(|e| format!("could not read state: {e}"))?;
                 let len = page.len();
                 for record in page {
-                    records.insert(record.id, record.payload_json);
+                    self.records.insert(record.id, record.payload_json);
                 }
                 if len < 1000 {
                     break;
@@ -258,10 +271,7 @@ impl StateStore {
                 offset += 1000;
             }
         }
-        Ok(Self {
-            storage: Some(storage),
-            records,
-        })
+        Ok(())
     }
 
     fn disabled() -> Self {
@@ -342,6 +352,13 @@ impl StateStore {
     }
 }
 
+impl Default for StateStore {
+    fn default() -> Self {
+        Self::disabled()
+    }
+}
+
+#[derive(Default)]
 pub struct SyncState {
     pub blocked_packages: Vec<String>,
     /// Domains (and their subdomains) to block in-browser.
@@ -649,6 +666,71 @@ impl SyncState {
         Ok(())
     }
 
+    /// Reloads every persisted field from the store, keeping live-only fields
+    /// (device statuses and zone presence).
+    fn load_into(&mut self) {
+        let store_open = self.store.storage.is_some();
+        let (value, bad) = self.store.load("rules.json");
+        self.blocked_packages = value;
+        self.rules_corrupt = !store_open || bad;
+        let (value, bad) = self.store.load("blocked-domains.json");
+        self.blocked_domains = value;
+        self.rules_corrupt |= bad;
+        let (value, bad) = self.store.load("time-limits.json");
+        self.time_limits = value;
+        self.rules_corrupt |= bad;
+        self.weekly_usage = self.store.load("weekly-usage.json").0;
+        self.zones = self.store.load("zones.json").0;
+        self.geofence_events = self.store.load("geofence-events.json").0;
+        self.comms = self.store.load("comms.json").0;
+        let (value, bad) = self.store.load("keywords.json");
+        self.keywords = value;
+        self.rules_corrupt |= bad;
+        self.keyword_alerts = self.store.load("keyword-alerts.json").0;
+        let (value, bad) = self.store.load("call-rules.json");
+        self.call_rules = value;
+        self.rules_corrupt |= bad;
+        let (value, bad) = self.store.load("capabilities.json");
+        self.capabilities = value;
+        self.rules_corrupt |= bad;
+        let (value, bad) = self.store.load("downtime.json");
+        self.downtime = value;
+        self.rules_corrupt |= bad;
+        let (value, bad) = self.store.load("always-allowed.json");
+        self.always_allowed = value;
+        self.rules_corrupt |= bad;
+    }
+
+    pub fn export_state(&self, path: String, passphrase: String) -> Result<(), String> {
+        let storage = self
+            .store
+            .storage
+            .as_ref()
+            .ok_or("The state store is not open.")?;
+        storage.export(path, passphrase).map_err(|e| e.to_string())
+    }
+
+    /// Merges a backup, then reloads the in-memory state from the store.
+    pub fn import_state(
+        &mut self,
+        path: String,
+        passphrase: String,
+    ) -> Result<opg_core::ImportReport, String> {
+        let report = {
+            let storage = self
+                .store
+                .storage
+                .as_ref()
+                .ok_or("The state store is not open.")?;
+            storage
+                .import(path, passphrase)
+                .map_err(|e| e.to_string())?
+        };
+        self.store.reload()?;
+        self.load_into();
+        Ok(report)
+    }
+
     fn save_keyword_alerts(&mut self) {
         let _ = self.store.save("keyword-alerts.json", &self.keyword_alerts);
     }
@@ -760,47 +842,12 @@ pub fn load_or_init(data_dir: &Path) -> SyncState {
             StateStore::disabled()
         }
     };
-    let store_open = store.storage.is_some();
-    let (blocked_packages, bad) = store.load("rules.json");
-    let mut rules_corrupt = !store_open || bad;
-    let (blocked_domains, bad) = store.load("blocked-domains.json");
-    rules_corrupt |= bad;
-    let (time_limits, bad) = store.load("time-limits.json");
-    rules_corrupt |= bad;
-    let (weekly_usage, _) = store.load("weekly-usage.json");
-    let (zones, _) = store.load("zones.json");
-    let (geofence_events, _) = store.load("geofence-events.json");
-    let (comms, _) = store.load("comms.json");
-    let (keywords, bad) = store.load("keywords.json");
-    rules_corrupt |= bad;
-    let (keyword_alerts, _) = store.load("keyword-alerts.json");
-    let (call_rules, bad) = store.load("call-rules.json");
-    rules_corrupt |= bad;
-    let (capabilities, bad) = store.load("capabilities.json");
-    rules_corrupt |= bad;
-    let (downtime, bad) = store.load("downtime.json");
-    rules_corrupt |= bad;
-    let (always_allowed, bad) = store.load("always-allowed.json");
-    rules_corrupt |= bad;
-    SyncState {
-        blocked_packages,
-        blocked_domains,
-        time_limits,
-        statuses: HashMap::new(),
-        weekly_usage,
-        zones,
-        presence: HashMap::new(),
-        geofence_events,
-        comms,
-        keywords,
-        keyword_alerts,
-        call_rules,
-        capabilities,
-        downtime,
-        always_allowed,
+    let mut state = SyncState {
         store,
-        rules_corrupt,
-    }
+        ..SyncState::default()
+    };
+    state.load_into();
+    state
 }
 
 /// Query-string token lookup: `/rules?token=...`. Avoids any header-parsing
@@ -1711,6 +1758,36 @@ mod tests {
             "{rules}"
         );
         assert!(!s.capabilities.comms);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn importing_a_backup_reloads_the_running_state() {
+        let (mut s, dir) = fresh_state("import-reload");
+        s.set_blocked_packages(vec!["com.a".into()]).unwrap();
+        let backup = dir.join("backup.opgx");
+        s.export_state(
+            backup.to_string_lossy().into_owned(),
+            "correct horse".into(),
+        )
+        .unwrap();
+        s.store
+            .storage
+            .as_ref()
+            .unwrap()
+            .delete(state_id("rules.json"))
+            .unwrap();
+        s.store.reload().unwrap();
+        s.load_into();
+        assert!(s.blocked_packages.is_empty());
+        let report = s
+            .import_state(
+                backup.to_string_lossy().into_owned(),
+                "correct horse".into(),
+            )
+            .unwrap();
+        assert_eq!(report.inserted, 1);
+        assert_eq!(s.blocked_packages, vec!["com.a"]);
         let _ = fs::remove_dir_all(&dir);
     }
 
