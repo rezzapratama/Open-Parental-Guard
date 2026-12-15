@@ -17,12 +17,14 @@ import androidx.core.content.ContextCompat
 import org.openparentalguard.agent.pairing.PairingClient
 import org.openparentalguard.agent.pairing.PairingProtocol
 import org.openparentalguard.agent.service.SyncForegroundService
+import org.openparentalguard.agent.sync.SosSender
 
 private const val PREFS_NAME = "pairing"
 private const val REQ_LOCATION = 1
 private const val REQ_COMMS = 2
 private const val REQ_CALL_SCREENING = 3
 private const val REQ_NOTICE = 4
+private const val REQ_SMS = 5
 private val COMMS_PERMISSIONS = arrayOf(
     Manifest.permission.READ_CALL_LOG,
     Manifest.permission.READ_SMS,
@@ -97,6 +99,11 @@ class MainActivity : Activity() {
             setOnClickListener { requestCallScreening() }
         }
 
+        val sosButton = Button(this).apply {
+            text = "Send SOS to the parent"
+            setOnClickListener { sendSos() }
+        }
+
         setContentView(LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(48, 96, 48, 48)
@@ -108,6 +115,7 @@ class MainActivity : Activity() {
             addView(locationButton)
             addView(commsButton)
             addView(callsButton)
+            addView(sosButton)
         })
     }
 
@@ -148,6 +156,20 @@ class MainActivity : Activity() {
         }
     }
 
+    /** SOS reaches the dashboard over the sync channel; SMS is the fallback. */
+    private fun sendSos() {
+        if (checkSelfPermission(Manifest.permission.SEND_SMS) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(Manifest.permission.SEND_SMS), REQ_SMS)
+            return
+        }
+        val queued = SosSender.press(this)
+        Toast.makeText(
+            this,
+            if (queued) "SOS queued for the parent" else "SOS already sent; wait a minute",
+            Toast.LENGTH_SHORT,
+        ).show()
+    }
+
     /** Foreground location first; Android only offers "all the time" as a second step. */
     private fun requestLocationAccess() {
         val fine = Manifest.permission.ACCESS_FINE_LOCATION
@@ -168,6 +190,7 @@ class MainActivity : Activity() {
         // Once foreground location is granted, go straight on to "all the time".
         val allGranted = grantResults.isNotEmpty() && grantResults.all { it == PackageManager.PERMISSION_GRANTED }
         if (requestCode == REQ_LOCATION && allGranted) requestLocationAccess()
+        if (requestCode == REQ_SMS && allGranted) sendSos()
         if (requestCode == REQ_NOTICE && allGranted) SyncForegroundService.showNotice(this)
     }
 }

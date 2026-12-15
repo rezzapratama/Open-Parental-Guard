@@ -4,6 +4,7 @@ import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
 import uniffi.opg_core.EnforcementFailure
+import uniffi.opg_core.Zone
 
 /**
  * Wire format for /status (push) and /rules (pull). Pure — no Android framework
@@ -11,7 +12,19 @@ import uniffi.opg_core.EnforcementFailure
  * earlier hand-rolled string building + regex parsing.
  */
 /** A device location fix as reported in /status. Pure, so it lives with the wire format. */
-data class LocationFix(val lat: Double, val lon: Double, val accuracyM: Double, val timeSec: Long)
+data class LocationFix(
+    val lat: Double,
+    val lon: Double,
+    val accuracyM: Double,
+    val timeSec: Long,
+    val trusted: Boolean = true,
+)
+
+/** One zone transition evaluated on the phone, queued until the dashboard takes it. */
+data class GeofenceEvent(val zone: String, val entered: Boolean, val timeMs: Long)
+
+/** One queued SOS, as /status sends it. Coordinates only when a fix exists. */
+data class SosEvent(val id: String, val timeMs: Long, val lat: Double?, val lon: Double?)
 
 /** One call-log row: who, when, how long. Never audio. */
 data class CallEntry(val number: String, val name: String, val kind: String, val timeMs: Long, val durationSec: Long)
@@ -59,6 +72,9 @@ object SyncProtocol {
         usageTodayMs: Long,
         weeklyUsage: Map<String, Long>,
         location: LocationFix? = null,
+        locationStatus: String? = null,
+        geofenceEvents: List<GeofenceEvent>? = null,
+        sos: List<SosEvent>? = null,
         comms: CommsSnapshot? = null,
         keywordAlerts: List<KeywordAlert> = emptyList(),
         enforcementTier: String = DeviceOwnerTier.ACCESSIBILITY,
@@ -93,7 +109,36 @@ object SyncProtocol {
                     .put("lat", location.lat)
                     .put("lon", location.lon)
                     .put("accuracy_m", location.accuracyM)
-                    .put("time", location.timeSec),
+                    .put("time", location.timeSec)
+                    .put("trusted", location.trusted),
+            )
+        }
+        // Only while the parent has location on; tells "denied" from "GPS off".
+        if (locationStatus != null) body.put("location_status", locationStatus)
+        // Present on every M5 push while location is on, even when empty: its
+        // presence tells the dashboard the phone evaluates zones itself.
+        if (geofenceEvents != null) {
+            body.put(
+                "geofence_events",
+                JSONArray().apply {
+                    geofenceEvents.forEach {
+                        put(JSONObject().put("zone", it.zone).put("entered", it.entered).put("time", it.timeMs))
+                    }
+                },
+            )
+        }
+        if (sos != null) {
+            body.put(
+                "sos",
+                JSONArray().apply {
+                    sos.forEach {
+                        put(
+                            JSONObject().put("id", it.id).put("time", it.timeMs)
+                                .put("lat", it.lat ?: JSONObject.NULL)
+                                .put("lon", it.lon ?: JSONObject.NULL),
+                        )
+                    }
+                },
             )
         }
         // Only on the pushes that carry it (see SyncClient); absent = nothing new.
@@ -156,6 +201,30 @@ object SyncProtocol {
         val arr = JSONObject(json).optJSONArray("blocked_domains") ?: return emptySet()
         return (0 until arr.length()).map { arr.getString(it) }.toSet()
     }
+
+    /** Zones to evaluate on the phone; absent key -> none. Invalid entries are dropped by opg-core. */
+    fun parseZones(json: String): List<Zone> {
+        val arr = JSONObject(json).optJSONArray("zones") ?: return emptyList()
+        val out = ArrayList<Zone>(arr.length())
+        for (i in 0 until arr.length()) {
+            val obj = arr.optJSONObject(i) ?: continue
+            val name = obj.optString("name").trim()
+            if (name.isEmpty()) continue
+            out.add(
+                Zone(
+                    name,
+                    obj.optDouble("lat", Double.NaN),
+                    obj.optDouble("lon", Double.NaN),
+                    obj.optDouble("radius_m", 0.0),
+                ),
+            )
+        }
+        return out
+    }
+
+    /** SMS fallback number for SOS; empty when the parent set none. */
+    fun parseEmergencyContact(json: String): String =
+        JSONObject(json).optString("emergency_contact").trim()
 
     /**
      * True when a 410 from /rules carries the release code this phone got at pairing: the
