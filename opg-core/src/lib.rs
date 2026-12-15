@@ -6,6 +6,7 @@
 uniffi::setup_scaffolding!();
 
 mod crypto;
+pub mod location;
 mod pairing;
 pub mod policy;
 mod session;
