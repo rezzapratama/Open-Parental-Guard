@@ -278,7 +278,7 @@ pub fn run() {
                     let _ = handle
                         .notification()
                         .builder()
-                        .title("Open Parental Guard")
+                        .title("Pagari Saja")
                         .body(alert)
                         .show();
                 })

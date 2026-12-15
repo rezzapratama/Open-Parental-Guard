@@ -41,7 +41,7 @@
     <!-- sec1: sync is HTTPS to the dashboard's self-signed cert, pinned on the phone
          (TlsPinning), so cleartext is off; targetSdk 28+ blocks http:// by default. -->
     <application
-        android:label="Open Parental Guard Agent"
+        android:label="Pagari Saja"
         android:usesCleartextTraffic="false"
         android:allowBackup="false">
 

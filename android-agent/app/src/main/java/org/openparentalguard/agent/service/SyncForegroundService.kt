@@ -54,7 +54,7 @@ class SyncForegroundService : Service() {
             )
             val text = Consent.notice(RulesStore.capabilities)
             return Notification.Builder(context, CHANNEL_ID)
-                .setContentTitle("Open Parental Guard is on")
+                .setContentTitle("Pagari Saja is on")
                 .setContentText(text)
                 .setStyle(Notification.BigTextStyle().bigText(text))
                 .setSmallIcon(android.R.drawable.ic_lock_idle_lock)
