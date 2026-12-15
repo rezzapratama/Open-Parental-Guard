@@ -4,7 +4,6 @@ import android.os.Build
 import android.telecom.Call
 import android.telecom.CallScreeningService
 import android.util.Log
-import org.openparentalguard.agent.sync.CallPolicy
 import org.openparentalguard.agent.sync.RulesStore
 import org.openparentalguard.agent.sync.SyncClient
 
@@ -19,7 +18,8 @@ class CallGuardService : CallScreeningService() {
         SyncClient.loadCachedRules(this)
         val incoming = Build.VERSION.SDK_INT < Build.VERSION_CODES.Q ||
             details.callDirection == Call.Details.DIRECTION_INCOMING
-        val reject = incoming && CallPolicy.shouldReject(details.handle?.schemeSpecificPart, RulesStore.callRules)
+        val reject = incoming &&
+            (RulesStore.policy?.shouldRejectCall(details.handle?.schemeSpecificPart)?.reject ?: false)
         if (reject) Log.d(TAG, "Rejecting a call the parent's rules don't allow")
         respondToCall(
             details,

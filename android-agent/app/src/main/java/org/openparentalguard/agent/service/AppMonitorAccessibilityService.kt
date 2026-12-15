@@ -11,6 +11,7 @@ import android.os.Handler
 import android.os.HandlerThread
 import android.os.Looper
 import android.os.PowerManager
+import android.os.SystemClock
 import android.provider.Settings
 import android.util.Log
 import android.view.accessibility.AccessibilityEvent
@@ -18,15 +19,15 @@ import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityWindowInfo
 import android.widget.Toast
 import androidx.core.content.ContextCompat
-import org.openparentalguard.agent.sync.DomainMatcher
-import org.openparentalguard.agent.sync.Enforcement
+import java.time.LocalDateTime
 import org.openparentalguard.agent.sync.KeywordAlert
 import org.openparentalguard.agent.sync.KeywordAlerts
-import org.openparentalguard.agent.sync.KeywordMatcher
 import org.openparentalguard.agent.sync.RulesStore
 import org.openparentalguard.agent.sync.SyncClient
 import org.openparentalguard.agent.sync.UsageLedger
 import org.openparentalguard.agent.sync.UsageStatsReader
+import org.openparentalguard.agent.sync.weekdayOf
+import uniffi.opg_core.AppAction
 
 /**
  * Reports the foreground app into RulesStore (for status sync) and enforces the
@@ -153,11 +154,21 @@ class AppMonitorAccessibilityService : AccessibilityService() {
         return apps.ifEmpty { listOfNotNull(rootInActiveWindow?.packageName?.toString() ?: RulesStore.lastForegroundPackage) }
     }
 
-    /** Sends a blocked or over-budget app home; true if it did. Enforcer thread only. */
+    /** Sends a blocked, over-budget or downtime app home; true if it did. Enforcer thread only. */
     private fun enforce(pkg: String): Boolean {
-        val usedMs = { p: String -> UsageStatsReader.todayForegroundMs(this, p) }
-        if (!Enforcement.shouldSendHome(pkg, RulesStore.blockedPackages, RulesStore.timeLimits, usedMs)) return false
-        Log.d(TAG, "Sending $pkg home: blocked or over its daily limit")
+        val engine = RulesStore.policy ?: return false
+        val rules = RulesStore.rules() ?: return false
+        val now = LocalDateTime.now()
+        val usedMs = if (rules.timeLimits.containsKey(pkg)) UsageStatsReader.todayForegroundMs(this, pkg) else 0L
+        val decision = engine.decideApp(
+            pkg,
+            usedMs.toULong(),
+            (now.hour * 60 + now.minute).toUInt(),
+            weekdayOf(now.dayOfWeek),
+            SystemClock.elapsedRealtime().toULong(),
+        )
+        if (decision.action != AppAction.CLOSE) return false
+        Log.d(TAG, "Sending $pkg home: ${decision.reason}")
         performGlobalAction(GLOBAL_ACTION_HOME)
         return true
     }
@@ -166,12 +177,13 @@ class AppMonitorAccessibilityService : AccessibilityService() {
     private fun matchScreenText() {
         val keywords = RulesStore.keywords
         if (keywords.isEmpty()) return
+        val engine = RulesStore.policy ?: return
         val root = rootInActiveWindow ?: return
         val app = root.packageName?.toString() ?: return
         if (app == packageName) return
         val (typed, seen) = screenText(root)
-        val typedHits = KeywordMatcher.find(typed, keywords)
-        val seenHits = KeywordMatcher.find(seen, keywords) - typedHits.toSet()
+        val typedHits = engine.findKeywords(typed).filter { it in keywords }
+        val seenHits = engine.findKeywords(seen).filter { it in keywords } - typedHits.toSet()
         val now = System.currentTimeMillis()
         val alerts = typedHits.map { KeywordAlert(it, KeywordAlert.KIND_TYPED, app, "", now) } +
             seenHits.map { KeywordAlert(it, KeywordAlert.KIND_SEEN, app, "", now) }
@@ -204,15 +216,16 @@ class AppMonitorAccessibilityService : AccessibilityService() {
     /** Reads a supported browser's URL bar; if the host is blocked, navigates back. */
     private fun checkBlockedUrl(packageName: String) {
         if (RulesStore.blockedDomains.isEmpty()) return
+        val engine = RulesStore.policy ?: return
         val urlBarId = BROWSER_URL_BAR_IDS[packageName] ?: return
-        val host = rootInActiveWindow
+        val text = rootInActiveWindow
             ?.findAccessibilityNodeInfosByViewId(urlBarId)
             ?.firstOrNull { it.text != null }
             ?.text?.toString()
-            ?.let { DomainMatcher.extractHost(it) }
             ?: return
-        if (DomainMatcher.isBlocked(host, RulesStore.blockedDomains)) {
-            Log.d(TAG, "Blocking restricted site: $host")
+        val decision = engine.checkDomain(text)
+        if (decision.blocked) {
+            Log.d(TAG, "Blocking restricted site: ${decision.host}")
             performGlobalAction(GLOBAL_ACTION_BACK)
             Toast.makeText(this, "Site blocked by Parental Guard", Toast.LENGTH_SHORT).show()
         }
