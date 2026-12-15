@@ -12,8 +12,8 @@ use serde::Serialize;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use sync::{
-    CallRules, Capabilities, Comms, DeviceStatus, GeofenceEvent, KeywordAlert, SharedSyncState,
-    SosAlert, WeeklyUsage, Zone,
+    CallRules, Capabilities, Comms, DeviceStatus, DomainEntry, GeofenceEvent, KeywordAlert,
+    SharedSyncState, SosAlert, WeeklyUsage, Zone,
 };
 use tauri::Manager;
 use tauri_plugin_notification::NotificationExt;
@@ -256,6 +256,30 @@ fn dismiss_sos(id: String, state: tauri::State<Arc<SharedSyncState>>) -> Result<
 }
 
 #[tauri::command]
+fn list_domain_history(
+    token: Option<String>,
+    state: tauri::State<Arc<SharedSyncState>>,
+) -> Vec<DomainEntry> {
+    state.lock().unwrap().domain_history(token.as_deref())
+}
+
+#[tauri::command]
+fn delete_domain_entry(
+    id: String,
+    state: tauri::State<Arc<SharedSyncState>>,
+) -> Result<bool, String> {
+    state.lock().unwrap().delete_domain_entry(&id)
+}
+
+#[tauri::command]
+fn clear_domain_history(
+    token: String,
+    state: tauri::State<Arc<SharedSyncState>>,
+) -> Result<u64, String> {
+    state.lock().unwrap().clear_domain_history(&token)
+}
+
+#[tauri::command]
 fn list_device_status(state: tauri::State<Arc<SharedSyncState>>) -> Vec<DeviceStatus> {
     state.lock().unwrap().statuses.values().cloned().collect()
 }
@@ -412,6 +436,9 @@ fn commands<R: tauri::Runtime>(invoke: tauri::ipc::Invoke<R>) -> bool {
         set_emergency_contact,
         get_sos_alerts,
         dismiss_sos,
+        list_domain_history,
+        delete_domain_entry,
+        clear_domain_history,
         list_device_status,
         unpair_device,
         e2e::e2e_pairing_code,

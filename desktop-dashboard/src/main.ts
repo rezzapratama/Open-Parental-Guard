@@ -40,6 +40,8 @@ interface DeviceStatus {
   paused_packages?: string[];
   /** What the agent could not enforce; absent from older agents. */
   enforcement_failures?: { code: string; package: string }[];
+  /** Web filter state: active, consent_revoked, paused_other_vpn or off. Absent from older agents. */
+  web_status?: string | null;
 }
 
 // docs/device-owner.md; "accessibility" (the standard setup) and older agents' "" show nothing.
@@ -61,6 +63,14 @@ interface SosAlert {
   time: number;
   lat: number | null;
   lon: number | null;
+}
+
+interface DomainEntry {
+  id: string;
+  token: string;
+  domain: string;
+  count: number;
+  time: number;
 }
 
 interface GeofenceEvent {
@@ -185,6 +195,8 @@ interface Capabilities {
   location: boolean;
   comms: boolean;
   keywords: boolean;
+  web: boolean;
+  web_history: boolean;
 }
 
 interface Capability {
@@ -219,6 +231,21 @@ const CAPABILITIES: Capability[] = [
     collects:
       "When a watched word is typed, shown on screen or arrives by SMS: the word, the app or SMS number, and the time. Never the surrounding text.",
     childSees: "The agent's notice on the phone says keyword alerts are on.",
+  },
+  {
+    id: "web",
+    name: "Web filter & history",
+    collects:
+      "The domains the phone looks up while the filter is on, with a visit count per domain. Never the page, path, query or content. Blocked domains come from your block list.",
+    childSees:
+      "Android shows the VPN key while the filter runs. Needs the one-time VPN consent on the phone.",
+  },
+  {
+    id: "web_history",
+    name: "Domain history",
+    collects:
+      "Only the domain name, the visit count and the time. Turn it off and blocking keeps working.",
+    childSees: "Nothing extra beyond the web filter notice.",
   },
 ];
 
@@ -345,6 +372,14 @@ function describeStatus(status: DeviceStatus | undefined): string {
       : status.location_status === "disabled"
         ? "⚠️ location is off"
         : "";
+  const webNote =
+    status.web_status === "consent_revoked"
+      ? "⚠️ web filter consent revoked"
+      : status.web_status === "paused_other_vpn"
+        ? "⚠️ web filter paused (another VPN)"
+        : status.web_status === "active"
+          ? "🛡️ web filter on"
+          : "";
   return [
     status.foreground_package,
     `${usageMin}m used today`,
@@ -353,6 +388,7 @@ function describeStatus(status: DeviceStatus | undefined): string {
       : "",
     loc && loc.trusted === false ? "⚠️ mock location" : "",
     locationNote,
+    webNote,
     zones.length > 0 ? `in ${zones.join(", ")}` : "",
     TIER_LABELS[status.enforcement_tier ?? ""] ?? "",
     status.accessibility_on === false
@@ -813,6 +849,31 @@ async function refreshEmergencyContact() {
   input.value = await invoke<string>("get_emergency_contact");
 }
 
+async function refreshDomainHistory() {
+  const [entries, devices] = await Promise.all([
+    invoke<DomainEntry[]>("list_domain_history"),
+    invoke<PairedDevice[]>("list_paired_devices"),
+  ]);
+  const listEl = document.querySelector("#domain-history-list");
+  if (!listEl) return;
+  const names = new Map(devices.map((d) => [d.token, d.device_name]));
+  listEl.replaceChildren(
+    ...entries.slice(0, 100).map((entry) => {
+      const li = document.createElement("li");
+      const when = new Date(entry.time).toLocaleString();
+      li.textContent = `${when} — ${names.get(entry.token) ?? "unpaired device"} — ${entry.domain} ×${entry.count} `;
+      const deleteBtn = document.createElement("button");
+      deleteBtn.textContent = "Delete";
+      deleteBtn.addEventListener("click", async () => {
+        await invoke("delete_domain_entry", { id: entry.id });
+        refreshDomainHistory();
+      });
+      li.appendChild(deleteBtn);
+      return li;
+    }),
+  );
+}
+
 async function refreshWeeklyReport() {
   await renderPerDevice("#weekly-report", (d) =>
     invoke<WeeklyUsage>("get_weekly_report", { token: d.token }).then((weekly) =>
@@ -885,6 +946,7 @@ function refreshAll() {
   refreshGeofenceEvents();
   refreshSos();
   refreshEmergencyContact();
+  refreshDomainHistory();
   refreshWeeklyReport();
   // Manual refresh only, like the weekly report: re-rendering would close
   // whichever list the parent has open.
@@ -914,6 +976,7 @@ window.addEventListener("DOMContentLoaded", () => {
     refreshGeofenceEvents();
     refreshKeywordAlerts();
     refreshSos();
+    refreshDomainHistory();
   }, AUTO_REFRESH_MS);
   document.querySelector("#emergency-contact-save")?.addEventListener("click", async () => {
     const input = document.querySelector<HTMLInputElement>("#emergency-contact");

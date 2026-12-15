@@ -4,6 +4,7 @@ import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
 import uniffi.opg_core.EnforcementFailure
+import uniffi.opg_core.WebVisit
 import uniffi.opg_core.Zone
 
 /**
@@ -62,6 +63,8 @@ data class Capabilities(
     val location: Boolean = false,
     val comms: Boolean = false,
     val keywords: Boolean = false,
+    val web: Boolean = false,
+    val webHistory: Boolean = false,
 )
 
 object SyncProtocol {
@@ -81,6 +84,8 @@ object SyncProtocol {
         accessibilityOn: Boolean = true,
         pausedPackages: Set<String> = emptySet(),
         enforcementFailures: List<EnforcementFailure> = emptyList(),
+        webStatus: String? = null,
+        domainVisits: List<WebVisit>? = null,
     ): String {
         val weekly = JSONObject()
         for ((pkg, ms) in weeklyUsage) weekly.put(pkg, ms)
@@ -136,6 +141,21 @@ object SyncProtocol {
                             JSONObject().put("id", it.id).put("time", it.timeMs)
                                 .put("lat", it.lat ?: JSONObject.NULL)
                                 .put("lon", it.lon ?: JSONObject.NULL),
+                        )
+                    }
+                },
+            )
+        }
+        if (webStatus != null) body.put("web_status", webStatus)
+        if (domainVisits != null) {
+            body.put(
+                "domain_visits",
+                JSONArray().apply {
+                    domainVisits.forEach {
+                        put(
+                            JSONObject().put("domain", it.domain)
+                                .put("count", it.count.toLong())
+                                .put("time", it.timeMs.toLong()),
                         )
                     }
                 },
@@ -253,7 +273,9 @@ object SyncProtocol {
     /** Absent key or field -> off: nothing is collected unless the parent turned it on. */
     fun parseCapabilities(json: String): Capabilities {
         val obj = JSONObject(json).optJSONObject("capabilities") ?: return Capabilities()
-        return Capabilities(obj.optBoolean("location"), obj.optBoolean("comms"), obj.optBoolean("keywords"))
+        return Capabilities(
+            obj.optBoolean("location"), obj.optBoolean("comms"), obj.optBoolean("keywords"), obj.optBoolean("web"), obj.optBoolean("web_history"),
+        )
     }
 
     /** Words and phrases to alert on; absent key -> none. */

@@ -37,6 +37,12 @@ pub struct Capabilities {
     pub location: bool,
     pub comms: bool,
     pub keywords: bool,
+    /// Web filter; domain history also needs web_history.
+    #[serde(default)]
+    pub web: bool,
+    /// Store the domains the filter sees.
+    #[serde(default)]
+    pub web_history: bool,
 }
 
 /// Satu jendela downtime. Hari menyatakan hari mulai jendela.
