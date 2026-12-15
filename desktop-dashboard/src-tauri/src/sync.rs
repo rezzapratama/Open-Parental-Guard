@@ -63,6 +63,8 @@ pub struct Capabilities {
     /// Call log, SMS log (never message text) and contacts.
     pub comms: bool,
     pub keywords: bool,
+    /// Web filter; domain history also needs web_history.
+    pub web: bool,
 }
 
 /// A circular geofence the parent defines on the dashboard; identified by name.
@@ -1423,7 +1425,7 @@ mod tests {
         .unwrap();
         assert_eq!(
             json,
-            r#"{"blocked_packages":["com.android.chrome"],"time_limits":{},"blocked_domains":[],"keywords":["judi online"],"call_rules":{"blocked":["+6281"],"allowed":["+6282"],"allowed_only":true},"capabilities":{"location":false,"comms":false,"keywords":false},"downtime":[],"always_allowed":[],"zones":[],"emergency_contact":""}"#
+            r#"{"blocked_packages":["com.android.chrome"],"time_limits":{},"blocked_domains":[],"keywords":["judi online"],"call_rules":{"blocked":["+6281"],"allowed":["+6282"],"allowed_only":true},"capabilities":{"location":false,"comms":false,"keywords":false,"web":false},"downtime":[],"always_allowed":[],"zones":[],"emergency_contact":""}"#
         );
     }
 
@@ -1446,7 +1448,7 @@ mod tests {
         .unwrap();
         assert_eq!(
             json,
-            r#"{"blocked_packages":[],"time_limits":{"com.instagram.android":30},"blocked_domains":[],"keywords":[],"call_rules":{"blocked":[],"allowed":[],"allowed_only":false},"capabilities":{"location":false,"comms":false,"keywords":false},"downtime":[],"always_allowed":[],"zones":[],"emergency_contact":""}"#
+            r#"{"blocked_packages":[],"time_limits":{"com.instagram.android":30},"blocked_domains":[],"keywords":[],"call_rules":{"blocked":[],"allowed":[],"allowed_only":false},"capabilities":{"location":false,"comms":false,"keywords":false,"web":false},"downtime":[],"always_allowed":[],"zones":[],"emergency_contact":""}"#
         );
     }
 
@@ -1467,7 +1469,7 @@ mod tests {
         .unwrap();
         assert_eq!(
             json,
-            r#"{"blocked_packages":[],"time_limits":{},"blocked_domains":["example.com"],"keywords":[],"call_rules":{"blocked":[],"allowed":[],"allowed_only":false},"capabilities":{"location":false,"comms":false,"keywords":false},"downtime":[],"always_allowed":[],"zones":[],"emergency_contact":""}"#
+            r#"{"blocked_packages":[],"time_limits":{},"blocked_domains":["example.com"],"keywords":[],"call_rules":{"blocked":[],"allowed":[],"allowed_only":false},"capabilities":{"location":false,"comms":false,"keywords":false,"web":false},"downtime":[],"always_allowed":[],"zones":[],"emergency_contact":""}"#
         );
     }
 
@@ -1574,7 +1576,7 @@ mod tests {
         assert_eq!(s.capabilities, Capabilities::default());
         assert!(
             rules_json(&s)
-                .contains(r#""capabilities":{"location":false,"comms":false,"keywords":false}"#)
+                .contains(r#""capabilities":{"location":false,"comms":false,"keywords":false,"web":false}"#)
         );
         let _ = fs::remove_dir_all(&dir);
     }
@@ -1587,7 +1589,7 @@ mod tests {
         s.set_capability("comms", false).unwrap();
         assert!(
             rules_json(&s)
-                .contains(r#""capabilities":{"location":true,"comms":false,"keywords":false}"#)
+                .contains(r#""capabilities":{"location":true,"comms":false,"keywords":false,"web":false}"#)
         );
         let reloaded = load_or_init(&dir);
         assert_eq!(
@@ -1595,7 +1597,8 @@ mod tests {
             Capabilities {
                 location: true,
                 comms: false,
-                keywords: false
+                keywords: false,
+                web: false
             }
         );
         let _ = fs::remove_dir_all(&dir);

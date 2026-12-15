@@ -37,6 +37,8 @@ pub struct Capabilities {
     pub location: bool,
     pub comms: bool,
     pub keywords: bool,
+    /// Web filter and domain history; the history needs web too.
+    pub web: bool,
 }
 
 /// Satu jendela downtime. Hari menyatakan hari mulai jendela.
