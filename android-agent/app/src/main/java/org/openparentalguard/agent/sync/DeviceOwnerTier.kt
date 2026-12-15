@@ -96,18 +96,43 @@ object DeviceOwnerTier {
         // suspend Settings): with that gone, the rule for Accessibility off could never end.
         val wanted = rules.blockedPackages.toSet() + overLimit -
             context.packageName - accessibilitySettings(context)
-        val before = paused(context)
-        // Ask only for those not suspended yet: Android 9-11 rebroadcast and rewrite for each one asked.
-        val already = wanted.filterTo(mutableSetOf()) { isSuspended(dpm, admin, it) }
-        val ask = wanted - already
-        // A refusal (not installed, or now the launcher, dialer or a device admin) leaves the app as it was.
-        val refused = if (ask.isEmpty()) emptySet() else dpm.setPackagesSuspended(admin, ask.toTypedArray(), true).toSet()
-        val paused = already + (ask - refused)
+        val plan = planSuspension(
+            wanted = wanted,
+            before = paused(context),
+            isSuspended = { isSuspended(dpm, admin, it) },
+            // A refusal (not installed, or now the launcher, dialer or a device admin) leaves the app as it was.
+            refuse = { ask -> dpm.setPackagesSuspended(admin, ask.toTypedArray(), true).toSet() },
+        )
         // Only what no rule wants any more: lifting one Android refused would free an app still blocked.
-        val lift = before - wanted
-        if (lift.isNotEmpty()) dpm.setPackagesSuspended(admin, lift.toTypedArray(), false)
-        prefs(context).edit().putStringSet(KEY_PAUSED, paused).apply()
-        return refused
+        if (plan.lift.isNotEmpty()) dpm.setPackagesSuspended(admin, plan.lift.toTypedArray(), false)
+        prefs(context).edit().putStringSet(KEY_PAUSED, plan.paused).apply()
+        return plan.refused
+    }
+
+    internal data class SuspensionPlan(
+        val ask: Set<String>,
+        val lift: Set<String>,
+        val paused: Set<String>,
+        val refused: Set<String>,
+    )
+
+    /** Pure part of [suspendApps]: what to ask for, what to lift, and what stays recorded as paused. */
+    internal fun planSuspension(
+        wanted: Set<String>,
+        before: Set<String>,
+        isSuspended: (String) -> Boolean,
+        refuse: (Set<String>) -> Set<String>,
+    ): SuspensionPlan {
+        // Ask only for those not suspended yet: Android 9-11 rebroadcast and rewrite for each one asked.
+        val already = wanted.filterTo(mutableSetOf()) { isSuspended(it) }
+        val ask = wanted - already
+        val refused = if (ask.isEmpty()) emptySet() else refuse(ask)
+        return SuspensionPlan(
+            ask = ask,
+            lift = before - wanted,
+            paused = already + (ask - refused),
+            refused = refused,
+        )
     }
 
     /** Lifts every policy, then gives up device owner, so the agent can be uninstalled like any app. */
