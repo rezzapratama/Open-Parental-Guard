@@ -95,7 +95,7 @@ impl Storage {
     #[uniffi::constructor]
     pub fn open(path: String, pairing_secret: Vec<u8>) -> Result<Arc<Self>, StorageError>;
 
-    pub fn close(&self);
+    pub fn close_connection(&self); // named to avoid UniFFI's own AutoCloseable close() in Kotlin
 
     pub fn append(&self, record: RecordInput) -> Result<(), StorageError>;
     pub fn update(&self, record: RecordInput) -> Result<(), StorageError>;
