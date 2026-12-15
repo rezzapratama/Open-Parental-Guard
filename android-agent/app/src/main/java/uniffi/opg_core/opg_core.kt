@@ -30,6 +30,7 @@ import java.nio.CharBuffer
 import java.nio.charset.CodingErrorAction
 import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicBoolean
 
 // This is a helper for safely working with byte buffers returned from the Rust code.
 // A rust-owned buffer is represented by its capacity, its current length, and a
@@ -719,6 +720,28 @@ internal interface UniffiForeignFutureCompleteVoid : com.sun.jna.Callback {
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 // A JNA Library to expose the extern-C FFI definitions.
 // This is an implementation detail which will be called internally by the public API.
 
@@ -732,16 +755,44 @@ internal interface UniffiLib : Library {
                 }
         }
         
+        // The Cleaner for the whole library
+        internal val CLEANER: UniffiCleaner by lazy {
+            UniffiCleaner.create()
+        }
     }
 
+    fun uniffi_opg_core_fn_clone_policyengine(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
+    ): Pointer
+    fun uniffi_opg_core_fn_free_policyengine(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
+    ): Unit
+    fun uniffi_opg_core_fn_constructor_policyengine_new(uniffi_out_err: UniffiRustCallStatus, 
+    ): Pointer
+    fun uniffi_opg_core_fn_method_policyengine_check_domain(`ptr`: Pointer,`text`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_opg_core_fn_method_policyengine_clear(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
+    ): Unit
+    fun uniffi_opg_core_fn_method_policyengine_decide_app(`ptr`: Pointer,`package`: RustBuffer.ByValue,`usedMsToday`: Long,`localMinute`: Int,`weekday`: RustBuffer.ByValue,`monotonicMs`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_opg_core_fn_method_policyengine_find_keywords(`ptr`: Pointer,`text`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_opg_core_fn_method_policyengine_replace_rules_json(`ptr`: Pointer,`json`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): Unit
+    fun uniffi_opg_core_fn_method_policyengine_rules(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_opg_core_fn_method_policyengine_should_reject_call(`ptr`: Pointer,`number`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
     fun uniffi_opg_core_fn_func_generate_keypair(uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     fun uniffi_opg_core_fn_func_generate_pairing_code(uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     fun uniffi_opg_core_fn_func_open(`recipient`: RustBuffer.ByValue,`senderPublic`: RustBuffer.ByValue,`aad`: RustBuffer.ByValue,`sealed`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
+    fun uniffi_opg_core_fn_func_parse_rules_json(`json`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
     fun uniffi_opg_core_fn_func_seal(`sender`: RustBuffer.ByValue,`recipientPublic`: RustBuffer.ByValue,`aad`: RustBuffer.ByValue,`plaintext`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
+    fun uniffi_opg_core_fn_func_validate_downtime(`schedules`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): Unit
     fun ffi_opg_core_rustbuffer_alloc(`size`: Long,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     fun ffi_opg_core_rustbuffer_from_bytes(`bytes`: ForeignBytes.ByValue,uniffi_out_err: UniffiRustCallStatus, 
@@ -860,7 +911,27 @@ internal interface UniffiLib : Library {
     ): Short
     fun uniffi_opg_core_checksum_func_open(
     ): Short
+    fun uniffi_opg_core_checksum_func_parse_rules_json(
+    ): Short
     fun uniffi_opg_core_checksum_func_seal(
+    ): Short
+    fun uniffi_opg_core_checksum_func_validate_downtime(
+    ): Short
+    fun uniffi_opg_core_checksum_method_policyengine_check_domain(
+    ): Short
+    fun uniffi_opg_core_checksum_method_policyengine_clear(
+    ): Short
+    fun uniffi_opg_core_checksum_method_policyengine_decide_app(
+    ): Short
+    fun uniffi_opg_core_checksum_method_policyengine_find_keywords(
+    ): Short
+    fun uniffi_opg_core_checksum_method_policyengine_replace_rules_json(
+    ): Short
+    fun uniffi_opg_core_checksum_method_policyengine_rules(
+    ): Short
+    fun uniffi_opg_core_checksum_method_policyengine_should_reject_call(
+    ): Short
+    fun uniffi_opg_core_checksum_constructor_policyengine_new(
     ): Short
     fun ffi_opg_core_uniffi_contract_version(
     ): Int
@@ -888,7 +959,37 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
     if (lib.uniffi_opg_core_checksum_func_open() != 38147.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if (lib.uniffi_opg_core_checksum_func_parse_rules_json() != 64785.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if (lib.uniffi_opg_core_checksum_func_seal() != 41839.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_opg_core_checksum_func_validate_downtime() != 48738.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_opg_core_checksum_method_policyengine_check_domain() != 42468.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_opg_core_checksum_method_policyengine_clear() != 40738.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_opg_core_checksum_method_policyengine_decide_app() != 56626.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_opg_core_checksum_method_policyengine_find_keywords() != 31462.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_opg_core_checksum_method_policyengine_replace_rules_json() != 13913.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_opg_core_checksum_method_policyengine_rules() != 50735.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_opg_core_checksum_method_policyengine_should_reject_call() != 46255.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_opg_core_checksum_constructor_policyengine_new() != 41077.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
 }
@@ -937,6 +1038,75 @@ inline fun <T : Disposable?, R> T.use(block: (T) -> R) =
  * @suppress
  * */
 object NoPointer
+
+/**
+ * @suppress
+ */
+public object FfiConverterUInt: FfiConverter<UInt, Int> {
+    override fun lift(value: Int): UInt {
+        return value.toUInt()
+    }
+
+    override fun read(buf: ByteBuffer): UInt {
+        return lift(buf.getInt())
+    }
+
+    override fun lower(value: UInt): Int {
+        return value.toInt()
+    }
+
+    override fun allocationSize(value: UInt) = 4UL
+
+    override fun write(value: UInt, buf: ByteBuffer) {
+        buf.putInt(value.toInt())
+    }
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterULong: FfiConverter<ULong, Long> {
+    override fun lift(value: Long): ULong {
+        return value.toULong()
+    }
+
+    override fun read(buf: ByteBuffer): ULong {
+        return lift(buf.getLong())
+    }
+
+    override fun lower(value: ULong): Long {
+        return value.toLong()
+    }
+
+    override fun allocationSize(value: ULong) = 8UL
+
+    override fun write(value: ULong, buf: ByteBuffer) {
+        buf.putLong(value.toLong())
+    }
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterBoolean: FfiConverter<Boolean, Byte> {
+    override fun lift(value: Byte): Boolean {
+        return value.toInt() != 0
+    }
+
+    override fun read(buf: ByteBuffer): Boolean {
+        return lift(buf.get())
+    }
+
+    override fun lower(value: Boolean): Byte {
+        return if (value) 1.toByte() else 0.toByte()
+    }
+
+    override fun allocationSize(value: Boolean) = 1UL
+
+    override fun write(value: Boolean, buf: ByteBuffer) {
+        buf.put(lower(value))
+    }
+}
 
 /**
  * @suppress
@@ -1015,6 +1185,766 @@ public object FfiConverterByteArray: FfiConverterRustBuffer<ByteArray> {
 }
 
 
+// This template implements a class for working with a Rust struct via a Pointer/Arc<T>
+// to the live Rust struct on the other side of the FFI.
+//
+// Each instance implements core operations for working with the Rust `Arc<T>` and the
+// Kotlin Pointer to work with the live Rust struct on the other side of the FFI.
+//
+// There's some subtlety here, because we have to be careful not to operate on a Rust
+// struct after it has been dropped, and because we must expose a public API for freeing
+// theq Kotlin wrapper object in lieu of reliable finalizers. The core requirements are:
+//
+//   * Each instance holds an opaque pointer to the underlying Rust struct.
+//     Method calls need to read this pointer from the object's state and pass it in to
+//     the Rust FFI.
+//
+//   * When an instance is no longer needed, its pointer should be passed to a
+//     special destructor function provided by the Rust FFI, which will drop the
+//     underlying Rust struct.
+//
+//   * Given an instance, calling code is expected to call the special
+//     `destroy` method in order to free it after use, either by calling it explicitly
+//     or by using a higher-level helper like the `use` method. Failing to do so risks
+//     leaking the underlying Rust struct.
+//
+//   * We can't assume that calling code will do the right thing, and must be prepared
+//     to handle Kotlin method calls executing concurrently with or even after a call to
+//     `destroy`, and to handle multiple (possibly concurrent!) calls to `destroy`.
+//
+//   * We must never allow Rust code to operate on the underlying Rust struct after
+//     the destructor has been called, and must never call the destructor more than once.
+//     Doing so may trigger memory unsafety.
+//
+//   * To mitigate many of the risks of leaking memory and use-after-free unsafety, a `Cleaner`
+//     is implemented to call the destructor when the Kotlin object becomes unreachable.
+//     This is done in a background thread. This is not a panacea, and client code should be aware that
+//      1. the thread may starve if some there are objects that have poorly performing
+//     `drop` methods or do significant work in their `drop` methods.
+//      2. the thread is shared across the whole library. This can be tuned by using `android_cleaner = true`,
+//         or `android = true` in the [`kotlin` section of the `uniffi.toml` file](https://mozilla.github.io/uniffi-rs/kotlin/configuration.html).
+//
+// If we try to implement this with mutual exclusion on access to the pointer, there is the
+// possibility of a race between a method call and a concurrent call to `destroy`:
+//
+//    * Thread A starts a method call, reads the value of the pointer, but is interrupted
+//      before it can pass the pointer over the FFI to Rust.
+//    * Thread B calls `destroy` and frees the underlying Rust struct.
+//    * Thread A resumes, passing the already-read pointer value to Rust and triggering
+//      a use-after-free.
+//
+// One possible solution would be to use a `ReadWriteLock`, with each method call taking
+// a read lock (and thus allowed to run concurrently) and the special `destroy` method
+// taking a write lock (and thus blocking on live method calls). However, we aim not to
+// generate methods with any hidden blocking semantics, and a `destroy` method that might
+// block if called incorrectly seems to meet that bar.
+//
+// So, we achieve our goals by giving each instance an associated `AtomicLong` counter to track
+// the number of in-flight method calls, and an `AtomicBoolean` flag to indicate whether `destroy`
+// has been called. These are updated according to the following rules:
+//
+//    * The initial value of the counter is 1, indicating a live object with no in-flight calls.
+//      The initial value for the flag is false.
+//
+//    * At the start of each method call, we atomically check the counter.
+//      If it is 0 then the underlying Rust struct has already been destroyed and the call is aborted.
+//      If it is nonzero them we atomically increment it by 1 and proceed with the method call.
+//
+//    * At the end of each method call, we atomically decrement and check the counter.
+//      If it has reached zero then we destroy the underlying Rust struct.
+//
+//    * When `destroy` is called, we atomically flip the flag from false to true.
+//      If the flag was already true we silently fail.
+//      Otherwise we atomically decrement and check the counter.
+//      If it has reached zero then we destroy the underlying Rust struct.
+//
+// Astute readers may observe that this all sounds very similar to the way that Rust's `Arc<T>` works,
+// and indeed it is, with the addition of a flag to guard against multiple calls to `destroy`.
+//
+// The overall effect is that the underlying Rust struct is destroyed only when `destroy` has been
+// called *and* all in-flight method calls have completed, avoiding violating any of the expectations
+// of the underlying Rust code.
+//
+// This makes a cleaner a better alternative to _not_ calling `destroy()` as
+// and when the object is finished with, but the abstraction is not perfect: if the Rust object's `drop`
+// method is slow, and/or there are many objects to cleanup, and it's on a low end Android device, then the cleaner
+// thread may be starved, and the app will leak memory.
+//
+// In this case, `destroy`ing manually may be a better solution.
+//
+// The cleaner can live side by side with the manual calling of `destroy`. In the order of responsiveness, uniffi objects
+// with Rust peers are reclaimed:
+//
+// 1. By calling the `destroy` method of the object, which calls `rustObject.free()`. If that doesn't happen:
+// 2. When the object becomes unreachable, AND the Cleaner thread gets to call `rustObject.free()`. If the thread is starved then:
+// 3. The memory is reclaimed when the process terminates.
+//
+// [1] https://stackoverflow.com/questions/24376768/can-java-finalize-an-object-when-it-is-still-in-scope/24380219
+//
+
+
+/**
+ * The cleaner interface for Object finalization code to run.
+ * This is the entry point to any implementation that we're using.
+ *
+ * The cleaner registers objects and returns cleanables, so now we are
+ * defining a `UniffiCleaner` with a `UniffiClenaer.Cleanable` to abstract the
+ * different implmentations available at compile time.
+ *
+ * @suppress
+ */
+interface UniffiCleaner {
+    interface Cleanable {
+        fun clean()
+    }
+
+    fun register(value: Any, cleanUpTask: Runnable): UniffiCleaner.Cleanable
+
+    companion object
+}
+
+// The fallback Jna cleaner, which is available for both Android, and the JVM.
+private class UniffiJnaCleaner : UniffiCleaner {
+    private val cleaner = com.sun.jna.internal.Cleaner.getCleaner()
+
+    override fun register(value: Any, cleanUpTask: Runnable): UniffiCleaner.Cleanable =
+        UniffiJnaCleanable(cleaner.register(value, cleanUpTask))
+}
+
+private class UniffiJnaCleanable(
+    private val cleanable: com.sun.jna.internal.Cleaner.Cleanable,
+) : UniffiCleaner.Cleanable {
+    override fun clean() = cleanable.clean()
+}
+
+// We decide at uniffi binding generation time whether we were
+// using Android or not.
+// There are further runtime checks to chose the correct implementation
+// of the cleaner.
+private fun UniffiCleaner.Companion.create(): UniffiCleaner =
+    try {
+        // For safety's sake: if the library hasn't been run in android_cleaner = true
+        // mode, but is being run on Android, then we still need to think about
+        // Android API versions.
+        // So we check if java.lang.ref.Cleaner is there, and use that…
+        java.lang.Class.forName("java.lang.ref.Cleaner")
+        JavaLangRefCleaner()
+    } catch (e: ClassNotFoundException) {
+        // … otherwise, fallback to the JNA cleaner.
+        UniffiJnaCleaner()
+    }
+
+private class JavaLangRefCleaner : UniffiCleaner {
+    val cleaner = java.lang.ref.Cleaner.create()
+
+    override fun register(value: Any, cleanUpTask: Runnable): UniffiCleaner.Cleanable =
+        JavaLangRefCleanable(cleaner.register(value, cleanUpTask))
+}
+
+private class JavaLangRefCleanable(
+    val cleanable: java.lang.ref.Cleaner.Cleanable
+) : UniffiCleaner.Cleanable {
+    override fun clean() = cleanable.clean()
+}
+/**
+ * Objek stateful yang memegang snapshot aturan berlaku.
+ */
+public interface PolicyEngineInterface {
+    
+    /**
+     * Keputusan untuk satu teks domain atau URL.
+     */
+    fun `checkDomain`(`text`: kotlin.String): DomainDecision
+    
+    /**
+     * Kosongkan aturan dan latch.
+     */
+    fun `clear`()
+    
+    /**
+     * Keputusan untuk satu paket aplikasi.
+     */
+    fun `decideApp`(`package`: kotlin.String, `usedMsToday`: kotlin.ULong, `localMinute`: kotlin.UInt, `weekday`: Weekday, `monotonicMs`: kotlin.ULong): AppDecision
+    
+    /**
+     * Kata kunci asli yang cocok dengan teks, tanpa duplikat.
+     */
+    fun `findKeywords`(`text`: kotlin.String): List<kotlin.String>
+    
+    /**
+     * Ganti seluruh aturan. Payload tidak valid tidak mengubah snapshot.
+     */
+    fun `replaceRulesJson`(`json`: kotlin.String)
+    
+    /**
+     * Salinan snapshot aturan berlaku.
+     */
+    fun `rules`(): FamilyRules
+    
+    /**
+     * Keputusan untuk satu nomor panggilan masuk.
+     */
+    fun `shouldRejectCall`(`number`: kotlin.String?): CallDecision
+    
+    companion object
+}
+
+/**
+ * Objek stateful yang memegang snapshot aturan berlaku.
+ */
+open class PolicyEngine: Disposable, AutoCloseable, PolicyEngineInterface {
+
+    constructor(pointer: Pointer) {
+        this.pointer = pointer
+        this.cleanable = UniffiLib.CLEANER.register(this, UniffiCleanAction(pointer))
+    }
+
+    /**
+     * This constructor can be used to instantiate a fake object. Only used for tests. Any
+     * attempt to actually use an object constructed this way will fail as there is no
+     * connected Rust object.
+     */
+    @Suppress("UNUSED_PARAMETER")
+    constructor(noPointer: NoPointer) {
+        this.pointer = null
+        this.cleanable = UniffiLib.CLEANER.register(this, UniffiCleanAction(pointer))
+    }
+    constructor() :
+        this(
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_opg_core_fn_constructor_policyengine_new(
+        _status)
+}
+    )
+
+    protected val pointer: Pointer?
+    protected val cleanable: UniffiCleaner.Cleanable
+
+    private val wasDestroyed = AtomicBoolean(false)
+    private val callCounter = AtomicLong(1)
+
+    override fun destroy() {
+        // Only allow a single call to this method.
+        // TODO: maybe we should log a warning if called more than once?
+        if (this.wasDestroyed.compareAndSet(false, true)) {
+            // This decrement always matches the initial count of 1 given at creation time.
+            if (this.callCounter.decrementAndGet() == 0L) {
+                cleanable.clean()
+            }
+        }
+    }
+
+    @Synchronized
+    override fun close() {
+        this.destroy()
+    }
+
+    internal inline fun <R> callWithPointer(block: (ptr: Pointer) -> R): R {
+        // Check and increment the call counter, to keep the object alive.
+        // This needs a compare-and-set retry loop in case of concurrent updates.
+        do {
+            val c = this.callCounter.get()
+            if (c == 0L) {
+                throw IllegalStateException("${this.javaClass.simpleName} object has already been destroyed")
+            }
+            if (c == Long.MAX_VALUE) {
+                throw IllegalStateException("${this.javaClass.simpleName} call counter would overflow")
+            }
+        } while (! this.callCounter.compareAndSet(c, c + 1L))
+        // Now we can safely do the method call without the pointer being freed concurrently.
+        try {
+            return block(this.uniffiClonePointer())
+        } finally {
+            // This decrement always matches the increment we performed above.
+            if (this.callCounter.decrementAndGet() == 0L) {
+                cleanable.clean()
+            }
+        }
+    }
+
+    // Use a static inner class instead of a closure so as not to accidentally
+    // capture `this` as part of the cleanable's action.
+    private class UniffiCleanAction(private val pointer: Pointer?) : Runnable {
+        override fun run() {
+            pointer?.let { ptr ->
+                uniffiRustCall { status ->
+                    UniffiLib.INSTANCE.uniffi_opg_core_fn_free_policyengine(ptr, status)
+                }
+            }
+        }
+    }
+
+    fun uniffiClonePointer(): Pointer {
+        return uniffiRustCall() { status ->
+            UniffiLib.INSTANCE.uniffi_opg_core_fn_clone_policyengine(pointer!!, status)
+        }
+    }
+
+    
+    /**
+     * Keputusan untuk satu teks domain atau URL.
+     */override fun `checkDomain`(`text`: kotlin.String): DomainDecision {
+            return FfiConverterTypeDomainDecision.lift(
+    callWithPointer {
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_opg_core_fn_method_policyengine_check_domain(
+        it, FfiConverterString.lower(`text`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * Kosongkan aturan dan latch.
+     */override fun `clear`()
+        = 
+    callWithPointer {
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_opg_core_fn_method_policyengine_clear(
+        it, _status)
+}
+    }
+    
+    
+
+    
+    /**
+     * Keputusan untuk satu paket aplikasi.
+     */override fun `decideApp`(`package`: kotlin.String, `usedMsToday`: kotlin.ULong, `localMinute`: kotlin.UInt, `weekday`: Weekday, `monotonicMs`: kotlin.ULong): AppDecision {
+            return FfiConverterTypeAppDecision.lift(
+    callWithPointer {
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_opg_core_fn_method_policyengine_decide_app(
+        it, FfiConverterString.lower(`package`),FfiConverterULong.lower(`usedMsToday`),FfiConverterUInt.lower(`localMinute`),FfiConverterTypeWeekday.lower(`weekday`),FfiConverterULong.lower(`monotonicMs`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * Kata kunci asli yang cocok dengan teks, tanpa duplikat.
+     */override fun `findKeywords`(`text`: kotlin.String): List<kotlin.String> {
+            return FfiConverterSequenceString.lift(
+    callWithPointer {
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_opg_core_fn_method_policyengine_find_keywords(
+        it, FfiConverterString.lower(`text`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * Ganti seluruh aturan. Payload tidak valid tidak mengubah snapshot.
+     */
+    @Throws(PolicyException::class)override fun `replaceRulesJson`(`json`: kotlin.String)
+        = 
+    callWithPointer {
+    uniffiRustCallWithError(PolicyException) { _status ->
+    UniffiLib.INSTANCE.uniffi_opg_core_fn_method_policyengine_replace_rules_json(
+        it, FfiConverterString.lower(`json`),_status)
+}
+    }
+    
+    
+
+    
+    /**
+     * Salinan snapshot aturan berlaku.
+     */override fun `rules`(): FamilyRules {
+            return FfiConverterTypeFamilyRules.lift(
+    callWithPointer {
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_opg_core_fn_method_policyengine_rules(
+        it, _status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * Keputusan untuk satu nomor panggilan masuk.
+     */override fun `shouldRejectCall`(`number`: kotlin.String?): CallDecision {
+            return FfiConverterTypeCallDecision.lift(
+    callWithPointer {
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_opg_core_fn_method_policyengine_should_reject_call(
+        it, FfiConverterOptionalString.lower(`number`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+
+    
+    
+    companion object
+    
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypePolicyEngine: FfiConverter<PolicyEngine, Pointer> {
+
+    override fun lower(value: PolicyEngine): Pointer {
+        return value.uniffiClonePointer()
+    }
+
+    override fun lift(value: Pointer): PolicyEngine {
+        return PolicyEngine(value)
+    }
+
+    override fun read(buf: ByteBuffer): PolicyEngine {
+        // The Rust code always writes pointers as 8 bytes, and will
+        // fail to compile if they don't fit.
+        return lift(Pointer(buf.getLong()))
+    }
+
+    override fun allocationSize(value: PolicyEngine) = 8UL
+
+    override fun write(value: PolicyEngine, buf: ByteBuffer) {
+        // The Rust code always expects pointers written as 8 bytes,
+        // and will fail to compile if they don't fit.
+        buf.putLong(Pointer.nativeValue(lower(value)))
+    }
+}
+
+
+
+/**
+ * Keputusan untuk satu paket aplikasi.
+ */
+data class AppDecision (
+    var `action`: AppAction, 
+    var `reason`: DecisionReason
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeAppDecision: FfiConverterRustBuffer<AppDecision> {
+    override fun read(buf: ByteBuffer): AppDecision {
+        return AppDecision(
+            FfiConverterTypeAppAction.read(buf),
+            FfiConverterTypeDecisionReason.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: AppDecision) = (
+            FfiConverterTypeAppAction.allocationSize(value.`action`) +
+            FfiConverterTypeDecisionReason.allocationSize(value.`reason`)
+    )
+
+    override fun write(value: AppDecision, buf: ByteBuffer) {
+            FfiConverterTypeAppAction.write(value.`action`, buf)
+            FfiConverterTypeDecisionReason.write(value.`reason`, buf)
+    }
+}
+
+
+
+/**
+ * Keputusan untuk satu nomor panggilan masuk.
+ */
+data class CallDecision (
+    var `reject`: kotlin.Boolean, 
+    var `reason`: CallReason
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeCallDecision: FfiConverterRustBuffer<CallDecision> {
+    override fun read(buf: ByteBuffer): CallDecision {
+        return CallDecision(
+            FfiConverterBoolean.read(buf),
+            FfiConverterTypeCallReason.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: CallDecision) = (
+            FfiConverterBoolean.allocationSize(value.`reject`) +
+            FfiConverterTypeCallReason.allocationSize(value.`reason`)
+    )
+
+    override fun write(value: CallDecision, buf: ByteBuffer) {
+            FfiConverterBoolean.write(value.`reject`, buf)
+            FfiConverterTypeCallReason.write(value.`reason`, buf)
+    }
+}
+
+
+
+/**
+ * Aturan panggilan masuk.
+ */
+data class CallRules (
+    var `blocked`: List<kotlin.String>, 
+    var `allowed`: List<kotlin.String>, 
+    var `allowedOnly`: kotlin.Boolean
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeCallRules: FfiConverterRustBuffer<CallRules> {
+    override fun read(buf: ByteBuffer): CallRules {
+        return CallRules(
+            FfiConverterSequenceString.read(buf),
+            FfiConverterSequenceString.read(buf),
+            FfiConverterBoolean.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: CallRules) = (
+            FfiConverterSequenceString.allocationSize(value.`blocked`) +
+            FfiConverterSequenceString.allocationSize(value.`allowed`) +
+            FfiConverterBoolean.allocationSize(value.`allowedOnly`)
+    )
+
+    override fun write(value: CallRules, buf: ByteBuffer) {
+            FfiConverterSequenceString.write(value.`blocked`, buf)
+            FfiConverterSequenceString.write(value.`allowed`, buf)
+            FfiConverterBoolean.write(value.`allowedOnly`, buf)
+    }
+}
+
+
+
+/**
+ * Kapabilitas sensor yang diizinkan orang tua.
+ */
+data class Capabilities (
+    var `location`: kotlin.Boolean, 
+    var `comms`: kotlin.Boolean, 
+    var `keywords`: kotlin.Boolean
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeCapabilities: FfiConverterRustBuffer<Capabilities> {
+    override fun read(buf: ByteBuffer): Capabilities {
+        return Capabilities(
+            FfiConverterBoolean.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterBoolean.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: Capabilities) = (
+            FfiConverterBoolean.allocationSize(value.`location`) +
+            FfiConverterBoolean.allocationSize(value.`comms`) +
+            FfiConverterBoolean.allocationSize(value.`keywords`)
+    )
+
+    override fun write(value: Capabilities, buf: ByteBuffer) {
+            FfiConverterBoolean.write(value.`location`, buf)
+            FfiConverterBoolean.write(value.`comms`, buf)
+            FfiConverterBoolean.write(value.`keywords`, buf)
+    }
+}
+
+
+
+/**
+ * Keputusan untuk satu teks domain atau URL.
+ */
+data class DomainDecision (
+    var `blocked`: kotlin.Boolean, 
+    var `host`: kotlin.String, 
+    var `matchedDomain`: kotlin.String?
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeDomainDecision: FfiConverterRustBuffer<DomainDecision> {
+    override fun read(buf: ByteBuffer): DomainDecision {
+        return DomainDecision(
+            FfiConverterBoolean.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterOptionalString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: DomainDecision) = (
+            FfiConverterBoolean.allocationSize(value.`blocked`) +
+            FfiConverterString.allocationSize(value.`host`) +
+            FfiConverterOptionalString.allocationSize(value.`matchedDomain`)
+    )
+
+    override fun write(value: DomainDecision, buf: ByteBuffer) {
+            FfiConverterBoolean.write(value.`blocked`, buf)
+            FfiConverterString.write(value.`host`, buf)
+            FfiConverterOptionalString.write(value.`matchedDomain`, buf)
+    }
+}
+
+
+
+/**
+ * Satu jendela downtime. Hari menyatakan hari mulai jendela.
+ */
+data class DowntimeSchedule (
+    var `active`: kotlin.Boolean, 
+    var `days`: List<Weekday>, 
+    var `startMinute`: kotlin.UInt, 
+    var `endMinute`: kotlin.UInt
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeDowntimeSchedule: FfiConverterRustBuffer<DowntimeSchedule> {
+    override fun read(buf: ByteBuffer): DowntimeSchedule {
+        return DowntimeSchedule(
+            FfiConverterBoolean.read(buf),
+            FfiConverterSequenceTypeWeekday.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterUInt.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: DowntimeSchedule) = (
+            FfiConverterBoolean.allocationSize(value.`active`) +
+            FfiConverterSequenceTypeWeekday.allocationSize(value.`days`) +
+            FfiConverterUInt.allocationSize(value.`startMinute`) +
+            FfiConverterUInt.allocationSize(value.`endMinute`)
+    )
+
+    override fun write(value: DowntimeSchedule, buf: ByteBuffer) {
+            FfiConverterBoolean.write(value.`active`, buf)
+            FfiConverterSequenceTypeWeekday.write(value.`days`, buf)
+            FfiConverterUInt.write(value.`startMinute`, buf)
+            FfiConverterUInt.write(value.`endMinute`, buf)
+    }
+}
+
+
+
+/**
+ * Kegagalan penegakan yang dilaporkan perangkat ke dashboard.
+ */
+data class EnforcementFailure (
+    var `code`: kotlin.String, 
+    var `package`: kotlin.String
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeEnforcementFailure: FfiConverterRustBuffer<EnforcementFailure> {
+    override fun read(buf: ByteBuffer): EnforcementFailure {
+        return EnforcementFailure(
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: EnforcementFailure) = (
+            FfiConverterString.allocationSize(value.`code`) +
+            FfiConverterString.allocationSize(value.`package`)
+    )
+
+    override fun write(value: EnforcementFailure, buf: ByteBuffer) {
+            FfiConverterString.write(value.`code`, buf)
+            FfiConverterString.write(value.`package`, buf)
+    }
+}
+
+
+
+/**
+ * Satu set kebijakan untuk satu perangkat anak.
+ */
+data class FamilyRules (
+    var `blockedPackages`: List<kotlin.String>, 
+    var `timeLimits`: Map<kotlin.String, kotlin.UInt>, 
+    var `blockedDomains`: List<kotlin.String>, 
+    var `keywords`: List<kotlin.String>, 
+    var `callRules`: CallRules, 
+    var `capabilities`: Capabilities, 
+    var `downtime`: List<DowntimeSchedule>, 
+    var `alwaysAllowed`: List<kotlin.String>
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeFamilyRules: FfiConverterRustBuffer<FamilyRules> {
+    override fun read(buf: ByteBuffer): FamilyRules {
+        return FamilyRules(
+            FfiConverterSequenceString.read(buf),
+            FfiConverterMapStringUInt.read(buf),
+            FfiConverterSequenceString.read(buf),
+            FfiConverterSequenceString.read(buf),
+            FfiConverterTypeCallRules.read(buf),
+            FfiConverterTypeCapabilities.read(buf),
+            FfiConverterSequenceTypeDowntimeSchedule.read(buf),
+            FfiConverterSequenceString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: FamilyRules) = (
+            FfiConverterSequenceString.allocationSize(value.`blockedPackages`) +
+            FfiConverterMapStringUInt.allocationSize(value.`timeLimits`) +
+            FfiConverterSequenceString.allocationSize(value.`blockedDomains`) +
+            FfiConverterSequenceString.allocationSize(value.`keywords`) +
+            FfiConverterTypeCallRules.allocationSize(value.`callRules`) +
+            FfiConverterTypeCapabilities.allocationSize(value.`capabilities`) +
+            FfiConverterSequenceTypeDowntimeSchedule.allocationSize(value.`downtime`) +
+            FfiConverterSequenceString.allocationSize(value.`alwaysAllowed`)
+    )
+
+    override fun write(value: FamilyRules, buf: ByteBuffer) {
+            FfiConverterSequenceString.write(value.`blockedPackages`, buf)
+            FfiConverterMapStringUInt.write(value.`timeLimits`, buf)
+            FfiConverterSequenceString.write(value.`blockedDomains`, buf)
+            FfiConverterSequenceString.write(value.`keywords`, buf)
+            FfiConverterTypeCallRules.write(value.`callRules`, buf)
+            FfiConverterTypeCapabilities.write(value.`capabilities`, buf)
+            FfiConverterSequenceTypeDowntimeSchedule.write(value.`downtime`, buf)
+            FfiConverterSequenceString.write(value.`alwaysAllowed`, buf)
+    }
+}
+
+
 
 /**
  * Keypair perangkat. `secret` menyeberang FFI sebagai plaintext pada tiap
@@ -1050,6 +1980,74 @@ public object FfiConverterTypeKeyPair: FfiConverterRustBuffer<KeyPair> {
             FfiConverterByteArray.write(value.`secret`, buf)
     }
 }
+
+
+
+/**
+ * Aksi penegakan aplikasi yang murni diputuskan mesin.
+ */
+
+enum class AppAction {
+    
+    ALLOW,
+    CLOSE;
+    companion object
+}
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeAppAction: FfiConverterRustBuffer<AppAction> {
+    override fun read(buf: ByteBuffer) = try {
+        AppAction.values()[buf.getInt() - 1]
+    } catch (e: IndexOutOfBoundsException) {
+        throw RuntimeException("invalid enum value, something is very wrong!!", e)
+    }
+
+    override fun allocationSize(value: AppAction) = 4UL
+
+    override fun write(value: AppAction, buf: ByteBuffer) {
+        buf.putInt(value.ordinal + 1)
+    }
+}
+
+
+
+
+
+/**
+ * Alasan keputusan panggilan masuk.
+ */
+
+enum class CallReason {
+    
+    ALLOWED,
+    BLOCKED_NUMBER,
+    NOT_ALLOWED,
+    HIDDEN_OR_INVALID;
+    companion object
+}
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeCallReason: FfiConverterRustBuffer<CallReason> {
+    override fun read(buf: ByteBuffer) = try {
+        CallReason.values()[buf.getInt() - 1]
+    } catch (e: IndexOutOfBoundsException) {
+        throw RuntimeException("invalid enum value, something is very wrong!!", e)
+    }
+
+    override fun allocationSize(value: CallReason) = 4UL
+
+    override fun write(value: CallReason, buf: ByteBuffer) {
+        buf.putInt(value.ordinal + 1)
+    }
+}
+
+
 
 
 
@@ -1162,6 +2160,335 @@ public object FfiConverterTypeCryptoError : FfiConverterRustBuffer<CryptoExcepti
         }.let { /* this makes the `when` an expression, which ensures it is exhaustive */ }
     }
 
+}
+
+
+
+/**
+ * Alasan keputusan aplikasi.
+ */
+
+enum class DecisionReason {
+    
+    ALLOWED,
+    BLOCKED_PACKAGE,
+    TIME_LIMIT_EXCEEDED,
+    DOWNTIME;
+    companion object
+}
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeDecisionReason: FfiConverterRustBuffer<DecisionReason> {
+    override fun read(buf: ByteBuffer) = try {
+        DecisionReason.values()[buf.getInt() - 1]
+    } catch (e: IndexOutOfBoundsException) {
+        throw RuntimeException("invalid enum value, something is very wrong!!", e)
+    }
+
+    override fun allocationSize(value: DecisionReason) = 4UL
+
+    override fun write(value: DecisionReason, buf: ByteBuffer) {
+        buf.putInt(value.ordinal + 1)
+    }
+}
+
+
+
+
+
+
+
+/**
+ * Kesalahan parse atau validasi aturan.
+ */
+sealed class PolicyException: kotlin.Exception() {
+    
+    class MalformedJson(
+        ) : PolicyException() {
+        override val message
+            get() = ""
+    }
+    
+    class InvalidShape(
+        ) : PolicyException() {
+        override val message
+            get() = ""
+    }
+    
+    class InvalidValue(
+        ) : PolicyException() {
+        override val message
+            get() = ""
+    }
+    
+    class InvalidSchedule(
+        ) : PolicyException() {
+        override val message
+            get() = ""
+    }
+    
+
+    companion object ErrorHandler : UniffiRustCallStatusErrorHandler<PolicyException> {
+        override fun lift(error_buf: RustBuffer.ByValue): PolicyException = FfiConverterTypePolicyError.lift(error_buf)
+    }
+
+    
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypePolicyError : FfiConverterRustBuffer<PolicyException> {
+    override fun read(buf: ByteBuffer): PolicyException {
+        
+
+        return when(buf.getInt()) {
+            1 -> PolicyException.MalformedJson()
+            2 -> PolicyException.InvalidShape()
+            3 -> PolicyException.InvalidValue()
+            4 -> PolicyException.InvalidSchedule()
+            else -> throw RuntimeException("invalid error enum value, something is very wrong!!")
+        }
+    }
+
+    override fun allocationSize(value: PolicyException): ULong {
+        return when(value) {
+            is PolicyException.MalformedJson -> (
+                // Add the size for the Int that specifies the variant plus the size needed for all fields
+                4UL
+            )
+            is PolicyException.InvalidShape -> (
+                // Add the size for the Int that specifies the variant plus the size needed for all fields
+                4UL
+            )
+            is PolicyException.InvalidValue -> (
+                // Add the size for the Int that specifies the variant plus the size needed for all fields
+                4UL
+            )
+            is PolicyException.InvalidSchedule -> (
+                // Add the size for the Int that specifies the variant plus the size needed for all fields
+                4UL
+            )
+        }
+    }
+
+    override fun write(value: PolicyException, buf: ByteBuffer) {
+        when(value) {
+            is PolicyException.MalformedJson -> {
+                buf.putInt(1)
+                Unit
+            }
+            is PolicyException.InvalidShape -> {
+                buf.putInt(2)
+                Unit
+            }
+            is PolicyException.InvalidValue -> {
+                buf.putInt(3)
+                Unit
+            }
+            is PolicyException.InvalidSchedule -> {
+                buf.putInt(4)
+                Unit
+            }
+        }.let { /* this makes the `when` an expression, which ensures it is exhaustive */ }
+    }
+
+}
+
+
+
+/**
+ * Hari dalam sepekan. JSON memakai huruf kecil.
+ */
+
+enum class Weekday {
+    
+    MON,
+    TUE,
+    WED,
+    THU,
+    FRI,
+    SAT,
+    SUN;
+    companion object
+}
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeWeekday: FfiConverterRustBuffer<Weekday> {
+    override fun read(buf: ByteBuffer) = try {
+        Weekday.values()[buf.getInt() - 1]
+    } catch (e: IndexOutOfBoundsException) {
+        throw RuntimeException("invalid enum value, something is very wrong!!", e)
+    }
+
+    override fun allocationSize(value: Weekday) = 4UL
+
+    override fun write(value: Weekday, buf: ByteBuffer) {
+        buf.putInt(value.ordinal + 1)
+    }
+}
+
+
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterOptionalString: FfiConverterRustBuffer<kotlin.String?> {
+    override fun read(buf: ByteBuffer): kotlin.String? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterString.read(buf)
+    }
+
+    override fun allocationSize(value: kotlin.String?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterString.allocationSize(value)
+        }
+    }
+
+    override fun write(value: kotlin.String?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterString.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceString: FfiConverterRustBuffer<List<kotlin.String>> {
+    override fun read(buf: ByteBuffer): List<kotlin.String> {
+        val len = buf.getInt()
+        return List<kotlin.String>(len) {
+            FfiConverterString.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<kotlin.String>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterString.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<kotlin.String>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterString.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeDowntimeSchedule: FfiConverterRustBuffer<List<DowntimeSchedule>> {
+    override fun read(buf: ByteBuffer): List<DowntimeSchedule> {
+        val len = buf.getInt()
+        return List<DowntimeSchedule>(len) {
+            FfiConverterTypeDowntimeSchedule.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<DowntimeSchedule>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeDowntimeSchedule.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<DowntimeSchedule>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeDowntimeSchedule.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeWeekday: FfiConverterRustBuffer<List<Weekday>> {
+    override fun read(buf: ByteBuffer): List<Weekday> {
+        val len = buf.getInt()
+        return List<Weekday>(len) {
+            FfiConverterTypeWeekday.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<Weekday>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeWeekday.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<Weekday>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeWeekday.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterMapStringUInt: FfiConverterRustBuffer<Map<kotlin.String, kotlin.UInt>> {
+    override fun read(buf: ByteBuffer): Map<kotlin.String, kotlin.UInt> {
+        val len = buf.getInt()
+        return buildMap<kotlin.String, kotlin.UInt>(len) {
+            repeat(len) {
+                val k = FfiConverterString.read(buf)
+                val v = FfiConverterUInt.read(buf)
+                this[k] = v
+            }
+        }
+    }
+
+    override fun allocationSize(value: Map<kotlin.String, kotlin.UInt>): ULong {
+        val spaceForMapSize = 4UL
+        val spaceForChildren = value.map { (k, v) ->
+            FfiConverterString.allocationSize(k) +
+            FfiConverterUInt.allocationSize(v)
+        }.sum()
+        return spaceForMapSize + spaceForChildren
+    }
+
+    override fun write(value: Map<kotlin.String, kotlin.UInt>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        // The parens on `(k, v)` here ensure we're calling the right method,
+        // which is important for compatibility with older android devices.
+        // Ref https://blog.danlew.net/2017/03/16/kotlin-puzzler-whose-line-is-it-anyways/
+        value.forEach { (k, v) ->
+            FfiConverterString.write(k, buf)
+            FfiConverterUInt.write(v, buf)
+        }
+    }
 } fun `generateKeypair`(): KeyPair {
             return FfiConverterTypeKeyPair.lift(
     uniffiRustCall() { _status ->
@@ -1198,6 +2525,19 @@ public object FfiConverterTypeCryptoError : FfiConverterRustBuffer<CryptoExcepti
     
 
         /**
+         * Parse payload aturan. Kesalahan apa pun menolak seluruh payload.
+         */
+    @Throws(PolicyException::class) fun `parseRulesJson`(`json`: kotlin.String): FamilyRules {
+            return FfiConverterTypeFamilyRules.lift(
+    uniffiRustCallWithError(PolicyException) { _status ->
+    UniffiLib.INSTANCE.uniffi_opg_core_fn_func_parse_rules_json(
+        FfiConverterString.lower(`json`),_status)
+}
+    )
+    }
+    
+
+        /**
          * Segel `plaintext` dari `sender` untuk `recipient_public`, mengautentikasi `aad`.
          * Keluaran: nonce(24) || ciphertext+tag. Buka dengan `aad` yang identik.
          */
@@ -1209,6 +2549,18 @@ public object FfiConverterTypeCryptoError : FfiConverterRustBuffer<CryptoExcepti
 }
     )
     }
+    
+
+        /**
+         * Periksa rentang menit dan jendela tidak kosong untuk setiap jadwal.
+         */
+    @Throws(PolicyException::class) fun `validateDowntime`(`schedules`: List<DowntimeSchedule>)
+        = 
+    uniffiRustCallWithError(PolicyException) { _status ->
+    UniffiLib.INSTANCE.uniffi_opg_core_fn_func_validate_downtime(
+        FfiConverterSequenceTypeDowntimeSchedule.lower(`schedules`),_status)
+}
+    
     
 
 

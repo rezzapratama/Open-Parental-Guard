@@ -1,4 +1,5 @@
 use crate::pairing::SharedPairingState;
+use opg_core::policy::model::{DowntimeSchedule, EnforcementFailure};
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
 use std::fs;
@@ -150,6 +151,9 @@ pub struct DeviceStatus {
     /// while Accessibility is off).
     #[serde(default)]
     pub paused_packages: Vec<String>,
+    /// What the agent could not enforce; the latest push replaces it.
+    #[serde(default)]
+    pub enforcement_failures: Vec<EnforcementFailure>,
 }
 
 pub struct SyncState {
@@ -192,12 +196,22 @@ pub struct SyncState {
     call_rules_file: PathBuf,
     pub capabilities: Capabilities,
     capabilities_file: PathBuf,
+    /// Daily windows when most apps are blocked; the shared engine validates each one.
+    pub downtime: Vec<DowntimeSchedule>,
+    downtime_file: PathBuf,
+    /// Packages exempt from downtime only (never from blocks or time limits).
+    pub always_allowed: Vec<String>,
+    always_allowed_file: PathBuf,
+    /// True when a file that feeds /rules exists but cannot be read. /rules then answers
+    /// 503, so the phone keeps its last rules instead of lifting every limit.
+    rules_corrupt: bool,
 }
 
 /// Saves a parent's change, and only then keeps it: what the phones are sent must
 /// survive a restart, and a failed save leaves the old rules both on disk and in force.
 fn save_then_keep<T: Serialize>(path: &Path, value: T, field: &mut T) -> Result<(), String> {
-    crate::persist::save_json(path, &value).map_err(|_| "Could not save the change. Check the disk and try again.")?;
+    crate::persist::save_json(path, &value)
+        .map_err(|_| "Could not save the change. Check the disk and try again.")?;
     *field = value;
     Ok(())
 }
@@ -214,7 +228,9 @@ impl SyncState {
     /// A limit over a day's 1440 minutes would also overflow the phone's Int.
     pub fn set_time_limits(&mut self, limits: HashMap<String, u64>) -> Result<(), String> {
         if limits.values().any(|&m| m > MINUTES_PER_DAY) {
-            return Err(format!("A daily limit can be at most {MINUTES_PER_DAY} minutes."));
+            return Err(format!(
+                "A daily limit can be at most {MINUTES_PER_DAY} minutes."
+            ));
         }
         save_then_keep(&self.time_limits_file, limits, &mut self.time_limits)
     }
@@ -238,6 +254,22 @@ impl SyncState {
 
     pub fn set_call_rules(&mut self, rules: CallRules) -> Result<(), String> {
         save_then_keep(&self.call_rules_file, rules, &mut self.call_rules)
+    }
+
+    /// Validates with the same engine the phone uses before saving.
+    pub fn set_downtime(&mut self, downtime: Vec<DowntimeSchedule>) -> Result<(), String> {
+        opg_core::policy::parse::validate_downtime(&downtime).map_err(|_| {
+            "Invalid downtime schedule. Check the minutes and try again.".to_string()
+        })?;
+        save_then_keep(&self.downtime_file, downtime, &mut self.downtime)
+    }
+
+    pub fn set_always_allowed(&mut self, packages: Vec<String>) -> Result<(), String> {
+        save_then_keep(
+            &self.always_allowed_file,
+            packages,
+            &mut self.always_allowed,
+        )
     }
 
     pub fn set_weekly_usage(&mut self, token: String, usage: WeeklyUsage) {
@@ -275,11 +307,19 @@ impl SyncState {
             .map(|prev| transitions(prev, &inside))
             .unwrap_or_default()
             .into_iter()
-            .map(|(zone, entered)| GeofenceEvent { token: token.to_string(), zone, entered, timestamp: now })
+            .map(|(zone, entered)| GeofenceEvent {
+                token: token.to_string(),
+                zone,
+                entered,
+                timestamp: now,
+            })
             .collect();
         if !events.is_empty() {
             self.geofence_events.extend(events.iter().cloned());
-            let excess = self.geofence_events.len().saturating_sub(MAX_GEOFENCE_EVENTS);
+            let excess = self
+                .geofence_events
+                .len()
+                .saturating_sub(MAX_GEOFENCE_EVENTS);
             self.geofence_events.drain(..excess);
             let _ = crate::persist::save_json_compact(&self.events_file, &self.geofence_events);
         }
@@ -293,8 +333,17 @@ impl SyncState {
     /// replaces its contacts unless the push has none (contacts not granted).
     pub fn record_comms(&mut self, token: &str, pushed: Comms) {
         let stored = self.comms.entry(token.to_string()).or_default();
-        merge_log(&mut stored.calls, pushed.calls, |c| (c.time_ms, c.number.clone()));
-        merge_log(&mut stored.sms, pushed.sms, |s| (s.time_ms, s.address.clone()));
+        // The key is identity, not just time+sender: two rows at the same millisecond
+        // stay apart when the kind (or a call's duration) differs.
+        merge_log(&mut stored.calls, pushed.calls, |c| {
+            (
+                c.time_ms,
+                format!("{}|{}|{}", c.number, c.kind, c.duration_s),
+            )
+        });
+        merge_log(&mut stored.sms, pushed.sms, |s| {
+            (s.time_ms, format!("{}|{}", s.address, s.kind))
+        });
         if !pushed.contacts.is_empty() {
             stored.contacts = pushed.contacts;
         }
@@ -303,15 +352,29 @@ impl SyncState {
 
     /// Stores a device's pushed keyword alerts and returns the ones not seen
     /// before (a push retried after a lost response repeats them), newest first.
-    pub fn record_keyword_alerts(&mut self, token: &str, pushed: Vec<KeywordAlert>) -> Vec<KeywordAlert> {
+    pub fn record_keyword_alerts(
+        &mut self,
+        token: &str,
+        pushed: Vec<KeywordAlert>,
+    ) -> Vec<KeywordAlert> {
         if pushed.is_empty() {
             return vec![];
         }
         let known: HashSet<(u64, String)> = self.keyword_alerts.iter().map(alert_key).collect();
-        let pushed = pushed.into_iter().map(|a| KeywordAlert { token: token.to_string(), ..a }).collect();
+        let pushed = pushed
+            .into_iter()
+            .map(|a| KeywordAlert {
+                token: token.to_string(),
+                ..a
+            })
+            .collect();
         merge_log(&mut self.keyword_alerts, pushed, alert_key);
         self.save_keyword_alerts();
-        self.keyword_alerts.iter().filter(|a| !known.contains(&alert_key(a))).cloned().collect()
+        self.keyword_alerts
+            .iter()
+            .filter(|a| !known.contains(&alert_key(a)))
+            .cloned()
+            .collect()
     }
 
     /// Drops everything kept about an unpaired device: call/SMS log, contacts,
@@ -358,7 +421,13 @@ fn merge_log<T>(stored: &mut Vec<T>, pushed: Vec<T>, key: impl Fn(&T) -> (u64, S
 }
 
 fn alert_key(a: &KeywordAlert) -> (u64, String) {
-    (a.time_ms, format!("{}|{}|{}|{}|{}", a.token, a.keyword, a.kind, a.app, a.address))
+    (
+        a.time_ms,
+        format!(
+            "{}|{}|{}|{}|{}",
+            a.token, a.keyword, a.kind, a.app, a.address
+        ),
+    )
 }
 
 /// The parent-facing line for one keyword alert, e.g. `Pixel 7 typed "judi" in com.whatsapp`.
@@ -367,7 +436,10 @@ pub fn keyword_alert_line(device_name: &str, a: &KeywordAlert) -> String {
     match a.kind.as_str() {
         "typed" => format!("{device_name} typed \"{word}\" in {}", a.app),
         "seen" => format!("{device_name} saw \"{word}\" in {}", a.app),
-        "sms-received" => format!("{device_name} got an SMS with \"{word}\" from {}", a.address),
+        "sms-received" => format!(
+            "{device_name} got an SMS with \"{word}\" from {}",
+            a.address
+        ),
         "sms-sent" => format!("{device_name} sent an SMS with \"{word}\" to {}", a.address),
         other => format!("{device_name}: \"{word}\" ({other})"),
     }
@@ -376,10 +448,16 @@ pub fn keyword_alert_line(device_name: &str, a: &KeywordAlert) -> String {
 /// One notification per new alert, but a backlog (the phone was away for a while)
 /// collapses into a summary line so it can't flood the desktop.
 fn keyword_notifications(device_name: &str, new: &[KeywordAlert]) -> Vec<String> {
-    let mut lines: Vec<String> =
-        new.iter().take(MAX_NOTIFIED_ALERTS).map(|a| keyword_alert_line(device_name, a)).collect();
+    let mut lines: Vec<String> = new
+        .iter()
+        .take(MAX_NOTIFIED_ALERTS)
+        .map(|a| keyword_alert_line(device_name, a))
+        .collect();
     if new.len() > MAX_NOTIFIED_ALERTS {
-        lines.push(format!("{device_name}: {} more keyword alerts", new.len() - MAX_NOTIFIED_ALERTS));
+        lines.push(format!(
+            "{device_name}: {} more keyword alerts",
+            new.len() - MAX_NOTIFIED_ALERTS
+        ));
     }
     lines
 }
@@ -424,11 +502,23 @@ pub type SharedSyncState = Mutex<SyncState>;
 /// file starts empty. File names are fixed here rather than passed in, so two
 /// same-typed paths can't be swapped at the call site.
 pub fn load_or_init(data_dir: &Path) -> SyncState {
-    fn load<T: serde::de::DeserializeOwned + Default>(path: &Path) -> T {
-        fs::read_to_string(path)
-            .ok()
-            .and_then(|s| serde_json::from_str(&s).ok())
-            .unwrap_or_default()
+    // Missing means first run (empty is correct). Unreadable means damage: report it,
+    // and let the caller decide, because an empty block list would lift every limit.
+    fn load<T: serde::de::DeserializeOwned + Default>(path: &Path) -> (T, bool) {
+        match fs::read_to_string(path) {
+            Ok(s) => match serde_json::from_str(&s) {
+                Ok(value) => (value, false),
+                Err(e) => {
+                    eprintln!("state file {} is unreadable: {e}", path.display());
+                    (T::default(), true)
+                }
+            },
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => (T::default(), false),
+            Err(e) => {
+                eprintln!("could not read {}: {e}", path.display());
+                (T::default(), true)
+            }
+        }
     }
     let rules_file = data_dir.join("rules.json");
     let domains_file = data_dir.join("blocked-domains.json");
@@ -441,31 +531,60 @@ pub fn load_or_init(data_dir: &Path) -> SyncState {
     let keyword_alerts_file = data_dir.join("keyword-alerts.json");
     let call_rules_file = data_dir.join("call-rules.json");
     let capabilities_file = data_dir.join("capabilities.json");
+    let downtime_file = data_dir.join("downtime.json");
+    let always_allowed_file = data_dir.join("always-allowed.json");
+    let mut rules_corrupt = false;
+    let (blocked_packages, bad) = load(&rules_file);
+    rules_corrupt |= bad;
+    let (blocked_domains, bad) = load(&domains_file);
+    rules_corrupt |= bad;
+    let (time_limits, bad) = load(&time_limits_file);
+    rules_corrupt |= bad;
+    let (weekly_usage, _) = load(&weekly_usage_file);
+    let (zones, _) = load(&zones_file);
+    let (geofence_events, _) = load(&events_file);
+    let (comms, _) = load(&comms_file);
+    let (keywords, bad) = load(&keywords_file);
+    rules_corrupt |= bad;
+    let (keyword_alerts, _) = load(&keyword_alerts_file);
+    let (call_rules, bad) = load(&call_rules_file);
+    rules_corrupt |= bad;
+    let (capabilities, bad) = load(&capabilities_file);
+    rules_corrupt |= bad;
+    let (downtime, bad) = load(&downtime_file);
+    rules_corrupt |= bad;
+    let (always_allowed, bad) = load(&always_allowed_file);
+    rules_corrupt |= bad;
     SyncState {
-        blocked_packages: load(&rules_file),
+        blocked_packages,
         rules_file,
-        blocked_domains: load(&domains_file),
+        blocked_domains,
         domains_file,
-        time_limits: load(&time_limits_file),
+        time_limits,
         time_limits_file,
         statuses: HashMap::new(),
-        weekly_usage: load(&weekly_usage_file),
+        weekly_usage,
         weekly_usage_file,
-        zones: load(&zones_file),
+        zones,
         zones_file,
         presence: HashMap::new(),
-        geofence_events: load(&events_file),
+        geofence_events,
         events_file,
-        comms: load(&comms_file),
+        comms,
         comms_file,
-        keywords: load(&keywords_file),
+        keywords,
         keywords_file,
-        keyword_alerts: load(&keyword_alerts_file),
+        keyword_alerts,
         keyword_alerts_file,
-        call_rules: load(&call_rules_file),
+        call_rules,
         call_rules_file,
-        capabilities: load(&capabilities_file),
+        capabilities,
         capabilities_file,
+        downtime,
+        downtime_file,
+        always_allowed,
+        always_allowed_file,
+        rules_corrupt,
     }
 }
 
@@ -492,10 +611,17 @@ struct RulesResponse {
     keywords: Vec<String>,
     call_rules: CallRules,
     capabilities: Capabilities,
+    downtime: Vec<DowntimeSchedule>,
+    always_allowed: Vec<String>,
 }
 
 pub fn handle_rules(sync: &SharedSyncState) -> tiny_http::Response<std::io::Cursor<Vec<u8>>> {
-    tiny_http::Response::from_string(rules_json(&sync.lock().unwrap()))
+    let guard = sync.lock().unwrap();
+    if guard.rules_corrupt {
+        // Never answer with an empty rule set: the phone keeps what it already has.
+        return tiny_http::Response::from_string("state_corrupt").with_status_code(503);
+    }
+    tiny_http::Response::from_string(rules_json(&guard))
 }
 
 fn rules_json(s: &SyncState) -> String {
@@ -506,6 +632,8 @@ fn rules_json(s: &SyncState) -> String {
         keywords: s.keywords.clone(),
         call_rules: s.call_rules.clone(),
         capabilities: s.capabilities.clone(),
+        downtime: s.downtime.clone(),
+        always_allowed: s.always_allowed.clone(),
     })
     .unwrap_or_else(|_| "{}".to_string())
 }
@@ -533,12 +661,30 @@ struct StatusRequest {
     accessibility_on: Option<bool>,
     #[serde(default)]
     paused_packages: Vec<String>,
+    /// Additive: older agents send nothing, which defaults to [].
+    #[serde(default)]
+    enforcement_failures: Vec<EnforcementFailure>,
+}
+
+/// Keeps the first entry per (code, package), in order, and caps the list.
+fn clean_failures(failures: Vec<EnforcementFailure>) -> Vec<EnforcementFailure> {
+    let mut seen = std::collections::HashSet::new();
+    failures
+        .into_iter()
+        .filter(|f| seen.insert((f.code.clone(), f.package.clone())))
+        .take(50)
+        .collect()
 }
 
 /// The alert for the agent's Accessibility service going off, once per time it is seen off
 /// (a restarted dashboard tells again): without it, blocking and limits stop, or as device
 /// owner every app with a limit is paused.
-pub fn accessibility_alert(device_name: &str, before: Option<bool>, now: Option<bool>, tier: &str) -> Option<String> {
+pub fn accessibility_alert(
+    device_name: &str,
+    before: Option<bool>,
+    now: Option<bool>,
+    tier: &str,
+) -> Option<String> {
     if now != Some(false) || before == Some(false) {
         return None;
     }
@@ -547,7 +693,9 @@ pub fn accessibility_alert(device_name: &str, before: Option<bool>, now: Option<
     } else {
         "App blocking, time limits and website blocking are off"
     };
-    Some(format!("{device_name}: the agent's Accessibility service is off. {effect} until it is turned on."))
+    Some(format!(
+        "{device_name}: the agent's Accessibility service is off. {effect} until it is turned on."
+    ))
 }
 
 /// sec2: drops what the parent has not turned on, so a phone still sending it
@@ -578,10 +726,18 @@ pub fn handle_status(
             // first (this push is refused) or after (forget_device_logs erases it). Lock
             // order: sync, then pairing; nothing takes them the other way round.
             let mut guard = sync.lock().unwrap();
-            let device_name =
-                pairing.lock().unwrap().devices.iter().find(|d| d.token == req.token).map(|d| d.device_name.clone());
+            let device_name = pairing
+                .lock()
+                .unwrap()
+                .devices
+                .iter()
+                .find(|d| d.token == req.token)
+                .map(|d| d.device_name.clone());
             let Some(device_name) = device_name else {
-                return (tiny_http::Response::from_string("unauthorized").with_status_code(401), vec![]);
+                return (
+                    tiny_http::Response::from_string("unauthorized").with_status_code(401),
+                    vec![],
+                );
             };
             let req = drop_unconsented(req, &guard.capabilities);
             // Skip an empty snapshot (e.g. Usage Access ungranted) so we don't
@@ -598,12 +754,20 @@ pub fn handle_status(
                 .map(|loc| guard.record_location(&req.token, loc, req.timestamp))
                 .unwrap_or_default();
             let new_keyword_alerts = guard.record_keyword_alerts(&req.token, req.keyword_alerts);
-            let was_on = guard.statuses.get(&req.token).and_then(|s| s.accessibility_on);
+            let was_on = guard
+                .statuses
+                .get(&req.token)
+                .and_then(|s| s.accessibility_on);
             let alerts = events
                 .iter()
                 .map(|e| geofence_alert(&device_name, e))
                 .chain(keyword_notifications(&device_name, &new_keyword_alerts))
-                .chain(accessibility_alert(&device_name, was_on, req.accessibility_on, &req.enforcement_tier))
+                .chain(accessibility_alert(
+                    &device_name,
+                    was_on,
+                    req.accessibility_on,
+                    &req.enforcement_tier,
+                ))
                 .collect();
             guard.statuses.insert(
                 req.token.clone(),
@@ -617,11 +781,18 @@ pub fn handle_status(
                     enforcement_tier: req.enforcement_tier,
                     accessibility_on: req.accessibility_on,
                     paused_packages: req.paused_packages,
+                    enforcement_failures: clean_failures(req.enforcement_failures),
                 },
             );
-            (tiny_http::Response::from_string("{\"status\":\"ok\"}"), alerts)
+            (
+                tiny_http::Response::from_string("{\"status\":\"ok\"}"),
+                alerts,
+            )
         }
-        Err(_) => (tiny_http::Response::from_string("bad_request").with_status_code(400), vec![]),
+        Err(_) => (
+            tiny_http::Response::from_string("bad_request").with_status_code(400),
+            vec![],
+        ),
     }
 }
 
@@ -631,8 +802,14 @@ mod tests {
 
     #[test]
     fn token_parsed_from_query() {
-        assert_eq!(parse_token_from_query("/rules?token=abc"), Some("abc".to_string()));
-        assert_eq!(parse_token_from_query("/rules?x=1&token=abc&y=2"), Some("abc".to_string()));
+        assert_eq!(
+            parse_token_from_query("/rules?token=abc"),
+            Some("abc".to_string())
+        );
+        assert_eq!(
+            parse_token_from_query("/rules?x=1&token=abc&y=2"),
+            Some("abc".to_string())
+        );
     }
 
     #[test]
@@ -654,11 +831,13 @@ mod tests {
                 allowed_only: true,
             },
             capabilities: Capabilities::default(),
+            downtime: vec![],
+            always_allowed: vec![],
         })
         .unwrap();
         assert_eq!(
             json,
-            r#"{"blocked_packages":["com.android.chrome"],"time_limits":{},"blocked_domains":[],"keywords":["judi online"],"call_rules":{"blocked":["+6281"],"allowed":["+6282"],"allowed_only":true},"capabilities":{"location":false,"comms":false,"keywords":false}}"#
+            r#"{"blocked_packages":["com.android.chrome"],"time_limits":{},"blocked_domains":[],"keywords":["judi online"],"call_rules":{"blocked":["+6281"],"allowed":["+6282"],"allowed_only":true},"capabilities":{"location":false,"comms":false,"keywords":false},"downtime":[],"always_allowed":[]}"#
         );
     }
 
@@ -673,11 +852,13 @@ mod tests {
             keywords: vec![],
             call_rules: CallRules::default(),
             capabilities: Capabilities::default(),
+            downtime: vec![],
+            always_allowed: vec![],
         })
         .unwrap();
         assert_eq!(
             json,
-            r#"{"blocked_packages":[],"time_limits":{"com.instagram.android":30},"blocked_domains":[],"keywords":[],"call_rules":{"blocked":[],"allowed":[],"allowed_only":false},"capabilities":{"location":false,"comms":false,"keywords":false}}"#
+            r#"{"blocked_packages":[],"time_limits":{"com.instagram.android":30},"blocked_domains":[],"keywords":[],"call_rules":{"blocked":[],"allowed":[],"allowed_only":false},"capabilities":{"location":false,"comms":false,"keywords":false},"downtime":[],"always_allowed":[]}"#
         );
     }
 
@@ -690,18 +871,21 @@ mod tests {
             keywords: vec![],
             call_rules: CallRules::default(),
             capabilities: Capabilities::default(),
+            downtime: vec![],
+            always_allowed: vec![],
         })
         .unwrap();
         assert_eq!(
             json,
-            r#"{"blocked_packages":[],"time_limits":{},"blocked_domains":["example.com"],"keywords":[],"call_rules":{"blocked":[],"allowed":[],"allowed_only":false},"capabilities":{"location":false,"comms":false,"keywords":false}}"#
+            r#"{"blocked_packages":[],"time_limits":{},"blocked_domains":["example.com"],"keywords":[],"call_rules":{"blocked":[],"allowed":[],"allowed_only":false},"capabilities":{"location":false,"comms":false,"keywords":false},"downtime":[],"always_allowed":[]}"#
         );
     }
 
     #[test]
     fn status_request_usage_defaults_to_zero() {
         let r: StatusRequest =
-            serde_json::from_str(r#"{"token":"t","foreground_package":"com.x","timestamp":5}"#).unwrap();
+            serde_json::from_str(r#"{"token":"t","foreground_package":"com.x","timestamp":5}"#)
+                .unwrap();
         assert_eq!(r.usage_today_ms, 0);
         assert!(r.weekly_usage.is_empty());
         assert!(r.location.is_none());
@@ -743,7 +927,10 @@ mod tests {
         assert_eq!(push(false).len(), 1);
         assert!(push(false).is_empty());
         let status = sync.lock().unwrap().statuses["tok"].clone();
-        assert_eq!((status.accessibility_on, status.paused_packages), (Some(false), vec!["com.game".to_string()]));
+        assert_eq!(
+            (status.accessibility_on, status.paused_packages),
+            (Some(false), vec!["com.game".to_string()])
+        );
         let _ = fs::remove_dir_all(&dir);
     }
 
@@ -754,7 +941,10 @@ mod tests {
         let sync = Mutex::new(s);
         let body = r#"{"token":"tok","foreground_package":"com.x","timestamp":5,"enforcement_tier":"device_owner"}"#;
         handle_status(&pairing, &sync, body);
-        assert_eq!(sync.lock().unwrap().statuses["tok"].enforcement_tier, "device_owner");
+        assert_eq!(
+            sync.lock().unwrap().statuses["tok"].enforcement_tier,
+            "device_owner"
+        );
         let _ = fs::remove_dir_all(&dir);
     }
 
@@ -764,7 +954,15 @@ mod tests {
             r#"{"token":"t","foreground_package":"x","timestamp":5,"location":{"lat":-6.2,"lon":106.8,"accuracy_m":12.5,"time":4}}"#,
         )
         .unwrap();
-        assert_eq!(r.location, Some(Location { lat: -6.2, lon: 106.8, accuracy_m: 12.5, time: 4 }));
+        assert_eq!(
+            r.location,
+            Some(Location {
+                lat: -6.2,
+                lon: 106.8,
+                accuracy_m: 12.5,
+                time: 4
+            })
+        );
     }
 
     #[test]
@@ -779,7 +977,8 @@ mod tests {
     fn every_capability_is_off_until_the_parent_turns_it_on() {
         let (s, dir) = fresh_state("caps-default");
         assert_eq!(s.capabilities, Capabilities::default());
-        assert!(rules_json(&s).contains(r#""capabilities":{"location":false,"comms":false,"keywords":false}"#));
+        assert!(rules_json(&s)
+            .contains(r#""capabilities":{"location":false,"comms":false,"keywords":false}"#));
         let _ = fs::remove_dir_all(&dir);
     }
 
@@ -789,9 +988,17 @@ mod tests {
         s.set_capability("location", true).unwrap();
         s.set_capability("comms", true).unwrap();
         s.set_capability("comms", false).unwrap();
-        assert!(rules_json(&s).contains(r#""capabilities":{"location":true,"comms":false,"keywords":false}"#));
+        assert!(rules_json(&s)
+            .contains(r#""capabilities":{"location":true,"comms":false,"keywords":false}"#));
         let reloaded = load_or_init(&dir);
-        assert_eq!(reloaded.capabilities, Capabilities { location: true, comms: false, keywords: false });
+        assert_eq!(
+            reloaded.capabilities,
+            Capabilities {
+                location: true,
+                comms: false,
+                keywords: false
+            }
+        );
         let _ = fs::remove_dir_all(&dir);
     }
 
@@ -840,12 +1047,75 @@ mod tests {
         (load_or_init(&dir), dir)
     }
 
-    fn school() -> Zone {
-        Zone { name: "School".into(), lat: -6.1754, lon: 106.8272, radius_m: 200.0 }
+    #[test]
+    fn a_corrupt_rules_file_stops_the_phone_lifting_every_limit() {
+        let (_, dir) = fresh_state("corrupt-rules");
+        fs::write(dir.join("rules.json"), "{not json").unwrap();
+        let state = Mutex::new(load_or_init(&dir));
+        assert!(state.lock().unwrap().rules_corrupt);
+        assert_eq!(handle_rules(&state).status_code().0, 503);
     }
 
-    const AT_SCHOOL: Location = Location { lat: -6.1754, lon: 106.8272, accuracy_m: 5.0, time: 0 };
-    const FAR_AWAY: Location = Location { lat: -6.9175, lon: 107.6191, accuracy_m: 5.0, time: 0 };
+    #[test]
+    fn a_missing_rules_file_is_not_corruption() {
+        let (_, dir) = fresh_state("missing-rules");
+        let state = Mutex::new(load_or_init(&dir));
+        assert!(!state.lock().unwrap().rules_corrupt);
+        assert_eq!(handle_rules(&state).status_code().0, 200);
+    }
+
+    #[test]
+    fn two_log_rows_at_the_same_millisecond_are_both_kept() {
+        let (mut state, _) = fresh_state("same-ms-log");
+        let push = || Comms {
+            calls: vec![CallEntry {
+                number: "0812".into(),
+                name: String::new(),
+                kind: "incoming".into(),
+                time_ms: 7,
+                duration_s: 0,
+            }],
+            sms: vec![
+                SmsEntry {
+                    address: "0812".into(),
+                    kind: "received".into(),
+                    time_ms: 7,
+                },
+                SmsEntry {
+                    address: "0812".into(),
+                    kind: "sent".into(),
+                    time_ms: 7,
+                },
+            ],
+            contacts: vec![],
+        };
+        state.record_comms("tok", push());
+        state.record_comms("tok", push()); // the same rows again must not duplicate
+        assert_eq!(state.comms["tok"].calls.len(), 1);
+        assert_eq!(state.comms["tok"].sms.len(), 2);
+    }
+
+    fn school() -> Zone {
+        Zone {
+            name: "School".into(),
+            lat: -6.1754,
+            lon: 106.8272,
+            radius_m: 200.0,
+        }
+    }
+
+    const AT_SCHOOL: Location = Location {
+        lat: -6.1754,
+        lon: 106.8272,
+        accuracy_m: 5.0,
+        time: 0,
+    };
+    const FAR_AWAY: Location = Location {
+        lat: -6.9175,
+        lon: 107.6191,
+        accuracy_m: 5.0,
+        time: 0,
+    };
 
     #[test]
     fn geofence_logs_transitions_but_not_first_sighting_or_staying() {
@@ -859,9 +1129,15 @@ mod tests {
         assert!(zones.is_empty());
         let (_, entered) = s.record_location("t", &AT_SCHOOL, 4);
         // Each call returns exactly the events it caused: those are what get alerted.
-        assert_eq!(left.iter().chain(&entered).cloned().collect::<Vec<_>>(), s.geofence_events);
-        let got: Vec<(&str, bool, u64)> =
-            s.geofence_events.iter().map(|e| (e.zone.as_str(), e.entered, e.timestamp)).collect();
+        assert_eq!(
+            left.iter().chain(&entered).cloned().collect::<Vec<_>>(),
+            s.geofence_events
+        );
+        let got: Vec<(&str, bool, u64)> = s
+            .geofence_events
+            .iter()
+            .map(|e| (e.zone.as_str(), e.entered, e.timestamp))
+            .collect();
         assert_eq!(got, vec![("School", false, 3), ("School", true, 4)]);
         // Persisted, so the log survives a dashboard restart.
         assert_eq!(load_or_init(&dir).geofence_events, s.geofence_events);
@@ -883,7 +1159,11 @@ mod tests {
     /// Pairing state with one device, "Pixel 7", whose token is "tok".
     fn paired_pixel(dir: &Path) -> SharedPairingState {
         let devices = dir.join("paired-devices.json");
-        fs::write(&devices, r#"[{"token":"tok","device_name":"Pixel 7","paired_at":0}]"#).unwrap();
+        fs::write(
+            &devices,
+            r#"[{"token":"tok","device_name":"Pixel 7","paired_at":0}]"#,
+        )
+        .unwrap();
         SharedPairingState::new(crate::pairing::load_or_init_state(devices))
     }
 
@@ -900,8 +1180,14 @@ mod tests {
         };
         let alerts = |body: String| handle_status(&pairing, &sync, &body).1;
         assert!(alerts(at("tok", FAR_AWAY.lat, FAR_AWAY.lon, 1)).is_empty()); // first sighting
-        assert_eq!(alerts(at("tok", AT_SCHOOL.lat, AT_SCHOOL.lon, 2)), vec!["Pixel 7 entered School"]);
-        assert_eq!(alerts(at("tok", FAR_AWAY.lat, FAR_AWAY.lon, 3)), vec!["Pixel 7 left School"]);
+        assert_eq!(
+            alerts(at("tok", AT_SCHOOL.lat, AT_SCHOOL.lon, 2)),
+            vec!["Pixel 7 entered School"]
+        );
+        assert_eq!(
+            alerts(at("tok", FAR_AWAY.lat, FAR_AWAY.lon, 3)),
+            vec!["Pixel 7 left School"]
+        );
         assert!(alerts(at("stranger", AT_SCHOOL.lat, AT_SCHOOL.lon, 4)).is_empty()); // 401, no alert
         let _ = fs::remove_dir_all(&dir);
     }
@@ -916,22 +1202,51 @@ mod tests {
     }
 
     fn call(number: &str, name: &str, time_ms: u64) -> CallEntry {
-        CallEntry { number: number.into(), name: name.into(), kind: "incoming".into(), time_ms, duration_s: 0 }
+        CallEntry {
+            number: number.into(),
+            name: name.into(),
+            kind: "incoming".into(),
+            time_ms,
+            duration_s: 0,
+        }
     }
 
     #[test]
     fn comms_log_merges_so_deleted_rows_stay_and_names_refresh() {
         let (mut s, dir) = fresh_state("comms");
-        let mom = Contact { name: "Mom".into(), number: "+6281".into() };
+        let mom = Contact {
+            name: "Mom".into(),
+            number: "+6281".into(),
+        };
         let first = vec![call("+6281", "", 1), call("+6282", "", 2)];
-        s.record_comms("t", Comms { calls: first, sms: vec![], contacts: vec![mom.clone()] });
+        s.record_comms(
+            "t",
+            Comms {
+                calls: first,
+                sms: vec![],
+                contacts: vec![mom.clone()],
+            },
+        );
         // Row 1 was deleted on the phone, row 2 now has a cached name, row 3 is new.
         let second = vec![call("+6282", "Dad", 2), call("+6283", "", 3)];
-        s.record_comms("t", Comms { calls: second, ..Default::default() });
+        s.record_comms(
+            "t",
+            Comms {
+                calls: second,
+                ..Default::default()
+            },
+        );
         let c = &s.comms["t"];
-        assert_eq!(c.calls, vec![call("+6283", "", 3), call("+6282", "Dad", 2), call("+6281", "", 1)]);
+        assert_eq!(
+            c.calls,
+            vec![
+                call("+6283", "", 3),
+                call("+6282", "Dad", 2),
+                call("+6281", "", 1)
+            ]
+        );
         assert_eq!(c.contacts, vec![mom]); // an empty list (not granted) keeps them
-        // Persisted, and gone once the device is unpaired.
+                                           // Persisted, and gone once the device is unpaired.
         assert_eq!(load_or_init(&dir).comms, s.comms);
         s.forget_device_logs("t");
         assert!(load_or_init(&dir).comms.is_empty());
@@ -941,8 +1256,16 @@ mod tests {
     #[test]
     fn comms_log_keeps_only_the_newest_rows() {
         let (mut s, dir) = fresh_state("comms-cap");
-        let calls = (0..MAX_LOG_ENTRIES as u64 + 5).map(|t| call("+6281", "", t)).collect();
-        s.record_comms("t", Comms { calls, ..Default::default() });
+        let calls = (0..MAX_LOG_ENTRIES as u64 + 5)
+            .map(|t| call("+6281", "", t))
+            .collect();
+        s.record_comms(
+            "t",
+            Comms {
+                calls,
+                ..Default::default()
+            },
+        );
         let kept = &s.comms["t"].calls;
         assert_eq!(kept.len(), MAX_LOG_ENTRIES);
         assert_eq!(kept.last().map(|c| c.time_ms), Some(5)); // 0..=4, the oldest, dropped
@@ -959,12 +1282,21 @@ mod tests {
         handle_status(&pairing, &sync, body);
         assert_eq!(sync.lock().unwrap().comms["tok"].sms.len(), 1);
         let saved = fs::read_to_string(dir.join("comms.json")).unwrap();
-        assert!(saved.contains("+6281") && !saved.contains("SECRET-TEXT"), "{saved}");
+        assert!(
+            saved.contains("+6281") && !saved.contains("SECRET-TEXT"),
+            "{saved}"
+        );
         let _ = fs::remove_dir_all(&dir);
     }
     /// A status push from "tok" carrying `alerts` (a JSON array).
-    fn push_alerts(pairing: &SharedPairingState, sync: &SharedSyncState, alerts: &str) -> Vec<String> {
-        let body = format!(r#"{{"token":"tok","foreground_package":"x","timestamp":1,"keyword_alerts":{alerts}}}"#);
+    fn push_alerts(
+        pairing: &SharedPairingState,
+        sync: &SharedSyncState,
+        alerts: &str,
+    ) -> Vec<String> {
+        let body = format!(
+            r#"{{"token":"tok","foreground_package":"x","timestamp":1,"keyword_alerts":{alerts}}}"#
+        );
         handle_status(pairing, sync, &body).1
     }
 
@@ -1007,7 +1339,10 @@ mod tests {
             r#"[{"token":"someone-else","keyword":"judi","kind":"seen","app":"com.x","time_ms":5,"text":"SECRET-TEXT"}]"#,
         );
         let saved = fs::read_to_string(dir.join("keyword-alerts.json")).unwrap();
-        assert!(saved.contains("judi") && !saved.contains("SECRET-TEXT"), "{saved}");
+        assert!(
+            saved.contains("judi") && !saved.contains("SECRET-TEXT"),
+            "{saved}"
+        );
         assert_eq!(sync.lock().unwrap().keyword_alerts[0].token, "tok");
         let _ = fs::remove_dir_all(&dir);
     }
@@ -1041,7 +1376,11 @@ mod tests {
         s.record_keyword_alerts("a", vec![alert(1)]);
         s.record_keyword_alerts("b", vec![alert(2)]);
         s.forget_device_logs("a");
-        let left: Vec<String> = load_or_init(&dir).keyword_alerts.into_iter().map(|a| a.token).collect();
+        let left: Vec<String> = load_or_init(&dir)
+            .keyword_alerts
+            .into_iter()
+            .map(|a| a.token)
+            .collect();
         assert_eq!(left, vec!["b"]);
         let _ = fs::remove_dir_all(&dir);
     }
@@ -1057,7 +1396,11 @@ mod tests {
         }
         s.forget_device_logs("a");
         let saved = load_or_init(&dir);
-        let event_tokens: Vec<&str> = saved.geofence_events.iter().map(|e| e.token.as_str()).collect();
+        let event_tokens: Vec<&str> = saved
+            .geofence_events
+            .iter()
+            .map(|e| e.token.as_str())
+            .collect();
         assert_eq!(event_tokens, vec!["b"]);
         assert_eq!(saved.weekly_usage.keys().collect::<Vec<_>>(), vec!["b"]);
         // Paired again later, its first fix only seeds presence: no stale "left School".
@@ -1090,8 +1433,11 @@ mod tests {
     #[test]
     fn a_daily_limit_longer_than_a_day_is_refused() {
         let (mut s, dir) = fresh_state("limit-bounds");
-        s.set_time_limits(HashMap::from([("com.x".to_string(), 1440)])).unwrap();
-        assert!(s.set_time_limits(HashMap::from([("com.x".to_string(), 1441)])).is_err());
+        s.set_time_limits(HashMap::from([("com.x".to_string(), 1440)]))
+            .unwrap();
+        assert!(s
+            .set_time_limits(HashMap::from([("com.x".to_string(), 1441)]))
+            .is_err());
         assert_eq!(load_or_init(&dir).time_limits["com.x"], 1440); // the refused one never saved
         let _ = fs::remove_dir_all(&dir);
     }
@@ -1102,11 +1448,16 @@ mod tests {
         for f in ["time-limits.json", "rules.json", "capabilities.json"] {
             fs::create_dir(dir.join(f)).unwrap(); // a folder where the file goes
         }
-        assert!(s.set_time_limits(HashMap::from([("com.x".to_string(), 30)])).is_err());
+        assert!(s
+            .set_time_limits(HashMap::from([("com.x".to_string(), 30)]))
+            .is_err());
         assert!(s.set_blocked_packages(vec!["com.y".into()]).is_err());
         assert!(s.set_capability("comms", true).is_err());
         let rules = rules_json(&s);
-        assert!(!rules.contains("com.x") && !rules.contains("com.y"), "{rules}");
+        assert!(
+            !rules.contains("com.x") && !rules.contains("com.y"),
+            "{rules}"
+        );
         assert!(!s.capabilities.comms);
         let _ = fs::remove_dir_all(&dir);
     }
@@ -1123,15 +1474,102 @@ mod tests {
     #[test]
     fn call_rules_persist_and_reach_the_phone() {
         let (mut s, dir) = fresh_state("call-rules");
-        let rules = CallRules { blocked: vec!["+62 812-3456".into()], allowed: vec![], allowed_only: true };
+        let rules = CallRules {
+            blocked: vec!["+62 812-3456".into()],
+            allowed: vec![],
+            allowed_only: true,
+        };
         s.set_call_rules(rules.clone()).unwrap();
-        assert!(rules_json(&s).contains(r#""call_rules":{"blocked":["+62 812-3456"],"allowed":[],"allowed_only":true}"#));
+        assert!(rules_json(&s).contains(
+            r#""call_rules":{"blocked":["+62 812-3456"],"allowed":[],"allowed_only":true}"#
+        ));
         assert_eq!(load_or_init(&dir).call_rules, rules);
         let _ = fs::remove_dir_all(&dir);
     }
 
     #[test]
     fn call_rules_saved_before_this_version_load_as_none() {
-        assert_eq!(serde_json::from_str::<CallRules>("{}").unwrap(), CallRules::default());
+        assert_eq!(
+            serde_json::from_str::<CallRules>("{}").unwrap(),
+            CallRules::default()
+        );
+    }
+
+    #[test]
+    fn downtime_and_always_allowed_persist_and_reach_the_phone() {
+        let (mut s, dir) = fresh_state("downtime-list");
+        let schedule = DowntimeSchedule {
+            active: true,
+            days: vec![
+                opg_core::policy::model::Weekday::Mon,
+                opg_core::policy::model::Weekday::Sun,
+            ],
+            start_minute: 1320,
+            end_minute: 360,
+        };
+        s.set_downtime(vec![schedule.clone()]).unwrap();
+        s.set_always_allowed(vec!["com.school".into()]).unwrap();
+        assert!(rules_json(&s).contains(
+            r#""downtime":[{"active":true,"days":["mon","sun"],"start_minute":1320,"end_minute":360}],"always_allowed":["com.school"]"#
+        ));
+        let saved = load_or_init(&dir);
+        assert_eq!(saved.downtime, vec![schedule]);
+        assert_eq!(saved.always_allowed, vec!["com.school"]);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn downtime_setter_refuses_an_invalid_window_and_keeps_the_old_one() {
+        let (mut s, dir) = fresh_state("downtime-invalid");
+        let good = DowntimeSchedule {
+            active: true,
+            days: vec![opg_core::policy::model::Weekday::Mon],
+            start_minute: 600,
+            end_minute: 700,
+        };
+        s.set_downtime(vec![good.clone()]).unwrap();
+        let bad = DowntimeSchedule {
+            start_minute: 1440,
+            ..good.clone()
+        };
+        assert!(s.set_downtime(vec![bad]).is_err());
+        assert_eq!(s.downtime, vec![good]);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn status_payload_without_enforcement_failures_still_parses() {
+        let req: StatusRequest =
+            serde_json::from_str(r#"{"token":"t","foreground_package":"com.x","timestamp":1}"#)
+                .unwrap();
+        assert!(req.enforcement_failures.is_empty());
+    }
+
+    #[test]
+    fn enforcement_failures_are_deduplicated_and_capped() {
+        let mut list = vec![
+            EnforcementFailure {
+                code: "home_failed".into(),
+                package: "com.a".into(),
+            },
+            EnforcementFailure {
+                code: "home_failed".into(),
+                package: "com.a".into(),
+            },
+            EnforcementFailure {
+                code: "home_failed".into(),
+                package: "com.b".into(),
+            },
+        ];
+        for i in 0..60 {
+            list.push(EnforcementFailure {
+                code: "suspend_error".into(),
+                package: format!("p{i}"),
+            });
+        }
+        let cleaned = clean_failures(list);
+        assert_eq!(cleaned.len(), 50);
+        assert_eq!(cleaned[0].package, "com.a");
+        assert_eq!(cleaned[1].package, "com.b");
     }
 }

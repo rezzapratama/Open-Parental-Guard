@@ -6,10 +6,14 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
+import android.os.SystemClock
 import android.os.UserManager
 import android.provider.Settings
+import java.time.LocalDateTime
 import org.openparentalguard.agent.service.AppMonitorAccessibilityService
 import org.openparentalguard.agent.service.GuardAdminReceiver
+import uniffi.opg_core.AppAction
+import uniffi.opg_core.DecisionReason
 
 /**
  * The optional Device Owner tier (enf3): when the agent is device owner and paired with a
@@ -53,9 +57,10 @@ object DeviceOwnerTier {
     /** The apps this tier keeps suspended right now. */
     fun paused(context: Context): Set<String> = prefs(context).getStringSet(KEY_PAUSED, null).orEmpty().toSet()
 
-    /** Idempotent, run every sync tick: the policies land within one tick of pairing and return if reset. */
-    fun enforce(context: Context, hasReleaseCode: Boolean) {
-        if (tier(context, hasReleaseCode) != DEVICE_OWNER) return
+    /** Idempotent, run every sync tick: the policies land within one tick of pairing and return if reset.
+     *  Returns the packages Android refused to suspend. */
+    fun enforce(context: Context, hasReleaseCode: Boolean): Set<String> {
+        if (tier(context, hasReleaseCode) != DEVICE_OWNER) return emptySet()
         val (dpm, admin) = policyManager(context)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             dpm.setUserControlDisabledPackages(admin, listOf(context.packageName))
@@ -69,28 +74,65 @@ object DeviceOwnerTier {
         }
         RESTRICTIONS.forEach { dpm.addUserRestriction(admin, it) }
         dpm.setShortSupportMessage(admin, SUPPORT_MESSAGE)
-        if (RulesStore.rulesLoaded) suspendApps(context, dpm, admin) // no rules yet must not lift any
+        return if (RulesStore.rulesLoaded) suspendApps(context, dpm, admin) else emptySet() // no rules yet must not lift any
     }
 
-    /** Suspends what Enforcement.toSuspend names and lifts what it suspended before and no longer does. */
-    private fun suspendApps(context: Context, dpm: DevicePolicyManager, admin: ComponentName) {
+    /** Suspends what the shared policy engine names and lifts what it suspended before and no longer does. */
+    private fun suspendApps(context: Context, dpm: DevicePolicyManager, admin: ComponentName): Set<String> {
+        val engine = RulesStore.policy ?: return emptySet()
+        val rules = RulesStore.rules() ?: return emptySet()
         val used by lazy { UsageStatsReader.today(context).perApp }
         val canCount = AppMonitorAccessibilityService.isOn(context)
+        val now = LocalDateTime.now()
+        val minute = (now.hour * 60 + now.minute).toUInt()
+        val weekday = weekdayOf(now.dayOfWeek)
+        val monotonic = SystemClock.elapsedRealtime().toULong()
+        val overLimit = rules.timeLimits.keys.filter { pkg ->
+            !canCount || engine.decideApp(pkg, (used[pkg] ?: 0L).toULong(), minute, weekday, monotonic).let {
+                it.action == AppAction.CLOSE && it.reason == DecisionReason.TIME_LIMIT_EXCEEDED
+            }
+        }
         // Never itself, nor the app that turns Accessibility back on (Android before 14 would
         // suspend Settings): with that gone, the rule for Accessibility off could never end.
-        val wanted = Enforcement.toSuspend(RulesStore.blockedPackages, RulesStore.timeLimits, canCount) { used[it] ?: 0L } -
+        val wanted = rules.blockedPackages.toSet() + overLimit -
             context.packageName - accessibilitySettings(context)
-        val before = paused(context)
-        // Ask only for those not suspended yet: Android 9-11 rebroadcast and rewrite for each one asked.
-        val already = wanted.filterTo(mutableSetOf()) { isSuspended(dpm, admin, it) }
-        val ask = wanted - already
-        // A refusal (not installed, or now the launcher, dialer or a device admin) leaves the app as it was.
-        val refused = if (ask.isEmpty()) emptySet() else dpm.setPackagesSuspended(admin, ask.toTypedArray(), true).toSet()
-        val paused = already + (ask - refused)
+        val plan = planSuspension(
+            wanted = wanted,
+            before = paused(context),
+            isSuspended = { isSuspended(dpm, admin, it) },
+            // A refusal (not installed, or now the launcher, dialer or a device admin) leaves the app as it was.
+            refuse = { ask -> dpm.setPackagesSuspended(admin, ask.toTypedArray(), true).toSet() },
+        )
         // Only what no rule wants any more: lifting one Android refused would free an app still blocked.
-        val lift = before - wanted
-        if (lift.isNotEmpty()) dpm.setPackagesSuspended(admin, lift.toTypedArray(), false)
-        prefs(context).edit().putStringSet(KEY_PAUSED, paused).apply()
+        if (plan.lift.isNotEmpty()) dpm.setPackagesSuspended(admin, plan.lift.toTypedArray(), false)
+        prefs(context).edit().putStringSet(KEY_PAUSED, plan.paused).apply()
+        return plan.refused
+    }
+
+    internal data class SuspensionPlan(
+        val ask: Set<String>,
+        val lift: Set<String>,
+        val paused: Set<String>,
+        val refused: Set<String>,
+    )
+
+    /** Pure part of [suspendApps]: what to ask for, what to lift, and what stays recorded as paused. */
+    internal fun planSuspension(
+        wanted: Set<String>,
+        before: Set<String>,
+        isSuspended: (String) -> Boolean,
+        refuse: (Set<String>) -> Set<String>,
+    ): SuspensionPlan {
+        // Ask only for those not suspended yet: Android 9-11 rebroadcast and rewrite for each one asked.
+        val already = wanted.filterTo(mutableSetOf()) { isSuspended(it) }
+        val ask = wanted - already
+        val refused = if (ask.isEmpty()) emptySet() else refuse(ask)
+        return SuspensionPlan(
+            ask = ask,
+            lift = before - wanted,
+            paused = already + (ask - refused),
+            refused = refused,
+        )
     }
 
     /** Lifts every policy, then gives up device owner, so the agent can be uninstalled like any app. */

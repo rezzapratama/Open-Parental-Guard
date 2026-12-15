@@ -47,6 +47,9 @@ pub struct DashboardLock {
     stored: Stored,
     // In memory only: every start of the dashboard begins locked.
     unlocked: bool,
+    // The file exists but could not be read: refuse to create or unlock, so a damaged
+    // file never silently turns the lock into a first run.
+    corrupt: bool,
 }
 
 /// The 5th wrong passphrase in a row costs 30 s; each one after it doubles the wait, up to an hour.
@@ -57,11 +60,29 @@ fn lockout_secs(failed_attempts: u32) -> u64 {
 
 impl DashboardLock {
     pub fn load(file: PathBuf) -> Self {
-        let stored = std::fs::read_to_string(&file)
-            .ok()
-            .and_then(|json| serde_json::from_str(&json).ok())
-            .unwrap_or_default();
-        Self { file, stored, unlocked: false }
+        let mut corrupt = false;
+        let stored = match std::fs::read_to_string(&file) {
+            Ok(json) => match serde_json::from_str(&json) {
+                Ok(stored) => stored,
+                Err(e) => {
+                    eprintln!("dashboard lock file {} is unreadable: {e}", file.display());
+                    corrupt = true;
+                    Stored::default()
+                }
+            },
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Stored::default(),
+            Err(e) => {
+                eprintln!("could not read {}: {e}", file.display());
+                corrupt = true;
+                Stored::default()
+            }
+        };
+        Self {
+            file,
+            stored,
+            unlocked: false,
+            corrupt,
+        }
     }
 
     fn save(&self) -> Result<(), String> {
@@ -84,7 +105,9 @@ impl DashboardLock {
 
     pub fn status(&self, now: u64) -> LockStatus {
         LockStatus {
-            configured: self.stored.hash.is_some(),
+            // A corrupt file still means "a passphrase was set": the page must offer
+            // unlock, not first-run setup.
+            configured: self.stored.hash.is_some() || self.corrupt,
             unlocked: self.unlocked,
             retry_after_secs: self.stored.locked_until.saturating_sub(now),
         }
@@ -102,6 +125,12 @@ impl DashboardLock {
 
     /// First run only: afterwards the passphrase changes through `change`, which asks for the old one.
     pub fn create(&mut self, passphrase: &str) -> Result<(), String> {
+        if self.corrupt {
+            return Err(
+                "The dashboard lock file is unreadable. Restore it, or delete it if you accept losing the passphrase."
+                    .to_string(),
+            );
+        }
         if self.stored.hash.is_some() {
             return Err("A passphrase is already set.".to_string());
         }
@@ -113,6 +142,12 @@ impl DashboardLock {
     /// Checks the passphrase, counting failures. During a wait the passphrase
     /// isn't even checked, so guessing on doesn't tell anything.
     fn check(&mut self, passphrase: &str, now: u64) -> Result<(), String> {
+        if self.corrupt {
+            return Err(
+                "The dashboard lock file is unreadable. Restore it, or delete it if you accept losing the passphrase."
+                    .to_string(),
+            );
+        }
         let Some(hash) = self.stored.hash.as_deref() else {
             return Err("No passphrase is set yet.".to_string());
         };
@@ -122,7 +157,10 @@ impl DashboardLock {
                 self.stored.locked_until - now
             ));
         }
-        if Argon2::default().verify_password(passphrase.as_bytes(), hash).is_ok() {
+        if Argon2::default()
+            .verify_password(passphrase.as_bytes(), hash)
+            .is_ok()
+        {
             self.stored.failed_attempts = 0;
             self.stored.locked_until = 0;
             let _ = self.save();
@@ -179,10 +217,24 @@ mod tests {
     #[test]
     fn a_new_dashboard_stays_locked_until_a_passphrase_is_created() {
         let mut lock = DashboardLock::load(temp_file("new"));
-        assert_eq!(lock.status(NOW), LockStatus { configured: false, unlocked: false, retry_after_secs: 0 });
+        assert_eq!(
+            lock.status(NOW),
+            LockStatus {
+                configured: false,
+                unlocked: false,
+                retry_after_secs: 0
+            }
+        );
         assert!(lock.unlock("anything", NOW).is_err());
         lock.create("correct horse").unwrap();
-        assert_eq!(lock.status(NOW), LockStatus { configured: true, unlocked: true, retry_after_secs: 0 });
+        assert_eq!(
+            lock.status(NOW),
+            LockStatus {
+                configured: true,
+                unlocked: true,
+                retry_after_secs: 0
+            }
+        );
     }
 
     #[test]
@@ -280,7 +332,13 @@ mod tests {
         for open in ["lock_status", "create_passphrase", "unlock_dashboard"] {
             assert!(command_allowed(open, false));
         }
-        for guarded in ["unpair_device", "get_pairing_info", "set_blocked_apps", "change_passphrase", "lock_dashboard"] {
+        for guarded in [
+            "unpair_device",
+            "get_pairing_info",
+            "set_blocked_apps",
+            "change_passphrase",
+            "lock_dashboard",
+        ] {
             assert!(!command_allowed(guarded, false), "{guarded}");
             assert!(command_allowed(guarded, true), "{guarded}");
         }
@@ -298,7 +356,16 @@ mod tests {
         break_saves(&file);
         let mut lock = DashboardLock::load(file);
         assert!(lock.create("correct horse").is_err());
-        assert_eq!(lock.status(NOW), LockStatus { configured: false, unlocked: false, retry_after_secs: 0 });
+        // The unreadable path still counts as configured: the lock must not fall back
+        // to first run, even though nothing new was kept.
+        assert_eq!(
+            lock.status(NOW),
+            LockStatus {
+                configured: true,
+                unlocked: false,
+                retry_after_secs: 0
+            }
+        );
     }
 
     #[test]
@@ -309,5 +376,15 @@ mod tests {
         lock.lock();
         assert!(lock.unlock("battery staple", NOW).is_err());
         assert!(lock.unlock("correct horse", NOW).is_ok());
+    }
+
+    #[test]
+    fn a_corrupt_lock_file_never_becomes_a_first_run() {
+        let file = temp_file("corrupt-lock");
+        std::fs::write(&file, "{not json").unwrap();
+        let mut lock = DashboardLock::load(file);
+        assert!(lock.status(NOW).configured);
+        assert!(lock.create("correct horse").is_err());
+        assert!(lock.unlock("correct horse", NOW).is_err());
     }
 }
