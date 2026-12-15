@@ -65,19 +65,20 @@ fn digits(number: &str) -> String {
     number.chars().filter(|c| c.is_numeric()).collect()
 }
 
-/// Nomor sama bila 9 digit terakhir sama. Di bawah 6 digit hanya cocok persis.
+/// Nomor sama bila kedua nomor punya minimal 9 digit dan 9 digit terakhirnya
+/// sama. Di bawah itu hanya cocok persis, agar kode pendek tidak cocok dengan
+/// ekor nomor panjang.
 pub fn same_number(a: &str, b: &str) -> bool {
     let da = digits(a);
     let db = digits(b);
     if da.is_empty() || db.is_empty() {
         return false;
     }
-    let n = 9usize.min(da.chars().count()).min(db.chars().count());
-    if n < 6 {
-        da == db
-    } else {
-        let tail = |d: &str| d.chars().skip(d.chars().count() - n).collect::<String>();
+    if da.chars().count() >= 9 && db.chars().count() >= 9 {
+        let tail = |d: &str| d.chars().skip(d.chars().count() - 9).collect::<String>();
         tail(&da) == tail(&db)
+    } else {
+        da == db
     }
 }
 
@@ -188,7 +189,10 @@ pub fn find_keywords(text: &str, keywords: &[String]) -> Vec<String> {
     let mut found: Vec<String> = Vec::new();
     for keyword in keywords {
         let needle = normalize(keyword);
-        if needle.is_empty() || found.contains(keyword) {
+        if needle.is_empty()
+            || !needle.chars().any(|c| c.is_alphanumeric())
+            || found.contains(keyword)
+        {
             continue;
         }
         if occurs_as_word(&haystack, &needle) {
@@ -226,6 +230,9 @@ mod tests {
         assert!(same_number("1500", "1500"));
         assert!(!same_number("1500", "0811500"));
         assert!(!same_number("112", "08112"));
+        // A short code must not match the 9-digit tail of a full number.
+        assert!(!same_number("4567890", "+62 812 3456 7890"));
+        assert!(same_number("0812 3456 7890", "+62 812 3456 7890"));
     }
 
     #[test]
