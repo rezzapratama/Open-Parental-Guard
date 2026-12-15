@@ -120,10 +120,10 @@ Repositori multi-bagian: `opg-core/`, `android-agent/`, `desktop-dashboard/`.
 
 **Independent Test**: Ekspor, kosongkan, impor, bandingkan. Impor berkas rusak dan kunci salah.
 
-- [ ] T033 [US4] Tulis uji ekspor/impor di `opg-core/src/storage/export.rs`: roundtrip, passphrase salah, berkas rusak, versi tidak didukung, impor ganda, dan konflik ID; pastikan uji gagal.
-- [ ] T034 [US4] Implementasikan penulisan ekspor berversi, header Argon2id, AEAD, dan rename atomik di `opg-core/src/storage/export.rs`.
-- [ ] T035 [US4] Implementasikan impor: validasi seluruh baris, transaksi tunggal, lewati duplikat, laporkan konflik, tanpa perubahan saat gagal.
-- [ ] T036 [US4] Tambah uji bahwa ekspor dan impor membuka nol koneksi jaringan.
+- [X] T033 [US4] Tulis uji ekspor/impor di `opg-core/src/storage/export.rs`: roundtrip, passphrase salah, berkas rusak, versi tidak didukung, impor ganda, dan konflik ID; pastikan uji gagal.
+- [X] T034 [US4] Implementasikan penulisan ekspor berversi, header Argon2id, AEAD, dan rename atomik di `opg-core/src/storage/export.rs`.
+- [X] T035 [US4] Implementasikan impor: validasi seluruh baris, transaksi tunggal, lewati duplikat, laporkan konflik, tanpa perubahan saat gagal.
+- [X] T036 [US4] Tambah uji bahwa ekspor dan impor membuka nol koneksi jaringan.
 - [ ] T037 [US4] Tambah perintah dashboard untuk ekspor dan impor di `desktop-dashboard/src-tauri/src/lib.rs`.
 
 **Checkpoint**: US4 selesai.
