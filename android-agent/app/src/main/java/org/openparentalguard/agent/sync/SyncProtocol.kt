@@ -11,7 +11,13 @@ import uniffi.opg_core.EnforcementFailure
  * earlier hand-rolled string building + regex parsing.
  */
 /** A device location fix as reported in /status. Pure, so it lives with the wire format. */
-data class LocationFix(val lat: Double, val lon: Double, val accuracyM: Double, val timeSec: Long)
+data class LocationFix(
+    val lat: Double,
+    val lon: Double,
+    val accuracyM: Double,
+    val timeSec: Long,
+    val trusted: Boolean = true,
+)
 
 /** One call-log row: who, when, how long. Never audio. */
 data class CallEntry(val number: String, val name: String, val kind: String, val timeMs: Long, val durationSec: Long)
@@ -59,6 +65,7 @@ object SyncProtocol {
         usageTodayMs: Long,
         weeklyUsage: Map<String, Long>,
         location: LocationFix? = null,
+        locationStatus: String? = null,
         comms: CommsSnapshot? = null,
         keywordAlerts: List<KeywordAlert> = emptyList(),
         enforcementTier: String = DeviceOwnerTier.ACCESSIBILITY,
@@ -93,9 +100,12 @@ object SyncProtocol {
                     .put("lat", location.lat)
                     .put("lon", location.lon)
                     .put("accuracy_m", location.accuracyM)
-                    .put("time", location.timeSec),
+                    .put("time", location.timeSec)
+                    .put("trusted", location.trusted),
             )
         }
+        // Only while the parent has location on; tells "denied" from "GPS off".
+        if (locationStatus != null) body.put("location_status", locationStatus)
         // Only on the pushes that carry it (see SyncClient); absent = nothing new.
         if (comms != null) body.put("comms", commsJson(comms))
         if (keywordAlerts.isNotEmpty()) body.put("keyword_alerts", keywordAlertsJson(keywordAlerts))
