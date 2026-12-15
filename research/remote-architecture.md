@@ -1,11 +1,14 @@
 # Remote connectivity & remote-media: how AirDroid does it, what we do
 
-REA pass over AirDroid Kid `base.apk` (`com.sand.airdroidkidp` v2.9.1.1,
-40540 classes, 2026-12-11). The APK is never executed; this is static evidence
-(DEX strings + manifest), so it shows what the code *can* do, not runtime
-behavior.
+REA pass over AirDroid Parent APK (`com.sand.airdroidkidp` v2.9.1.1,
+40540 classes, 2026-12-11). Correction 2026-12-15: the earlier wording called
+this the Kid app; it is the Parent app. The separate Kid enforcement APK
+(`com.sand.airdroidkidpc`) installed by the wizard was not analyzed here; the
+local installer APK is `com.sand.airdroidkidsw` v1.1.3.0. The APK is
+never executed; this is static evidence (DEX strings + manifest), so it shows
+what the code *can* do, not runtime behavior.
 
-## What AirDroid's child app actually contains
+## What the analyzed AirDroid Parent app actually contains
 
 **Permissions present:** CAMERA, RECORD_AUDIO, MODIFY_AUDIO_SETTINGS,
 FOREGROUND_SERVICE_MICROPHONE, SYSTEM_ALERT_WINDOW,
@@ -28,6 +31,7 @@ runtime-consented, not a manifest permission).
   cast indicator).
 - **DevicePolicyManager** referenced but lightly (no DeviceAdminReceiver /
   setCameraDisabled / lockNow in the strings) — not a device-owner lockdown.
+  This is the Parent app only; the Kid enforcement APK remains unverified.
 
 **Conclusion on "no-VPN remote":** every remote path depends on AirDroid-run,
 always-on, public servers (FCM sender, the MQTT broker, STUN/TURN). There is
@@ -73,9 +77,9 @@ not covert surveillance:
   audio), `rmc4` screen via MediaProjection over WebRTC. Camera/mic run only
   while a foreground service of the matching type is up.
 
-**SMS/call *content* (old rmc5): dropped.** AirDroid's own child app has no
-READ_SMS / READ_CALL_LOG / READ_CONTACTS and does not read message or call
-content. "Like AirDroid" therefore means we do **not** build content
-interception. Call/SMS **metadata** (com1) is already built; call blocking
-(com3) is built. Reading notification content stays out for the same reason
-AirDroid leaves it out.
+**SMS/call *content* (old rmc5): dropped.** The analyzed AirDroid Parent app
+has no READ_SMS / READ_CALL_LOG / READ_CONTACTS. The Kid APK was not analyzed,
+so this does not prove the Kid app avoids content access. Project decision:
+we do **not** build content interception. Call/SMS **metadata** (com1) is
+already built; call blocking (com3) is built. Reading notification content
+stays out for the same reason.
