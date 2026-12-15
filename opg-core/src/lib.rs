@@ -9,6 +9,7 @@ mod crypto;
 mod pairing;
 pub mod policy;
 mod session;
+pub mod storage;
 mod wire;
 
 pub use crypto::{generate_keypair, open, seal, CryptoError, KeyPair};

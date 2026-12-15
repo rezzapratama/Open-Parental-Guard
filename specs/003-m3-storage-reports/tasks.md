@@ -26,9 +26,9 @@ Repositori multi-bagian: `opg-core/`, `android-agent/`, `desktop-dashboard/`.
 
 ## Phase 1: Setup
 
-- [ ] T001 Tambah dependensi `rusqlite` (fitur `bundled`) dan `argon2` di `opg-core/Cargo.toml`, lalu perbarui `opg-core/Cargo.lock`.
-- [ ] T002 Buat `opg-core/src/storage/mod.rs` dengan submodul `schema`, `records`, `crypto`, `retention`, `export`, `migrate`; daftarkan `pub mod storage;` di `opg-core/src/lib.rs`.
-- [ ] T003 Pastikan `cargo fmt --manifest-path opg-core/Cargo.toml --all -- --check` dan `cargo clippy --manifest-path opg-core/Cargo.toml --all-targets -- -D warnings` bersih pada kerangka.
+- [X] T001 Tambah dependensi `rusqlite` (fitur `bundled`) dan `argon2` di `opg-core/Cargo.toml`, lalu perbarui `opg-core/Cargo.lock`.
+- [X] T002 Buat `opg-core/src/storage/mod.rs` dengan submodul `schema`, `records`, `crypto`, `retention`, `export`, `migrate`; daftarkan `pub mod storage;` di `opg-core/src/lib.rs`.
+- [X] T003 Pastikan `cargo fmt --manifest-path opg-core/Cargo.toml --all -- --check` dan `cargo clippy --manifest-path opg-core/Cargo.toml --all-targets -- -D warnings` bersih pada kerangka.
 
 ---
 
