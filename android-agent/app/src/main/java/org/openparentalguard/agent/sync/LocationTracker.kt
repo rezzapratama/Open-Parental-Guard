@@ -6,23 +6,28 @@ import android.content.pm.PackageManager
 import android.location.Location
 import android.location.LocationListener
 import android.location.LocationManager
+import android.os.Build
 import android.os.Bundle
 import android.os.Looper
 import androidx.core.content.ContextCompat
 
-private const val MIN_UPDATE_INTERVAL_MS = 30_000L
-private const val MIN_UPDATE_DISTANCE_M = 10f
+private const val MIN_UPDATE_INTERVAL_MS = 60_000L
+private const val MIN_UPDATE_DISTANCE_M = 50f
 private const val MS_PER_SECOND = 1000L
 
 /**
  * Keeps the latest location fix for /status. Uses the platform LocationManager
- * (GPS + network providers), so there is no Play Services dependency. Reporting
- * while backgrounded needs "Allow all the time" (ACCESS_BACKGROUND_LOCATION):
- * the sync foreground service is not a location-typed one.
+ * (GPS + network providers), so there is no Play Services dependency. The sync
+ * foreground service declares the location type while the parent has location on,
+ * and reporting while backgrounded still needs "Allow all the time"
+ * (ACCESS_BACKGROUND_LOCATION) on Android 10+.
  */
 object LocationTracker {
     @Volatile var lastFix: LocationFix? = null
         private set
+
+    /** Called on every accepted fix; geofence evaluation hangs off this. */
+    @Volatile var onFix: ((LocationFix) -> Unit)? = null
 
     @Volatile private var registered = false
 
@@ -65,14 +70,42 @@ object LocationTracker {
         lastFix = null
     }
 
+    /** Why location is or is not flowing, for the dashboard. */
+    fun availability(context: Context): String = when {
+        !hasPermission(context) -> "no_permission"
+        !providersEnabled(context) -> "disabled"
+        else -> "ok"
+    }
+
     private fun hasPermission(context: Context) =
         listOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION).any {
             ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED
         }
 
+    private fun providersEnabled(context: Context): Boolean {
+        val lm = context.getSystemService(LocationManager::class.java) ?: return false
+        return listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER)
+            .any { lm.isProviderEnabled(it) }
+    }
+
     private fun record(location: Location) {
         val fixSec = location.time / MS_PER_SECOND
         if ((lastFix?.timeSec ?: Long.MIN_VALUE) > fixSec) return // keep the newer fix
-        lastFix = LocationFix(location.latitude, location.longitude, location.accuracy.toDouble(), fixSec)
+        lastFix = LocationFix(
+            location.latitude,
+            location.longitude,
+            location.accuracy.toDouble(),
+            fixSec,
+            !isMock(location),
+        )
+        onFix?.invoke(lastFix!!)
     }
+
+    private fun isMock(location: Location): Boolean =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            location.isMock
+        } else {
+            @Suppress("DEPRECATION")
+            location.isFromMockProvider
+        }
 }

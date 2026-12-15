@@ -6,8 +6,12 @@ import android.app.NotificationManager
 import android.app.Service
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.content.pm.ServiceInfo
 import android.os.IBinder
 import android.util.Log
+import androidx.core.app.ServiceCompat
+import androidx.core.content.ContextCompat
 import org.openparentalguard.agent.sync.Consent
 import org.openparentalguard.agent.sync.RulesStore
 import org.openparentalguard.agent.sync.SyncClient
@@ -22,7 +26,7 @@ class SyncForegroundService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         try {
-            startForeground(NOTIFICATION_ID, buildNotification(this))
+            ServiceCompat.startForeground(this, NOTIFICATION_ID, buildNotification(this), foregroundTypes(this))
         } catch (e: IllegalStateException) {
             // A refused start (ForegroundServiceStartNotAllowedException, API 31+) must not
             // crash this process: it also hosts the accessibility service that enforces every
@@ -40,6 +44,24 @@ class SyncForegroundService : Service() {
         private const val CHANNEL_ID = "monitoring"
         private const val OLD_CHANNEL_ID = "sync"
         private const val NOTIFICATION_ID = 1
+
+        /**
+         * The location type needs the permission at the moment of startForeground, so it is
+         * added only while the parent has location on and the phone granted it.
+         */
+        private fun foregroundTypes(context: Context): Int {
+            val location = RulesStore.capabilities.location && hasLocationPermission(context)
+            return if (location) {
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE or ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION
+            } else {
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
+            }
+        }
+
+        private fun hasLocationPermission(context: Context): Boolean =
+            ContextCompat.checkSelfPermission(
+                context, android.Manifest.permission.ACCESS_FINE_LOCATION,
+            ) == PackageManager.PERMISSION_GRANTED
 
         /** Re-posts the notice after the parent turns monitoring on or off. */
         fun showNotice(context: Context) {

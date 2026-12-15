@@ -9,6 +9,7 @@ import uniffi.opg_core.RecordInput
 import uniffi.opg_core.RecordKind
 import uniffi.opg_core.Storage
 import uniffi.opg_core.StorageException
+import uniffi.opg_core.Zone
 
 /**
  * Holder shared between SyncClient (writer) and the enforcing services
@@ -25,6 +26,16 @@ object RulesStore {
 
     fun rules(): FamilyRules? = engine?.rules()
 
+    /** Zones from the last accepted /rules payload; evaluated locally per fix. */
+    @Volatile
+    var zones: List<Zone> = emptyList()
+        private set
+
+    /** SMS fallback number for SOS; empty when the parent set none. */
+    @Volatile
+    var emergencyContact: String = ""
+        private set
+
     /**
      * Replaces every rule atomically. Returns false on an invalid payload;
      * the last good rules stay. Callers write the cache only after true.
@@ -34,6 +45,8 @@ object RulesStore {
         val target = engine ?: PolicyEngine().also { engine = it }
         return try {
             target.replaceRulesJson(json)
+            zones = SyncProtocol.parseZones(json)
+            emergencyContact = SyncProtocol.parseEmergencyContact(json)
             true
         } catch (e: PolicyException) {
             false
@@ -44,6 +57,8 @@ object RulesStore {
     @Synchronized
     fun clear() {
         engine?.clear()
+        zones = emptyList()
+        emergencyContact = ""
     }
 
     private const val RECORD_ID = "android:rules"

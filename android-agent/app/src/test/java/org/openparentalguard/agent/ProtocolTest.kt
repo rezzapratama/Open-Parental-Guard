@@ -13,6 +13,8 @@ import org.openparentalguard.agent.sync.CommsReader
 import org.openparentalguard.agent.sync.CallRules
 import org.openparentalguard.agent.sync.CommsSnapshot
 import org.openparentalguard.agent.sync.DeviceOwnerTier
+import org.openparentalguard.agent.sync.GeofenceEvent
+import org.openparentalguard.agent.sync.SosEvent
 import org.openparentalguard.agent.sync.Contact
 import org.openparentalguard.agent.sync.KeywordAlert
 import org.openparentalguard.agent.sync.LocationFix
@@ -149,6 +151,66 @@ class ProtocolTest {
     }
 
     @Test
+    fun statusBodyCarriesTheLocationTrustAndStatus() {
+        val fix = LocationFix(-6.2, 106.8, 12.0, 5L, trusted = false)
+        val obj = JSONObject(
+            SyncProtocol.statusBody("tok", "com.x", 1L, 0L, emptyMap(), location = fix, locationStatus = "no_permission"),
+        )
+        assertFalse(obj.getJSONObject("location").getBoolean("trusted"))
+        assertEquals("no_permission", obj.getString("location_status"))
+        // Older agents had no status: the key must not appear as a JSON null.
+        val plain = JSONObject(SyncProtocol.statusBody("tok", "com.x", 1L, 0L, emptyMap()))
+        assertFalse(plain.has("location_status"))
+    }
+
+    @Test
+    fun parseZonesKeepsNamedEntriesAndDropsTheRest() {
+        val json = """
+            {"zones":[
+              {"name":"Sekolah","lat":-6.2,"lon":106.8,"radius_m":300.0},
+              {"name":"  ","lat":0.0,"lon":0.0,"radius_m":10.0},
+              {"nama":"salah"}
+            ]}
+        """.trimIndent()
+        val zones = SyncProtocol.parseZones(json)
+        assertEquals(1, zones.size)
+        assertEquals("Sekolah", zones[0].name)
+        assertEquals(300.0, zones[0].radiusM, 0.001)
+        assertTrue(SyncProtocol.parseZones("{}").isEmpty())
+    }
+
+    @Test
+    fun statusBodyMarksTheM5AgentWithGeofenceEvents() {
+        val events = listOf(GeofenceEvent("Sekolah", true, 123L))
+        val with = JSONObject(SyncProtocol.statusBody("tok", "com.x", 1L, 0L, emptyMap(), geofenceEvents = events))
+        val arr = with.getJSONArray("geofence_events")
+        assertEquals(1, arr.length())
+        assertTrue(arr.getJSONObject(0).getBoolean("entered"))
+        // An empty list still marks the agent, so the dashboard trusts it.
+        val empty = JSONObject(SyncProtocol.statusBody("tok", "com.x", 1L, 0L, emptyMap(), geofenceEvents = emptyList()))
+        assertTrue(empty.has("geofence_events"))
+        // Null keeps the dashboard-side evaluation for agents that cannot evaluate.
+        assertFalse(JSONObject(SyncProtocol.statusBody("tok", "com.x", 1L, 0L, emptyMap())).has("geofence_events"))
+    }
+
+    @Test
+    fun statusBodyCarriesSosWithOptionalCoordinates() {
+        val sos = listOf(SosEvent("abc", 123L, -6.2, null))
+        val obj = JSONObject(SyncProtocol.statusBody("tok", "com.x", 1L, 0L, emptyMap(), sos = sos))
+        val entry = obj.getJSONArray("sos").getJSONObject(0)
+        assertEquals("abc", entry.getString("id"))
+        assertEquals(-6.2, entry.getDouble("lat"), 0.0001)
+        assertTrue(entry.isNull("lon"))
+        assertFalse(JSONObject(SyncProtocol.statusBody("tok", "com.x", 1L, 0L, emptyMap())).has("sos"))
+    }
+
+    @Test
+    fun parseEmergencyContactDefaultsToEmpty() {
+        assertEquals("+62812", SyncProtocol.parseEmergencyContact("""{"emergency_contact":"+62812"}"""))
+        assertEquals("", SyncProtocol.parseEmergencyContact("{}"))
+    }
+
+    @Test
     fun onlyTheCodeFromPairingReleasesThePhone() {
         assertTrue(SyncProtocol.isRelease("""{"release_code":"f00d"}""", "f00d"))
         assertFalse(SyncProtocol.isRelease("""{"release_code":"beef"}""", "f00d"))
@@ -209,7 +271,7 @@ class ProtocolTest {
             sms = listOf(SmsEntry("+6282", "received", 1_700_000_100_000L)),
             contacts = listOf(Contact("Mom", "+6281")),
         )
-        val obj = JSONObject(SyncProtocol.statusBody("tok", "com.x", 1700L, 42L, emptyMap(), null, comms))
+        val obj = JSONObject(SyncProtocol.statusBody("tok", "com.x", 1700L, 42L, emptyMap(), comms = comms))
             .getJSONObject("comms")
         val call = obj.getJSONArray("calls").getJSONObject(0)
         assertEquals("+6281", call.getString("number"))
