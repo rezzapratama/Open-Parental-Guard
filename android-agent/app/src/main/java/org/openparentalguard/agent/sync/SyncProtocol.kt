@@ -82,6 +82,7 @@ object SyncProtocol {
         accessibilityOn: Boolean = true,
         pausedPackages: Set<String> = emptySet(),
         enforcementFailures: List<EnforcementFailure> = emptyList(),
+        webStatus: String? = null,
     ): String {
         val weekly = JSONObject()
         for ((pkg, ms) in weeklyUsage) weekly.put(pkg, ms)
@@ -142,6 +143,7 @@ object SyncProtocol {
                 },
             )
         }
+        if (webStatus != null) body.put("web_status", webStatus)
         // Only on the pushes that carry it (see SyncClient); absent = nothing new.
         if (comms != null) body.put("comms", commsJson(comms))
         if (keywordAlerts.isNotEmpty()) body.put("keyword_alerts", keywordAlertsJson(keywordAlerts))

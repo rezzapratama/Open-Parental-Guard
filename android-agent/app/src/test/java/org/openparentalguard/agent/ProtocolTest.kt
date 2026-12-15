@@ -205,6 +205,22 @@ class ProtocolTest {
     }
 
     @Test
+    fun parseCapabilitiesReadsWebAndDefaultsOff() {
+        val caps = SyncProtocol.parseCapabilities("""{"capabilities":{"location":true,"web":true}}""")
+        assertTrue(caps.location)
+        assertTrue(caps.web)
+        assertFalse(caps.comms)
+        assertFalse(SyncProtocol.parseCapabilities("{}").web)
+    }
+
+    @Test
+    fun statusBodyCarriesTheWebStatus() {
+        val obj = JSONObject(SyncProtocol.statusBody("tok", "com.x", 1L, 0L, emptyMap(), webStatus = "active"))
+        assertEquals("active", obj.getString("web_status"))
+        assertFalse(JSONObject(SyncProtocol.statusBody("tok", "com.x", 1L, 0L, emptyMap())).has("web_status"))
+    }
+
+    @Test
     fun parseEmergencyContactDefaultsToEmpty() {
         assertEquals("+62812", SyncProtocol.parseEmergencyContact("""{"emergency_contact":"+62812"}"""))
         assertEquals("", SyncProtocol.parseEmergencyContact("{}"))

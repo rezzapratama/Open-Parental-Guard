@@ -200,6 +200,9 @@ pub struct DeviceStatus {
     /// What the agent could not enforce; the latest push replaces it.
     #[serde(default)]
     pub enforcement_failures: Vec<EnforcementFailure>,
+    /// Web filter state from the agent; None from older agents.
+    #[serde(default)]
+    pub web_status: Option<String>,
 }
 
 /// Dashboard state, kept as one encrypted record per old JSON file.
@@ -546,6 +549,7 @@ impl SyncState {
             "location" => &mut caps.location,
             "comms" => &mut caps.comms,
             "keywords" => &mut caps.keywords,
+            "web" => &mut caps.web,
             _ => return Err(format!("unknown capability: {name}")),
         };
         *flag = enabled;
@@ -1227,6 +1231,9 @@ struct StatusRequest {
     /// SOS alerts the phone could not hand over yet; empty from older agents.
     #[serde(default)]
     sos: Vec<PhoneSos>,
+    /// Web filter state; validated against opg-core before it is stored.
+    #[serde(default)]
+    web_status: Option<String>,
 }
 
 /// Keeps the first entry per (code, package), in order, and caps the list.
@@ -1367,6 +1374,12 @@ pub fn handle_status(
                     accessibility_on: req.accessibility_on,
                     paused_packages: req.paused_packages,
                     enforcement_failures: clean_failures(req.enforcement_failures),
+                    // Unknown strings from a newer agent are dropped, not shown.
+                    web_status: req
+                        .web_status
+                        .as_deref()
+                        .and_then(opg_core::webfilter::WebStatus::parse)
+                        .map(|s| s.as_str().to_string()),
                 },
             );
             (
@@ -1574,10 +1587,9 @@ mod tests {
     fn every_capability_is_off_until_the_parent_turns_it_on() {
         let (s, dir) = fresh_state("caps-default");
         assert_eq!(s.capabilities, Capabilities::default());
-        assert!(
-            rules_json(&s)
-                .contains(r#""capabilities":{"location":false,"comms":false,"keywords":false,"web":false}"#)
-        );
+        assert!(rules_json(&s).contains(
+            r#""capabilities":{"location":false,"comms":false,"keywords":false,"web":false}"#
+        ));
         let _ = fs::remove_dir_all(&dir);
     }
 
@@ -1587,10 +1599,9 @@ mod tests {
         s.set_capability("location", true).unwrap();
         s.set_capability("comms", true).unwrap();
         s.set_capability("comms", false).unwrap();
-        assert!(
-            rules_json(&s)
-                .contains(r#""capabilities":{"location":true,"comms":false,"keywords":false,"web":false}"#)
-        );
+        assert!(rules_json(&s).contains(
+            r#""capabilities":{"location":true,"comms":false,"keywords":false,"web":false}"#
+        ));
         let reloaded = load_or_init(&dir);
         assert_eq!(
             reloaded.capabilities,
@@ -1894,6 +1905,25 @@ mod tests {
         assert!(s.set_emergency_contact("123".into()).is_err());
         s.set_emergency_contact("+62 812-3456-7890".into()).unwrap();
         assert_eq!(s.emergency_contact, "+62 812-3456-7890");
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn web_status_is_validated_before_it_is_shown() {
+        let (s, dir) = fresh_state("web-status");
+        let sync = SharedSyncState::new(s);
+        let pairing = paired_pixel(&dir);
+        let body =
+            r#"{"token":"tok","foreground_package":"x","timestamp":5,"web_status":"active"}"#;
+        handle_status(&pairing, &sync, body);
+        assert_eq!(
+            sync.lock().unwrap().statuses["tok"].web_status.as_deref(),
+            Some("active")
+        );
+        let body =
+            r#"{"token":"tok","foreground_package":"x","timestamp":6,"web_status":"hacked"}"#;
+        handle_status(&pairing, &sync, body);
+        assert_eq!(sync.lock().unwrap().statuses["tok"].web_status, None);
         let _ = fs::remove_dir_all(&dir);
     }
 

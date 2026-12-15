@@ -22,6 +22,7 @@ object Consent {
             "location".takeIf { caps.location },
             "call & SMS log and contacts".takeIf { caps.comms },
             "keyword alerts".takeIf { caps.keywords },
+            "web filter".takeIf { caps.web },
         )
         return "Your parent can see: " + seen.joinToString(", ")
     }
