@@ -18,8 +18,9 @@ class CallGuardService : CallScreeningService() {
         SyncClient.loadCachedRules(this)
         val incoming = Build.VERSION.SDK_INT < Build.VERSION_CODES.Q ||
             details.callDirection == Call.Details.DIRECTION_INCOMING
-        val reject = incoming &&
-            (RulesStore.policy?.shouldRejectCall(details.handle?.schemeSpecificPart)?.reject ?: false)
+        // No rules loaded means reject: a missing cache must not let calls through.
+        val decision = RulesStore.policy?.shouldRejectCall(details.handle?.schemeSpecificPart)
+        val reject = incoming && (decision?.reject ?: true)
         if (reject) Log.d(TAG, "Rejecting a call the parent's rules don't allow")
         respondToCall(
             details,
