@@ -38,7 +38,7 @@ addresses. AirDroid pays for the first.
 
 ## What we do (decision)
 
-Open Parental Guard has **no cloud and no paid accounts** (c1q8). So:
+Pagari Saja has **no cloud and no paid accounts** (c1q8). So:
 
 1. **LAN-first, zero-setup, no VPN.** On the home Wi-Fi the dashboard is
    directly reachable, so:
