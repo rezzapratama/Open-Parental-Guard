@@ -161,6 +161,8 @@ struct StateStore {
     storage: Option<std::sync::Arc<opg_core::Storage>>,
     /// Record id -> payload, as read at open and kept current on each save.
     records: HashMap<String, String>,
+    /// Old JSON that could not be moved in, so rules may be incomplete.
+    migration_failed: bool,
 }
 
 const STATE_DB: &str = "state.db";
@@ -238,12 +240,23 @@ impl StateStore {
         let db = data_dir.join(STATE_DB);
         let storage = opg_core::Storage::open(db.to_string_lossy().into_owned(), secret)
             .map_err(|e| format!("could not open {}: {e}", db.display()))?;
-        if let Err(e) = storage.migrate_legacy_json(data_dir.to_string_lossy().into_owned()) {
-            eprintln!("legacy state migration failed: {e}");
-        }
+        let migration_failed =
+            match storage.migrate_legacy_json(data_dir.to_string_lossy().into_owned()) {
+                Ok(report) => {
+                    if report.skipped > 0 {
+                        eprintln!("legacy state migration skipped {} files", report.skipped);
+                    }
+                    report.skipped > 0
+                }
+                Err(e) => {
+                    eprintln!("legacy state migration failed: {e}");
+                    true
+                }
+            };
         let mut store = Self {
             storage: Some(storage),
             records: HashMap::new(),
+            migration_failed,
         };
         store.reload()?;
         Ok(store)
@@ -278,6 +291,7 @@ impl StateStore {
         Self {
             storage: None,
             records: HashMap::new(),
+            migration_failed: false,
         }
     }
 
@@ -654,15 +668,20 @@ impl SyncState {
     }
 
     /// Appends records the caller built. Existing ids are refused.
-    pub fn write_records(&self, records: Vec<opg_core::RecordInput>) -> Result<(), String> {
-        let storage = self
-            .store
-            .storage
-            .as_ref()
-            .ok_or("The state store is not open.")?;
-        for record in records {
-            storage.append(record).map_err(|e| e.to_string())?;
+    pub fn write_records(&mut self, records: Vec<opg_core::RecordInput>) -> Result<(), String> {
+        {
+            let storage = self
+                .store
+                .storage
+                .as_ref()
+                .ok_or("The state store is not open.")?;
+            for record in records {
+                storage.append(record).map_err(|e| e.to_string())?;
+            }
         }
+        // The record map and the typed state must see what just landed.
+        self.store.reload()?;
+        self.load_into();
         Ok(())
     }
 
@@ -672,7 +691,7 @@ impl SyncState {
         let store_open = self.store.storage.is_some();
         let (value, bad) = self.store.load("rules.json");
         self.blocked_packages = value;
-        self.rules_corrupt = !store_open || bad;
+        self.rules_corrupt = !store_open || self.store.migration_failed || bad;
         let (value, bad) = self.store.load("blocked-domains.json");
         self.blocked_domains = value;
         self.rules_corrupt |= bad;

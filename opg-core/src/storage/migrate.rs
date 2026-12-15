@@ -80,11 +80,14 @@ pub fn run(storage: &Storage, dir: &Path, now_ms: u64) -> Result<MigrationReport
         )
         .map_err(|_| StorageError::Io)?;
     }
-    tx.execute(
-        "INSERT INTO meta(key, value) VALUES (?1, ?2)",
-        rusqlite::params![MARKER, [1u8]],
-    )
-    .map_err(|_| StorageError::Io)?;
+    // A skipped file must be retried on the next open, so only a clean run marks done.
+    if report.skipped == 0 {
+        tx.execute(
+            "INSERT INTO meta(key, value) VALUES (?1, ?2)",
+            rusqlite::params![MARKER, [1u8]],
+        )
+        .map_err(|_| StorageError::Io)?;
+    }
     tx.commit().map_err(|_| StorageError::Io)?;
     drop(guard);
 

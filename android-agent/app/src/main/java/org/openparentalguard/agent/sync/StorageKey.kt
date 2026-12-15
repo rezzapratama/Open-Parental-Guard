@@ -2,6 +2,7 @@ package org.openparentalguard.agent.sync
 
 import android.content.Context
 import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyPermanentlyInvalidatedException
 import android.security.keystore.KeyProperties
 import android.util.Base64
 import java.io.File
@@ -33,8 +34,9 @@ object StorageKey {
         prefs.getString(WRAPPED, null)?.let { saved ->
             try {
                 return unwrap(Base64.decode(saved, Base64.NO_WRAP))
-            } catch (e: Exception) {
+            } catch (e: KeyPermanentlyInvalidatedException) {
                 // The Keystore key is gone (e.g. after a lockscreen reset). Start over.
+                // Other failures keep the database: it may still open later.
                 databasePath(context).parentFile?.deleteRecursively()
                 prefs.edit().remove(WRAPPED).commit()
             }

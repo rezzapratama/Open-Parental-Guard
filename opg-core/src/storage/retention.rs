@@ -176,7 +176,7 @@ mod tests {
     }
 
     #[test]
-    fn open_prunes_old_records_and_keeps_valid_ones() {
+    fn open_keeps_records_until_prune_is_called() {
         let dir = TempDir::new("retention-open");
         let now = super::super::now_ms();
         {
@@ -185,6 +185,8 @@ mod tests {
             store(&storage, "fresh", RecordKind::Event, now - DAY_MS);
         }
         let storage = open(&dir);
+        assert_eq!(ids(&storage, RecordKind::Event), vec!["fresh", "old"]);
+        assert_eq!(storage.prune(now).unwrap(), 1);
         assert_eq!(ids(&storage, RecordKind::Event), vec!["fresh"]);
     }
 }
