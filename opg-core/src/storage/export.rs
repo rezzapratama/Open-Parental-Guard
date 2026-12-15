@@ -161,7 +161,8 @@ pub fn read(path: &Path, passphrase: &str) -> Result<Vec<Record>, StorageError> 
             },
         )
         .map_err(|_| StorageError::KeyInvalid)?;
-    let text = String::from_utf8(plaintext).map_err(|_| StorageError::InvalidExport)?;
+    let text =
+        Zeroizing::new(String::from_utf8(plaintext).map_err(|_| StorageError::InvalidExport)?);
 
     let now = super::now_ms();
     let mut records = Vec::new();
