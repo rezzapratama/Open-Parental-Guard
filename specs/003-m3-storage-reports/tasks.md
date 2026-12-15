@@ -36,13 +36,13 @@ Repositori multi-bagian: `opg-core/`, `android-agent/`, `desktop-dashboard/`.
 
 **⚠️ CRITICAL**: Tidak ada user story yang boleh mulai sebelum fase ini selesai.
 
-- [ ] T004 Definisikan `RecordKind`, `RecordInput`, `Record`, `ReportCount`, `Report`, `ImportReport`, `MigrationReport`, dan `StorageError` di `opg-core/src/storage/records.rs`, dengan derive UniFFI, serde, dan `thiserror`.
-- [ ] T005 Definisikan DDL `records` dan `meta`, indeks, `SCHEMA_VERSION`, serta fungsi buka skema di `opg-core/src/storage/schema.rs`; tolak versi lebih baru dengan `SchemaTooNew`.
-- [ ] T006 Implementasikan kunci data HKDF-SHA256, nonce acak, AAD kanonik, segel dan buka AEAD di `opg-core/src/storage/crypto.rs`, lengkap dengan uji inline.
-- [ ] T007 Implementasikan `Storage` di `opg-core/src/storage/mod.rs`: `Mutex<Connection>`, `open`, `close`, `PRAGMA journal_mode=WAL`, `busy_timeout`, dan pemulihan mutex beracun.
-- [ ] T008 Implementasikan validasi `RecordInput` di `opg-core/src/storage/records.rs`: ID panjang 1-128, jenis dikenal, muatan objek JSON maksimal 64 KiB, kunci terlarang ditolak.
-- [ ] T009 Ekspor UniFFI untuk semua tipe dan `Storage` di `opg-core/src/lib.rs`.
-- [ ] T010 Lengkapi uji fondasi di `opg-core/src/storage/mod.rs`: buka basis data kosong, buka ulang, skema lebih baru ditolak, rahasia terlalu pendek ditolak, dan mutex beracun tidak panic.
+- [X] T004 Definisikan `RecordKind`, `RecordInput`, `Record`, `ReportCount`, `Report`, `ImportReport`, `MigrationReport`, dan `StorageError` di `opg-core/src/storage/records.rs`, dengan derive UniFFI, serde, dan `thiserror`.
+- [X] T005 Definisikan DDL `records` dan `meta`, indeks, `SCHEMA_VERSION`, serta fungsi buka skema di `opg-core/src/storage/schema.rs`; tolak versi lebih baru dengan `SchemaTooNew`.
+- [X] T006 Implementasikan kunci data HKDF-SHA256, nonce acak, AAD kanonik, segel dan buka AEAD di `opg-core/src/storage/crypto.rs`, lengkap dengan uji inline.
+- [X] T007 Implementasikan `Storage` di `opg-core/src/storage/mod.rs`: `Mutex<Connection>`, `open`, `close`, `PRAGMA journal_mode=WAL`, `busy_timeout`, dan pemulihan mutex beracun.
+- [X] T008 Implementasikan validasi `RecordInput` di `opg-core/src/storage/records.rs`: ID panjang 1-128, jenis dikenal, muatan objek JSON maksimal 64 KiB, kunci terlarang ditolak.
+- [X] T009 Ekspor UniFFI untuk semua tipe dan `Storage` di `opg-core/src/lib.rs`.
+- [X] T010 Lengkapi uji fondasi di `opg-core/src/storage/mod.rs`: buka basis data kosong, buka ulang, skema lebih baru ditolak, rahasia terlalu pendek ditolak, dan mutex beracun tidak panic.
 
 **Checkpoint**: Fondasi siap.
 
