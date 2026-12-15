@@ -65,6 +65,14 @@ interface SosAlert {
   lon: number | null;
 }
 
+interface DomainEntry {
+  id: string;
+  token: string;
+  domain: string;
+  count: number;
+  time: number;
+}
+
 interface GeofenceEvent {
   token: string;
   zone: string;
@@ -187,6 +195,8 @@ interface Capabilities {
   location: boolean;
   comms: boolean;
   keywords: boolean;
+  web: boolean;
+  web_history: boolean;
 }
 
 interface Capability {
@@ -229,6 +239,13 @@ const CAPABILITIES: Capability[] = [
       "The domains the phone looks up while the filter is on, with a visit count per domain. Never the page, path, query or content. Blocked domains come from your block list.",
     childSees:
       "Android shows the VPN key while the filter runs. Needs the one-time VPN consent on the phone.",
+  },
+  {
+    id: "web_history",
+    name: "Domain history",
+    collects:
+      "Only the domain name, the visit count and the time. Turn it off and blocking keeps working.",
+    childSees: "Nothing extra beyond the web filter notice.",
   },
 ];
 
@@ -832,6 +849,31 @@ async function refreshEmergencyContact() {
   input.value = await invoke<string>("get_emergency_contact");
 }
 
+async function refreshDomainHistory() {
+  const [entries, devices] = await Promise.all([
+    invoke<DomainEntry[]>("list_domain_history"),
+    invoke<PairedDevice[]>("list_paired_devices"),
+  ]);
+  const listEl = document.querySelector("#domain-history-list");
+  if (!listEl) return;
+  const names = new Map(devices.map((d) => [d.token, d.device_name]));
+  listEl.replaceChildren(
+    ...entries.slice(0, 100).map((entry) => {
+      const li = document.createElement("li");
+      const when = new Date(entry.time).toLocaleString();
+      li.textContent = `${when} — ${names.get(entry.token) ?? "unpaired device"} — ${entry.domain} ×${entry.count} `;
+      const deleteBtn = document.createElement("button");
+      deleteBtn.textContent = "Delete";
+      deleteBtn.addEventListener("click", async () => {
+        await invoke("delete_domain_entry", { id: entry.id });
+        refreshDomainHistory();
+      });
+      li.appendChild(deleteBtn);
+      return li;
+    }),
+  );
+}
+
 async function refreshWeeklyReport() {
   await renderPerDevice("#weekly-report", (d) =>
     invoke<WeeklyUsage>("get_weekly_report", { token: d.token }).then((weekly) =>
@@ -904,6 +946,7 @@ function refreshAll() {
   refreshGeofenceEvents();
   refreshSos();
   refreshEmergencyContact();
+  refreshDomainHistory();
   refreshWeeklyReport();
   // Manual refresh only, like the weekly report: re-rendering would close
   // whichever list the parent has open.
@@ -933,6 +976,7 @@ window.addEventListener("DOMContentLoaded", () => {
     refreshGeofenceEvents();
     refreshKeywordAlerts();
     refreshSos();
+    refreshDomainHistory();
   }, AUTO_REFRESH_MS);
   document.querySelector("#emergency-contact-save")?.addEventListener("click", async () => {
     const input = document.querySelector<HTMLInputElement>("#emergency-contact");

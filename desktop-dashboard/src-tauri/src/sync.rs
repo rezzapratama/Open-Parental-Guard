@@ -64,7 +64,11 @@ pub struct Capabilities {
     pub comms: bool,
     pub keywords: bool,
     /// Web filter; domain history also needs web_history.
+    #[serde(default)]
     pub web: bool,
+    /// Store the domains the filter sees.
+    #[serde(default)]
+    pub web_history: bool,
 }
 
 /// A circular geofence the parent defines on the dashboard; identified by name.
@@ -104,6 +108,26 @@ pub struct PhoneSos {
     pub lat: Option<f64>,
     #[serde(default)]
     pub lon: Option<f64>,
+}
+
+/// One aggregated domain visit from the phone.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+pub struct PhoneDomainVisit {
+    pub domain: String,
+    #[serde(default)]
+    pub count: u32,
+    #[serde(default)]
+    pub time: u64,
+}
+
+/// One stored domain visit, as the dashboard list shows it.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+pub struct DomainEntry {
+    pub id: String,
+    pub token: String,
+    pub domain: String,
+    pub count: u32,
+    pub time: u64,
 }
 
 /// A stored SOS, newest first.
@@ -550,6 +574,7 @@ impl SyncState {
             "comms" => &mut caps.comms,
             "keywords" => &mut caps.keywords,
             "web" => &mut caps.web,
+            "web_history" => &mut caps.web_history,
             _ => return Err(format!("unknown capability: {name}")),
         };
         *flag = enabled;
@@ -660,6 +685,115 @@ impl SyncState {
     pub fn dismiss_sos(&mut self, id: &str) {
         self.sos_alerts.retain(|alert| alert.id != id);
         let _ = self.store.save("sos-alerts.json", &self.sos_alerts);
+    }
+
+    /// Stores aggregated domain visits as `domain` records, one per domain and
+    /// aggregate time, then prunes expired ones like location.
+    pub fn record_domain_visits(&mut self, token: &str, visits: Vec<PhoneDomainVisit>, now: u64) {
+        let Some(storage) = self.store.storage.clone() else {
+            return;
+        };
+        for visit in visits {
+            let Some(domain) = opg_core::webfilter::domain::normalize_domain(&visit.domain) else {
+                continue;
+            };
+            if visit.count == 0 {
+                continue;
+            }
+            let time = if visit.time == 0 || visit.time > now.saturating_add(MAX_CLOCK_AHEAD_MS) {
+                now
+            } else {
+                visit.time
+            };
+            let payload = serde_json::json!({
+                "token": token,
+                "domain": domain,
+                "count": visit.count,
+                "time": time,
+            })
+            .to_string();
+            let record = opg_core::RecordInput {
+                id: format!("domain:{token}:{domain}:{time}"),
+                kind: opg_core::RecordKind::Domain,
+                device_id: token.to_string(),
+                occurred_at_ms: time,
+                payload_json: payload,
+            };
+            // A resent aggregate has the same id and is ignored.
+            let _ = storage.append(record);
+        }
+        if now.saturating_sub(self.last_prune_ms) >= LOCATION_PRUNE_INTERVAL_MS {
+            let _ = storage.prune(now);
+            self.last_prune_ms = now;
+        }
+    }
+
+    /// Stored domain visits, newest first, optionally for one device.
+    pub fn domain_history(&self, token: Option<&str>) -> Vec<DomainEntry> {
+        let Some(storage) = self.store.storage.clone() else {
+            return Vec::new();
+        };
+        let Ok(records) = storage.query(opg_core::RecordKind::Domain, 0, u64::MAX, 1000, 0) else {
+            return Vec::new();
+        };
+        let mut out: Vec<DomainEntry> = records
+            .iter()
+            .filter_map(|record| {
+                let value: serde_json::Value = serde_json::from_str(&record.payload_json).ok()?;
+                let entry = DomainEntry {
+                    id: record.id.clone(),
+                    token: value.get("token")?.as_str()?.to_string(),
+                    domain: value.get("domain")?.as_str()?.to_string(),
+                    count: value.get("count")?.as_u64()?.min(u32::MAX as u64) as u32,
+                    time: value.get("time")?.as_u64()?,
+                };
+                match token {
+                    Some(wanted) if entry.token != wanted => None,
+                    _ => Some(entry),
+                }
+            })
+            .collect();
+        out.sort_by_key(|entry| std::cmp::Reverse(entry.time));
+        out.truncate(500);
+        out
+    }
+
+    /// Deletes one stored visit by record id.
+    pub fn delete_domain_entry(&mut self, id: &str) -> Result<bool, String> {
+        let Some(storage) = self.store.storage.clone() else {
+            return Err("storage not open".into());
+        };
+        storage.delete(id.to_string()).map_err(|e| e.to_string())
+    }
+
+    /// Deletes every stored visit of one device. Used by unpair and by the
+    /// dashboard's clear button.
+    /// shortcut: scans the first 1000 domain records per round; older records
+    /// beyond that many unrelated devices would need paging.
+    pub fn clear_domain_history(&mut self, token: &str) -> Result<u64, String> {
+        let Some(storage) = self.store.storage.clone() else {
+            return Err("storage not open".into());
+        };
+        let mut deleted = 0;
+        loop {
+            let page = storage
+                .query(opg_core::RecordKind::Domain, 0, u64::MAX, 1000, 0)
+                .map_err(|e| e.to_string())?;
+            let mine: Vec<String> = page
+                .iter()
+                .filter(|record| record.device_id == token)
+                .map(|record| record.id.clone())
+                .collect();
+            if mine.is_empty() {
+                break;
+            }
+            for id in mine {
+                if storage.delete(id).map_err(|e| e.to_string())? {
+                    deleted += 1;
+                }
+            }
+        }
+        Ok(deleted)
     }
 
     /// Stores the fix and updates zone presence without logging events.
@@ -904,6 +1038,7 @@ impl SyncState {
         if self.sos_alerts.len() != before {
             let _ = self.store.save("sos-alerts.json", &self.sos_alerts);
         }
+        let _ = self.clear_domain_history(token);
         self.presence.remove(token);
     }
 
@@ -1231,6 +1366,9 @@ struct StatusRequest {
     /// SOS alerts the phone could not hand over yet; empty from older agents.
     #[serde(default)]
     sos: Vec<PhoneSos>,
+    /// Aggregated domain visits; empty unless web and history are on.
+    #[serde(default)]
+    domain_visits: Vec<PhoneDomainVisit>,
     /// Web filter state; validated against opg-core before it is stored.
     #[serde(default)]
     web_status: Option<String>,
@@ -1280,6 +1418,9 @@ fn drop_unconsented(mut req: StatusRequest, caps: &Capabilities) -> StatusReques
     }
     if !caps.keywords {
         req.keyword_alerts.clear();
+    }
+    if !caps.web || !caps.web_history {
+        req.domain_visits.clear();
     }
     req
 }
@@ -1345,6 +1486,7 @@ pub fn handle_status(
             };
             let new_keyword_alerts = guard.record_keyword_alerts(&req.token, req.keyword_alerts);
             let new_sos = guard.record_sos(&req.token, req.sos, req.timestamp);
+            guard.record_domain_visits(&req.token, req.domain_visits, req.timestamp);
             let was_on = guard
                 .statuses
                 .get(&req.token)
@@ -1438,7 +1580,7 @@ mod tests {
         .unwrap();
         assert_eq!(
             json,
-            r#"{"blocked_packages":["com.android.chrome"],"time_limits":{},"blocked_domains":[],"keywords":["judi online"],"call_rules":{"blocked":["+6281"],"allowed":["+6282"],"allowed_only":true},"capabilities":{"location":false,"comms":false,"keywords":false,"web":false},"downtime":[],"always_allowed":[],"zones":[],"emergency_contact":""}"#
+            r#"{"blocked_packages":["com.android.chrome"],"time_limits":{},"blocked_domains":[],"keywords":["judi online"],"call_rules":{"blocked":["+6281"],"allowed":["+6282"],"allowed_only":true},"capabilities":{"location":false,"comms":false,"keywords":false,"web":false,"web_history":false},"downtime":[],"always_allowed":[],"zones":[],"emergency_contact":""}"#
         );
     }
 
@@ -1461,7 +1603,7 @@ mod tests {
         .unwrap();
         assert_eq!(
             json,
-            r#"{"blocked_packages":[],"time_limits":{"com.instagram.android":30},"blocked_domains":[],"keywords":[],"call_rules":{"blocked":[],"allowed":[],"allowed_only":false},"capabilities":{"location":false,"comms":false,"keywords":false,"web":false},"downtime":[],"always_allowed":[],"zones":[],"emergency_contact":""}"#
+            r#"{"blocked_packages":[],"time_limits":{"com.instagram.android":30},"blocked_domains":[],"keywords":[],"call_rules":{"blocked":[],"allowed":[],"allowed_only":false},"capabilities":{"location":false,"comms":false,"keywords":false,"web":false,"web_history":false},"downtime":[],"always_allowed":[],"zones":[],"emergency_contact":""}"#
         );
     }
 
@@ -1482,7 +1624,7 @@ mod tests {
         .unwrap();
         assert_eq!(
             json,
-            r#"{"blocked_packages":[],"time_limits":{},"blocked_domains":["example.com"],"keywords":[],"call_rules":{"blocked":[],"allowed":[],"allowed_only":false},"capabilities":{"location":false,"comms":false,"keywords":false,"web":false},"downtime":[],"always_allowed":[],"zones":[],"emergency_contact":""}"#
+            r#"{"blocked_packages":[],"time_limits":{},"blocked_domains":["example.com"],"keywords":[],"call_rules":{"blocked":[],"allowed":[],"allowed_only":false},"capabilities":{"location":false,"comms":false,"keywords":false,"web":false,"web_history":false},"downtime":[],"always_allowed":[],"zones":[],"emergency_contact":""}"#
         );
     }
 
@@ -1588,7 +1730,7 @@ mod tests {
         let (s, dir) = fresh_state("caps-default");
         assert_eq!(s.capabilities, Capabilities::default());
         assert!(rules_json(&s).contains(
-            r#""capabilities":{"location":false,"comms":false,"keywords":false,"web":false}"#
+            r#""capabilities":{"location":false,"comms":false,"keywords":false,"web":false,"web_history":false}"#
         ));
         let _ = fs::remove_dir_all(&dir);
     }
@@ -1600,7 +1742,7 @@ mod tests {
         s.set_capability("comms", true).unwrap();
         s.set_capability("comms", false).unwrap();
         assert!(rules_json(&s).contains(
-            r#""capabilities":{"location":true,"comms":false,"keywords":false,"web":false}"#
+            r#""capabilities":{"location":true,"comms":false,"keywords":false,"web":false,"web_history":false}"#
         ));
         let reloaded = load_or_init(&dir);
         assert_eq!(
@@ -1609,7 +1751,8 @@ mod tests {
                 location: true,
                 comms: false,
                 keywords: false,
-                web: false
+                web: false,
+                web_history: false
             }
         );
         let _ = fs::remove_dir_all(&dir);
@@ -1905,6 +2048,39 @@ mod tests {
         assert!(s.set_emergency_contact("123".into()).is_err());
         s.set_emergency_contact("+62 812-3456-7890".into()).unwrap();
         assert_eq!(s.emergency_contact, "+62 812-3456-7890");
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn domain_visits_are_stored_once_and_cleared_per_device() {
+        let (mut s, dir) = fresh_state("domain-history");
+        let now = 1_000_000_000_000u64;
+        let visit_a = PhoneDomainVisit {
+            domain: "https://Contoh.com/x".into(),
+            count: 3,
+            time: now,
+        };
+        let visit_b = PhoneDomainVisit {
+            domain: "lain.com".into(),
+            count: 1,
+            time: now + 1,
+        };
+        s.record_domain_visits("tok-a", vec![visit_a.clone()], now);
+        // A resend of the same aggregate keeps one record.
+        s.record_domain_visits("tok-a", vec![visit_a], now);
+        s.record_domain_visits("tok-b", vec![visit_b], now + 1);
+        let history = s.domain_history(None);
+        assert_eq!(history.len(), 2);
+        let a = history.iter().find(|e| e.token == "tok-a").unwrap();
+        assert_eq!(a.domain, "contoh.com"); // normalized
+        assert_eq!(a.count, 3);
+        assert_eq!(s.domain_history(Some("tok-a")).len(), 1);
+        assert_eq!(s.clear_domain_history("tok-a").unwrap(), 1);
+        assert!(s.domain_history(Some("tok-a")).is_empty());
+        assert_eq!(s.domain_history(None).len(), 1);
+        let id = s.domain_history(None)[0].id.clone();
+        assert!(s.delete_domain_entry(&id).unwrap());
+        assert!(s.domain_history(None).is_empty());
         let _ = fs::remove_dir_all(&dir);
     }
 

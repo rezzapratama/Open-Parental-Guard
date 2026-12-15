@@ -221,6 +221,25 @@ class ProtocolTest {
     }
 
     @Test
+    fun parseCapabilitiesReadsWebHistory() {
+        val caps = SyncProtocol.parseCapabilities("""{"capabilities":{"web":true,"web_history":true}}""")
+        assertTrue(caps.web)
+        assertTrue(caps.webHistory)
+        assertFalse(SyncProtocol.parseCapabilities("{}").webHistory)
+    }
+
+    @Test
+    fun statusBodyCarriesAggregatedDomainVisits() {
+        val visits = listOf(uniffi.opg_core.WebVisit("contoh.com", 3u, 123uL))
+        val obj = JSONObject(SyncProtocol.statusBody("tok", "com.x", 1L, 0L, emptyMap(), domainVisits = visits))
+        val entry = obj.getJSONArray("domain_visits").getJSONObject(0)
+        assertEquals("contoh.com", entry.getString("domain"))
+        assertEquals(3, entry.getInt("count"))
+        assertEquals(123L, entry.getLong("time"))
+        assertFalse(JSONObject(SyncProtocol.statusBody("tok", "com.x", 1L, 0L, emptyMap())).has("domain_visits"))
+    }
+
+    @Test
     fun parseEmergencyContactDefaultsToEmpty() {
         assertEquals("+62812", SyncProtocol.parseEmergencyContact("""{"emergency_contact":"+62812"}"""))
         assertEquals("", SyncProtocol.parseEmergencyContact("{}"))

@@ -11,6 +11,7 @@ import java.net.DatagramPacket
 import java.net.DatagramSocket
 import java.net.InetAddress
 import java.net.InetSocketAddress
+import org.openparentalguard.agent.sync.DomainHistoryStore
 import org.openparentalguard.agent.sync.RulesStore
 import org.openparentalguard.agent.sync.WebFilterState
 import uniffi.opg_core.dnsNxdomain
@@ -137,6 +138,8 @@ class WebFilterService : VpnService() {
             // Not a DNS question we understand: relay untouched.
             return relay(query)?.let { buildUdpReply(query, it) }
         }
+        // The parent turned history on or off; the store decides.
+        DomainHistoryStore.record(this, question.name, System.currentTimeMillis())
         val blocked = RulesStore.policy?.checkDomain(question.name)?.blocked ?: false
         if (blocked) {
             val reply = dnsNxdomain(query.payload) ?: return null

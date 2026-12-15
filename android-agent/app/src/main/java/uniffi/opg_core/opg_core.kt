@@ -3261,9 +3261,13 @@ data class Capabilities (
     var `comms`: kotlin.Boolean, 
     var `keywords`: kotlin.Boolean, 
     /**
-     * Web filter and domain history; the history needs web too.
+     * Web filter; domain history also needs web_history.
      */
-    var `web`: kotlin.Boolean
+    var `web`: kotlin.Boolean, 
+    /**
+     * Store the domains the filter sees.
+     */
+    var `webHistory`: kotlin.Boolean
 ) {
     
     companion object
@@ -3279,6 +3283,7 @@ public object FfiConverterTypeCapabilities: FfiConverterRustBuffer<Capabilities>
             FfiConverterBoolean.read(buf),
             FfiConverterBoolean.read(buf),
             FfiConverterBoolean.read(buf),
+            FfiConverterBoolean.read(buf),
         )
     }
 
@@ -3286,7 +3291,8 @@ public object FfiConverterTypeCapabilities: FfiConverterRustBuffer<Capabilities>
             FfiConverterBoolean.allocationSize(value.`location`) +
             FfiConverterBoolean.allocationSize(value.`comms`) +
             FfiConverterBoolean.allocationSize(value.`keywords`) +
-            FfiConverterBoolean.allocationSize(value.`web`)
+            FfiConverterBoolean.allocationSize(value.`web`) +
+            FfiConverterBoolean.allocationSize(value.`webHistory`)
     )
 
     override fun write(value: Capabilities, buf: ByteBuffer) {
@@ -3294,6 +3300,7 @@ public object FfiConverterTypeCapabilities: FfiConverterRustBuffer<Capabilities>
             FfiConverterBoolean.write(value.`comms`, buf)
             FfiConverterBoolean.write(value.`keywords`, buf)
             FfiConverterBoolean.write(value.`web`, buf)
+            FfiConverterBoolean.write(value.`webHistory`, buf)
     }
 }
 
