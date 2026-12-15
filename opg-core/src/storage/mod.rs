@@ -44,7 +44,8 @@ impl Storage {
             conn: Mutex::new(Some(conn)),
             key,
         });
-        storage.prune(now_ms())?;
+        // No prune here: state records are singletons, so a 30-day default would
+        // delete settings nobody touched. Callers prune history explicitly.
         Ok(storage)
     }
 
