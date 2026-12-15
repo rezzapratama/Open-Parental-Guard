@@ -1,4 +1,4 @@
-# Pagari Saja
+# Pagari Saja (Open-Parental-Guard)
 
 **Kontrol orang tua (parental control) gratis, open source, tanpa server berbayar.**
 Berjalan di Android, desktop (Windows/macOS/Linux), dan nanti iOS — antarmuka utama bahasa Indonesia.
