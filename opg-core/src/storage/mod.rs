@@ -13,7 +13,7 @@ pub mod schema;
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use rusqlite::Connection;
+use rusqlite::{params, Connection};
 use zeroize::Zeroizing;
 
 pub use records::{
@@ -26,7 +26,6 @@ pub use records::{
 #[derive(uniffi::Object)]
 pub struct Storage {
     conn: Mutex<Option<Connection>>,
-    #[allow(dead_code)] // read by the record operations in the next phase
     key: Zeroizing<[u8; crypto::KEY_LEN]>,
 }
 
@@ -54,15 +53,213 @@ impl Storage {
             let _ = conn.execute_batch("PRAGMA wal_checkpoint(TRUNCATE)");
         }
     }
+
+    /// Stores a new record. An existing id is refused.
+    pub fn append(&self, record: RecordInput) -> Result<(), StorageError> {
+        self.write(record, false)
+    }
+
+    /// Replaces an existing record, re-encrypting it.
+    pub fn update(&self, record: RecordInput) -> Result<(), StorageError> {
+        self.write(record, true)
+    }
+
+    pub fn delete(&self, id: String) -> Result<bool, StorageError> {
+        self.change(|tx| tx.execute("DELETE FROM records WHERE id = ?1", [id]))
+            .map(|rows| rows > 0)
+    }
+
+    pub fn delete_kind(&self, kind: RecordKind) -> Result<u64, StorageError> {
+        self.change(|tx| tx.execute("DELETE FROM records WHERE kind = ?1", [kind.as_str()]))
+    }
+
+    pub fn delete_all(&self) -> Result<u64, StorageError> {
+        self.change(|tx| tx.execute("DELETE FROM records", []))
+    }
+
+    /// Rows in `[from_ms, to_ms)`, newest first, id ascending on a tie.
+    pub fn query(
+        &self,
+        kind: RecordKind,
+        from_ms: u64,
+        to_ms: u64,
+        limit: u32,
+        offset: u32,
+    ) -> Result<Vec<Record>, StorageError> {
+        if limit == 0 || limit > 1000 {
+            return Err(StorageError::InvalidRecord);
+        }
+        type Row = (String, String, String, i64, Vec<u8>, Vec<u8>);
+        let rows: Vec<Row> = {
+            let guard = self.lock();
+            let conn = guard.as_ref().ok_or(StorageError::Io)?;
+            let mut stmt = conn
+                .prepare(
+                    "SELECT id, kind, device_id, occurred_at_ms, nonce, payload FROM records
+                     WHERE kind = ?1 AND occurred_at_ms >= ?2 AND occurred_at_ms < ?3
+                     ORDER BY occurred_at_ms DESC, id ASC LIMIT ?4 OFFSET ?5",
+                )
+                .map_err(|_| StorageError::Io)?;
+            let rows = stmt
+                .query_map(
+                    params![
+                        kind.as_str(),
+                        to_i64(from_ms),
+                        to_i64(to_ms),
+                        limit as i64,
+                        offset as i64
+                    ],
+                    |row| {
+                        Ok((
+                            row.get(0)?,
+                            row.get(1)?,
+                            row.get(2)?,
+                            row.get(3)?,
+                            row.get(4)?,
+                            row.get(5)?,
+                        ))
+                    },
+                )
+                .map_err(|_| StorageError::Io)?
+                .collect::<Result<Vec<_>, _>>()
+                .map_err(|_| StorageError::Io)?;
+            rows
+        };
+        // Decrypt everything before returning: one bad row means no partial result.
+        rows.into_iter()
+            .map(|(id, kind_str, device_id, at, nonce, payload)| {
+                let kind = RecordKind::parse(&kind_str).ok_or(StorageError::InvalidRecord)?;
+                let occurred_at_ms = u64::try_from(at).map_err(|_| StorageError::InvalidRecord)?;
+                let plain = crypto::open(
+                    &self.key,
+                    kind,
+                    &id,
+                    &device_id,
+                    occurred_at_ms,
+                    &nonce,
+                    &payload,
+                )?;
+                let payload_json =
+                    String::from_utf8(plain).map_err(|_| StorageError::InvalidRecord)?;
+                Ok(Record {
+                    id,
+                    kind,
+                    device_id,
+                    occurred_at_ms,
+                    payload_json,
+                })
+            })
+            .collect()
+    }
+
+    /// Counts per kind over `[from_ms, to_ms)`, every kind present.
+    pub fn report(&self, from_ms: u64, to_ms: u64) -> Result<Report, StorageError> {
+        let counts = {
+            let guard = self.lock();
+            let conn = guard.as_ref().ok_or(StorageError::Io)?;
+            let mut stmt = conn
+                .prepare(
+                    "SELECT kind, COUNT(*) FROM records
+                     WHERE occurred_at_ms >= ?1 AND occurred_at_ms < ?2 GROUP BY kind",
+                )
+                .map_err(|_| StorageError::Io)?;
+            let rows = stmt
+                .query_map(params![to_i64(from_ms), to_i64(to_ms)], |row| {
+                    Ok((row.get::<_, String>(0)?, row.get::<_, i64>(1)?))
+                })
+                .map_err(|_| StorageError::Io)?;
+            let mut found = std::collections::HashMap::new();
+            for row in rows {
+                let (kind, count) = row.map_err(|_| StorageError::Io)?;
+                found.insert(kind, count.max(0) as u64);
+            }
+            RecordKind::ALL
+                .into_iter()
+                .map(|kind| ReportCount {
+                    kind,
+                    count: found.remove(kind.as_str()).unwrap_or(0),
+                })
+                .collect()
+        };
+        Ok(Report {
+            from_ms,
+            to_ms,
+            generated_at_ms: now_ms(),
+            counts,
+        })
+    }
 }
 
 impl Storage {
+    fn write(&self, record: RecordInput, replace: bool) -> Result<(), StorageError> {
+        record.validate(now_ms())?;
+        let (payload, nonce) = crypto::seal(
+            &self.key,
+            record.kind,
+            &record.id,
+            &record.device_id,
+            record.occurred_at_ms,
+            record.payload_json.as_bytes(),
+        )?;
+        let mut guard = self.lock();
+        let conn = guard.as_mut().ok_or(StorageError::Io)?;
+        let tx = conn.transaction().map_err(|_| StorageError::Io)?;
+        let changed = if replace {
+            tx.execute(
+                "UPDATE records SET kind = ?2, device_id = ?3, occurred_at_ms = ?4,
+                 nonce = ?5, payload = ?6 WHERE id = ?1",
+                params![
+                    record.id,
+                    record.kind.as_str(),
+                    record.device_id,
+                    to_i64(record.occurred_at_ms),
+                    nonce.to_vec(),
+                    payload
+                ],
+            )
+        } else {
+            tx.execute(
+                "INSERT OR IGNORE INTO records (id, kind, device_id, occurred_at_ms, nonce, payload)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+                params![
+                    record.id,
+                    record.kind.as_str(),
+                    record.device_id,
+                    to_i64(record.occurred_at_ms),
+                    nonce.to_vec(),
+                    payload
+                ],
+            )
+        }
+        .map_err(|_| StorageError::Io)?;
+        if changed == 0 {
+            return Err(StorageError::InvalidRecord); // the transaction rolls back on drop
+        }
+        tx.commit().map_err(|_| StorageError::Io)
+    }
+
+    fn change(
+        &self,
+        run: impl FnOnce(&rusqlite::Transaction<'_>) -> rusqlite::Result<usize>,
+    ) -> Result<u64, StorageError> {
+        let mut guard = self.lock();
+        let conn = guard.as_mut().ok_or(StorageError::Io)?;
+        let tx = conn.transaction().map_err(|_| StorageError::Io)?;
+        let rows = run(&tx).map_err(|_| StorageError::Io)?;
+        tx.commit().map_err(|_| StorageError::Io)?;
+        Ok(rows as u64)
+    }
+
     fn lock(&self) -> MutexGuard<'_, Option<Connection>> {
         // A poisoned lock only means one caller panicked; the connection is intact.
         self.conn
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner())
     }
+}
+
+fn to_i64(ms: u64) -> i64 {
+    ms.min(i64::MAX as u64) as i64
 }
 
 pub(crate) fn now_ms() -> u64 {
@@ -162,5 +359,203 @@ mod tests {
         .join();
         storage.close();
         assert!(storage.lock().is_none());
+    }
+
+    fn record(id: &str, kind: RecordKind, at: u64, payload: &str) -> RecordInput {
+        RecordInput {
+            id: id.into(),
+            kind,
+            device_id: "dev".into(),
+            occurred_at_ms: at,
+            payload_json: payload.into(),
+        }
+    }
+
+    #[test]
+    fn every_kind_round_trips_and_stays_sealed_on_disk() {
+        let dir = TempDir::new("roundtrip");
+        let path = dir.db();
+        let marker = "MARKER-UNIK-12345";
+        let storage = Storage::open(path.clone(), SECRET.to_vec()).unwrap();
+        for (i, kind) in RecordKind::ALL.into_iter().enumerate() {
+            let payload = format!(r#"{{"note":"{marker}-{i}"}}"#);
+            storage
+                .append(record(&format!("id-{i}"), kind, 1_000 + i as u64, &payload))
+                .unwrap();
+        }
+        for kind in RecordKind::ALL {
+            let rows = storage.query(kind, 0, u64::MAX, 1000, 0).unwrap();
+            assert_eq!(rows.len(), 1);
+            assert_eq!(rows[0].kind, kind);
+            assert!(rows[0].payload_json.contains(marker));
+        }
+        storage.close();
+        let bytes = std::fs::read(&path).unwrap();
+        assert!(!bytes.windows(marker.len()).any(|w| w == marker.as_bytes()));
+    }
+
+    #[test]
+    fn the_wrong_key_cannot_read() {
+        let dir = TempDir::new("wrong-key");
+        let path = dir.db();
+        let storage = Storage::open(path.clone(), SECRET.to_vec()).unwrap();
+        storage
+            .append(record("a", RecordKind::Event, 1, "{}"))
+            .unwrap();
+        storage.close();
+        let other = Storage::open(path, vec![4u8; 16]).unwrap();
+        assert!(matches!(
+            other.query(RecordKind::Event, 0, u64::MAX, 1000, 0),
+            Err(StorageError::KeyInvalid)
+        ));
+    }
+
+    #[test]
+    fn one_corrupt_record_hides_the_whole_result() {
+        let dir = TempDir::new("corrupt");
+        let storage = Storage::open(dir.db(), SECRET.to_vec()).unwrap();
+        storage
+            .append(record("a", RecordKind::Event, 1, "{}"))
+            .unwrap();
+        storage
+            .append(record("b", RecordKind::Event, 2, "{}"))
+            .unwrap();
+        {
+            let guard = storage.lock();
+            let conn = guard.as_ref().unwrap();
+            conn.execute("UPDATE records SET payload = X'00' WHERE id = 'a'", [])
+                .unwrap();
+        }
+        assert!(matches!(
+            storage.query(RecordKind::Event, 0, u64::MAX, 1000, 0),
+            Err(StorageError::KeyInvalid)
+        ));
+    }
+
+    #[test]
+    fn update_and_delete_change_only_their_rows() {
+        let dir = TempDir::new("update-delete");
+        let storage = Storage::open(dir.db(), SECRET.to_vec()).unwrap();
+        storage
+            .append(record("a", RecordKind::Event, 10, r#"{"n":1}"#))
+            .unwrap();
+        storage
+            .append(record("b", RecordKind::Domain, 20, r#"{"n":1}"#))
+            .unwrap();
+        storage
+            .update(record("b", RecordKind::Domain, 30, r#"{"n":2}"#))
+            .unwrap();
+        let rows = storage
+            .query(RecordKind::Domain, 0, u64::MAX, 1000, 0)
+            .unwrap();
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0].occurred_at_ms, 30);
+        assert_eq!(rows[0].payload_json, r#"{"n":2}"#);
+        assert!(!storage.delete("missing".into()).unwrap());
+        assert!(storage.delete("a".into()).unwrap());
+        assert_eq!(storage.delete_kind(RecordKind::Domain).unwrap(), 1);
+        storage
+            .append(record("c", RecordKind::Keyword, 40, "{}"))
+            .unwrap();
+        assert_eq!(storage.delete_all().unwrap(), 1);
+        assert!(storage
+            .query(RecordKind::Keyword, 0, u64::MAX, 1000, 0)
+            .unwrap()
+            .is_empty());
+    }
+
+    #[test]
+    fn report_counts_each_kind_in_the_half_open_range() {
+        let dir = TempDir::new("report");
+        let storage = Storage::open(dir.db(), SECRET.to_vec()).unwrap();
+        for (id, kind, at) in [
+            ("a", RecordKind::Event, 100),
+            ("b", RecordKind::Event, 200),
+            ("c", RecordKind::Domain, 200),
+            ("d", RecordKind::Event, 300),
+        ] {
+            storage.append(record(id, kind, at, "{}")).unwrap();
+        }
+        let report = storage.report(100, 300).unwrap();
+        assert_eq!(report.from_ms, 100);
+        assert_eq!(report.to_ms, 300);
+        let count = |kind: RecordKind| {
+            report
+                .counts
+                .iter()
+                .find(|entry| entry.kind == kind)
+                .map_or(0, |entry| entry.count)
+        };
+        assert_eq!(count(RecordKind::Event), 2);
+        assert_eq!(count(RecordKind::Domain), 1);
+        assert_eq!(count(RecordKind::Keyword), 0);
+        assert_eq!(report.counts.len(), RecordKind::ALL.len());
+        assert!(storage
+            .report(500, 500)
+            .unwrap()
+            .counts
+            .iter()
+            .all(|entry| entry.count == 0));
+    }
+
+    #[test]
+    fn ranges_limits_ordering_duplicates_and_future_times_follow_the_contract() {
+        let dir = TempDir::new("bounds");
+        let storage = Storage::open(dir.db(), SECRET.to_vec()).unwrap();
+        storage
+            .append(record("b", RecordKind::Event, 100, "{}"))
+            .unwrap();
+        storage
+            .append(record("a", RecordKind::Event, 100, "{}"))
+            .unwrap();
+        storage
+            .append(record("newer", RecordKind::Event, 200, "{}"))
+            .unwrap();
+
+        let ids = |from, to, limit| {
+            storage
+                .query(RecordKind::Event, from, to, limit, 0)
+                .unwrap()
+                .into_iter()
+                .map(|row| row.id)
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(ids(100, 300, 1000), vec!["newer", "a", "b"]);
+        assert_eq!(ids(100, 200, 1000), vec!["a", "b"]);
+        assert_eq!(ids(200, 200, 1000), Vec::<String>::new());
+        assert_eq!(ids(0, 50, 1000), Vec::<String>::new());
+        assert_eq!(ids(0, u64::MAX, 1), vec!["newer"]);
+        assert_eq!(
+            storage
+                .query(RecordKind::Event, 0, u64::MAX, 1000, 1)
+                .unwrap()
+                .len(),
+            2
+        );
+
+        for limit in [0, 1001] {
+            assert!(matches!(
+                storage.query(RecordKind::Event, 0, u64::MAX, limit, 0),
+                Err(StorageError::InvalidRecord)
+            ));
+        }
+
+        assert!(matches!(
+            storage.append(record("a", RecordKind::Event, 300, "{}")),
+            Err(StorageError::InvalidRecord)
+        ));
+        assert!(matches!(
+            storage.append(record(
+                "future",
+                RecordKind::Event,
+                now_ms() + records::MAX_FUTURE_MS + 60_000,
+                "{}"
+            )),
+            Err(StorageError::InvalidRecord)
+        ));
+        assert!(matches!(
+            storage.update(record("missing", RecordKind::Event, 1, "{}")),
+            Err(StorageError::InvalidRecord)
+        ));
     }
 }

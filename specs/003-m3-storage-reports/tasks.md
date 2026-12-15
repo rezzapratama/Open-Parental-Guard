@@ -54,13 +54,13 @@ Repositori multi-bagian: `opg-core/`, `android-agent/`, `desktop-dashboard/`.
 
 **Independent Test**: Simpan contoh enam jenis data. Pindai berkas basis data untuk teks asli. Buka dengan kunci salah.
 
-- [ ] T011 [US1] Tulis uji `opg-core/src/storage/mod.rs`: roundtrip enak jenis, ciphertext di disk tidak memuat teks asli, kunci salah menghasilkan `KeyInvalid`, dan catatan rusak tidak mengembalikan hasil sebagian; pastikan uji gagal.
-- [ ] T012 [US1] Tulis uji AAD di `opg-core/src/storage/crypto.rs`: tukar ID, jenis, perangkat, dan waktu antar catatan harus gagal didekripsi.
-- [ ] T013 [US1] Implementasikan `append` dan `query` di `opg-core/src/storage/mod.rs` dengan transaksi, urutan `occurred_at_ms DESC, id ASC`, dan batas `limit`.
-- [ ] T014 [US1] Implementasikan `update`, `delete`, `delete_kind`, dan `delete_all` di `opg-core/src/storage/mod.rs`.
-- [ ] T015 [US1] Implementasikan `report` di `opg-core/src/storage/mod.rs`: hitung per jenis pada rentang `[from, to)`.
-- [ ] T016 [US1] Tambahkan uji batas di `opg-core/src/storage/mod.rs`: rentang kosong, satu catatan, `limit` 1 dan 1000, duplikat ID, dan waktu masa depan lebih dari 24 jam.
-- [ ] T017 [US1] Jalankan `cargo test --manifest-path opg-core/Cargo.toml` sampai seluruh uji US1 lulus.
+- [X] T011 [US1] Tulis uji `opg-core/src/storage/mod.rs`: roundtrip enak jenis, ciphertext di disk tidak memuat teks asli, kunci salah menghasilkan `KeyInvalid`, dan catatan rusak tidak mengembalikan hasil sebagian; pastikan uji gagal.
+- [X] T012 [US1] Tulis uji AAD di `opg-core/src/storage/crypto.rs`: tukar ID, jenis, perangkat, dan waktu antar catatan harus gagal didekripsi.
+- [X] T013 [US1] Implementasikan `append` dan `query` di `opg-core/src/storage/mod.rs` dengan transaksi, urutan `occurred_at_ms DESC, id ASC`, dan batas `limit`.
+- [X] T014 [US1] Implementasikan `update`, `delete`, `delete_kind`, dan `delete_all` di `opg-core/src/storage/mod.rs`.
+- [X] T015 [US1] Implementasikan `report` di `opg-core/src/storage/mod.rs`: hitung per jenis pada rentang `[from, to)`.
+- [X] T016 [US1] Tambahkan uji batas di `opg-core/src/storage/mod.rs`: rentang kosong, satu catatan, `limit` 1 dan 1000, duplikat ID, dan waktu masa depan lebih dari 24 jam.
+- [X] T017 [US1] Jalankan `cargo test --manifest-path opg-core/Cargo.toml` sampai seluruh uji US1 lulus.
 
 **Checkpoint**: US1 selesai dan dapat divalidasi sendiri.
 
