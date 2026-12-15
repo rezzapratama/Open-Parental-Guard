@@ -9,7 +9,7 @@ Satu set kebijakan untuk satu perangkat anak.
 | Field | Tipe | Bawaan jika kunci tidak ada | Aturan validasi |
 |---|---|---|---|
 | `blocked_packages` | `Vec<String>` | `[]` | Semua elemen string |
-| `time_limits` | `BTreeMap<String, u32>` | `{}` | Nilai bilangan bulat 0 sampai `u32::MAX`; menit; 0 sah dan berarti langsung blokir |
+| `time_limits` | `HashMap<String, u32>` | `{}` | Nilai bilangan bulat 0 sampai `u32::MAX`; menit; 0 sah dan berarti langsung blokir |
 | `blocked_domains` | `Vec<String>` | `[]` | Semua elemen string |
 | `keywords` | `Vec<String>` | `[]` | Semua elemen string |
 | `call_rules` | `CallRules` | nilai bawaan | Lihat di bawah |
@@ -17,7 +17,7 @@ Satu set kebijakan untuk satu perangkat anak.
 | `downtime` | `Vec<DowntimeSchedule>` | `[]` | Setiap entri wajib lengkap dan valid |
 | `always_allowed` | `Vec<String>` | `[]` | Semua elemen string; dicocokkan persis dengan nama paket |
 
-`BTreeMap` dipilih agar urutan serialisasi stabil. `FamilyRules` adalah record UniFFI. `PolicyError` dikembalikan saat parse atau validasi gagal.
+`HashMap` dipakai karena UniFFI 0.28 hanya mendukung `HashMap` lintas FFI, bukan `BTreeMap`. Urutan wire `/rules` tetap dijamin oleh `RulesResponse` di dashboard. `FamilyRules` adalah record UniFFI. `PolicyError` dikembalikan saat parse atau validasi gagal.
 
 ### CallRules
 
