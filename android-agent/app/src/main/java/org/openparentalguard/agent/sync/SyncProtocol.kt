@@ -4,6 +4,7 @@ import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
 import uniffi.opg_core.EnforcementFailure
+import uniffi.opg_core.WebVisit
 import uniffi.opg_core.Zone
 
 /**
@@ -63,6 +64,7 @@ data class Capabilities(
     val comms: Boolean = false,
     val keywords: Boolean = false,
     val web: Boolean = false,
+    val webHistory: Boolean = false,
 )
 
 object SyncProtocol {
@@ -83,6 +85,7 @@ object SyncProtocol {
         pausedPackages: Set<String> = emptySet(),
         enforcementFailures: List<EnforcementFailure> = emptyList(),
         webStatus: String? = null,
+        domainVisits: List<WebVisit>? = null,
     ): String {
         val weekly = JSONObject()
         for ((pkg, ms) in weeklyUsage) weekly.put(pkg, ms)
@@ -144,6 +147,20 @@ object SyncProtocol {
             )
         }
         if (webStatus != null) body.put("web_status", webStatus)
+        if (domainVisits != null) {
+            body.put(
+                "domain_visits",
+                JSONArray().apply {
+                    domainVisits.forEach {
+                        put(
+                            JSONObject().put("domain", it.domain)
+                                .put("count", it.count.toLong())
+                                .put("time", it.timeMs.toLong()),
+                        )
+                    }
+                },
+            )
+        }
         // Only on the pushes that carry it (see SyncClient); absent = nothing new.
         if (comms != null) body.put("comms", commsJson(comms))
         if (keywordAlerts.isNotEmpty()) body.put("keyword_alerts", keywordAlertsJson(keywordAlerts))
@@ -257,7 +274,7 @@ object SyncProtocol {
     fun parseCapabilities(json: String): Capabilities {
         val obj = JSONObject(json).optJSONObject("capabilities") ?: return Capabilities()
         return Capabilities(
-            obj.optBoolean("location"), obj.optBoolean("comms"), obj.optBoolean("keywords"), obj.optBoolean("web"),
+            obj.optBoolean("location"), obj.optBoolean("comms"), obj.optBoolean("keywords"), obj.optBoolean("web"), obj.optBoolean("web_history"),
         )
     }
 

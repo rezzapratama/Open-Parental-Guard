@@ -129,6 +129,8 @@ object SyncClient {
         val geofence = if (caps.location) GeofenceStore.pending(context) else null
         // SOS is safety, not a monitored feature: it rides every push.
         val sos = SosSender.pending(context).map { SosEvent(it.id, it.timeMs, it.lat, it.lon) }
+        // Only while the parent has both web and history on.
+        val visits = if (caps.web && caps.webHistory) DomainHistoryStore.pending(context) else null
         val body = SyncProtocol.statusBody(
             token, fg, System.currentTimeMillis() / 1000, usageMs, weekly,
             Consent.location(LocationTracker.lastFix, caps),
@@ -136,6 +138,7 @@ object SyncClient {
             geofence, sos, comms, alerts, tier,
             accessibilityOn, DeviceOwnerTier.paused(context), EnforcementFailures.snapshot(),
             webStatus = WebFilterState.status,
+            domainVisits = visits,
         )
         OutputStreamWriter(conn.outputStream).use { it.write(body) }
         conn.inputStream.use { it.readBytes() }
@@ -147,6 +150,7 @@ object SyncClient {
         KeywordAlerts.delivered(context, alerts)
         if (geofence != null) GeofenceStore.delivered(context, geofence.size)
         SosSender.delivered(context, sos.size)
+        if (visits != null) DomainHistoryStore.delivered(context)
     }
 
     /**
