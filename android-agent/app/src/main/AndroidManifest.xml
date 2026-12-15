@@ -113,6 +113,16 @@
                 android:value="Parental control: continuous status, rule and location sync with the parent's dashboard" />
         </service>
 
+        <!-- Local DNS filter. The narrow TUN route means no packet relay. -->
+        <service
+            android:name=".service.WebFilterService"
+            android:exported="false"
+            android:permission="android.permission.BIND_VPN_SERVICE">
+            <intent-filter>
+                <action android:name="android.net.VpnService" />
+            </intent-filter>
+        </service>
+
         <!-- Not exported: both broadcasts come from the system, which may reach it anyway. -->
         <receiver
             android:name=".service.BootReceiver"
