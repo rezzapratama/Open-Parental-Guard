@@ -240,6 +240,34 @@ class ProtocolTest {
     }
 
     @Test
+    fun parseCapabilitiesReadsNotifications() {
+        val caps = SyncProtocol.parseCapabilities("""{"capabilities":{"notifications":true}}""")
+        assertTrue(caps.notifications)
+        assertFalse(SyncProtocol.parseCapabilities("{}").notifications)
+    }
+
+    @Test
+    fun statusBodyCarriesOnlyNotificationMetadata() {
+        val meta = listOf(uniffi.opg_core.NotificationMeta("com.contoh", 3u, true, 123uL))
+        val obj = JSONObject(SyncProtocol.statusBody("tok", "com.x", 1L, 0L, emptyMap(), notificationMeta = meta))
+        val entry = obj.getJSONArray("notification_meta").getJSONObject(0)
+        assertEquals(setOf("package", "count", "muted", "time_ms"), entry.keys().asSequence().toSet())
+        assertEquals("com.contoh", entry.getString("package"))
+        assertEquals(3, entry.getInt("count"))
+        assertTrue(entry.getBoolean("muted"))
+        assertFalse(JSONObject(SyncProtocol.statusBody("tok", "com.x", 1L, 0L, emptyMap())).has("notification_meta"))
+    }
+
+    @Test
+    fun smsMetadataCarriesTheBlockedFlagButNoBody() {
+        val comms = CommsSnapshot(emptyList(), listOf(SmsEntry("+6281", "received", 5L, true)), emptyList())
+        val entry = JSONObject(SyncProtocol.statusBody("tok", "com.x", 1L, 0L, emptyMap(), comms = comms))
+            .getJSONObject("comms").getJSONArray("sms").getJSONObject(0)
+        assertTrue(entry.getBoolean("blocked"))
+        assertEquals(setOf("address", "kind", "time_ms", "blocked"), entry.keys().asSequence().toSet())
+    }
+
+    @Test
     fun parseEmergencyContactDefaultsToEmpty() {
         assertEquals("+62812", SyncProtocol.parseEmergencyContact("""{"emergency_contact":"+62812"}"""))
         assertEquals("", SyncProtocol.parseEmergencyContact("{}"))
@@ -316,7 +344,7 @@ class ProtocolTest {
         assertEquals(0L, call.getLong("duration_s"))
         // Exactly these keys: an SMS entry has nowhere to put message text.
         val sms = obj.getJSONArray("sms").getJSONObject(0)
-        assertEquals(setOf("address", "kind", "time_ms"), sms.keys().asSequence().toSet())
+        assertEquals(setOf("address", "kind", "time_ms", "blocked"), sms.keys().asSequence().toSet())
         assertEquals("Mom", obj.getJSONArray("contacts").getJSONObject(0).getString("name"))
     }
 

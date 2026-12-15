@@ -43,6 +43,9 @@ pub struct Capabilities {
     /// Store the domains the filter sees.
     #[serde(default)]
     pub web_history: bool,
+    /// Per-app notification counts and mute state; never the content.
+    #[serde(default)]
+    pub notifications: bool,
 }
 
 /// Satu jendela downtime. Hari menyatakan hari mulai jendela.

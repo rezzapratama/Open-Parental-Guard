@@ -35,7 +35,10 @@ object CommsReader {
         val sms = query(
             context, Manifest.permission.READ_SMS, Telephony.Sms.CONTENT_URI, SMS_PROJECTION,
             "${Telephony.Sms.DATE} >= ?", since, "${Telephony.Sms.DATE} DESC", MAX_LOG_ENTRIES,
-        ) { c -> smsKind(c.getInt(1))?.let { SmsEntry(c.getString(0).orEmpty(), it, c.getLong(2)) } }
+        ) { c -> smsKind(c.getInt(1))?.let {
+            val address = c.getString(0).orEmpty()
+            SmsEntry(address, it, c.getLong(2), RulesStore.policy?.numberBlocked(address) ?: false)
+        } }
         val contacts = query(
             context, Manifest.permission.READ_CONTACTS, Phone.CONTENT_URI, CONTACT_PROJECTION,
             null, null, "${Phone.DISPLAY_NAME} ASC", MAX_CONTACTS,
