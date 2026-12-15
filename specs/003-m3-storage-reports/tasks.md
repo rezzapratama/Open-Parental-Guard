@@ -88,11 +88,11 @@ Repositori multi-bagian: `opg-core/`, `android-agent/`, `desktop-dashboard/`.
 
 **Independent Test**: Sisipkan catatan tepat di bawah dan di atas batas retensi, jalankan prune dua kali.
 
-- [ ] T023 [US3] Tulis uji retensi di `opg-core/src/storage/retention.rs`: batas tepat, satu milidetik di bawah, satu di atas, retensi lokasi 7 hari, konfigurasi tidak valid, dan prune idempoten; pastikan uji gagal.
-- [ ] T024 [US3] Implementasikan retensi per jenis dan `set_retention_days` di `opg-core/src/storage/retention.rs` dan `mod.rs`; simpan konfigurasi di tabel `meta`.
-- [ ] T025 [US3] Implementasikan `prune(now_ms)` dengan transaksi dan perkalian saturating; kembalikan jumlah baris terhapus.
-- [ ] T026 [US3] Tambah uji bahwa `prune` tidak menyentuh `meta`, material pairing, atau berkas ekspor di `opg-core/src/storage/retention.rs`.
-- [ ] T027 [US3] Jalankan pemangkasan saat `open` dan uji bahwa basis data lama menyusut tanpa kehilangan catatan yang sah.
+- [X] T023 [US3] Tulis uji retensi di `opg-core/src/storage/retention.rs`: batas tepat, satu milidetik di bawah, satu di atas, retensi lokasi 7 hari, konfigurasi tidak valid, dan prune idempoten; pastikan uji gagal.
+- [X] T024 [US3] Implementasikan retensi per jenis dan `set_retention_days` di `opg-core/src/storage/retention.rs` dan `mod.rs`; simpan konfigurasi di tabel `meta`.
+- [X] T025 [US3] Implementasikan `prune(now_ms)` dengan transaksi dan perkalian saturating; kembalikan jumlah baris terhapus.
+- [X] T026 [US3] Tambah uji bahwa `prune` tidak menyentuh `meta`, material pairing, atau berkas ekspor di `opg-core/src/storage/retention.rs`.
+- [X] T027 [US3] Jalankan pemangkasan saat `open` dan uji bahwa basis data lama menyusut tanpa kehilangan catatan yang sah.
 
 **Checkpoint**: US3 selesai.
 

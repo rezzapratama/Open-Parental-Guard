@@ -40,10 +40,12 @@ impl Storage {
         let secret = Zeroizing::new(pairing_secret);
         let key = crypto::derive_data_key(&secret)?;
         let conn = schema::open(std::path::Path::new(&path))?;
-        Ok(Arc::new(Self {
+        let storage = Arc::new(Self {
             conn: Mutex::new(Some(conn)),
             key,
-        }))
+        });
+        storage.prune(now_ms())?;
+        Ok(storage)
     }
 
     /// Drops the connection. Later calls fail with a controlled error.
@@ -188,6 +190,27 @@ impl Storage {
             counts,
         })
     }
+
+    /// Deletes records older than each kind's window. Idempotent.
+    pub fn prune(&self, now_ms: u64) -> Result<u64, StorageError> {
+        let mut guard = self.lock();
+        let conn = guard.as_mut().ok_or(StorageError::Io)?;
+        retention::prune(conn, now_ms)
+    }
+
+    pub fn retention_days(&self, kind: RecordKind) -> Result<u32, StorageError> {
+        let guard = self.lock();
+        let conn = guard.as_ref().ok_or(StorageError::Io)?;
+        retention::days(conn, kind)
+    }
+
+    pub fn set_retention_days(&self, kind: RecordKind, days: u32) -> Result<(), StorageError> {
+        let mut guard = self.lock();
+        let conn = guard.as_mut().ok_or(StorageError::Io)?;
+        let tx = conn.transaction().map_err(|_| StorageError::Io)?;
+        retention::set_days(&tx, kind, days)?;
+        tx.commit().map_err(|_| StorageError::Io)
+    }
 }
 
 impl Storage {
@@ -270,13 +293,13 @@ pub(crate) fn now_ms() -> u64 {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
 
-    struct TempDir(std::path::PathBuf);
+    pub(crate) struct TempDir(std::path::PathBuf);
 
     impl TempDir {
-        fn new(name: &str) -> Self {
+        pub(crate) fn new(name: &str) -> Self {
             let dir = std::env::temp_dir().join(format!(
                 "opg-storage-{}-{}-{}",
                 std::process::id(),
@@ -287,8 +310,12 @@ mod tests {
             Self(dir)
         }
 
-        fn db(&self) -> String {
+        pub(crate) fn db(&self) -> String {
             self.0.join("opg.db").to_string_lossy().into_owned()
+        }
+
+        pub(crate) fn dir(&self) -> &std::path::Path {
+            &self.0
         }
     }
 
@@ -400,7 +427,7 @@ mod tests {
         let path = dir.db();
         let storage = Storage::open(path.clone(), SECRET.to_vec()).unwrap();
         storage
-            .append(record("a", RecordKind::Event, 1, "{}"))
+            .append(record("a", RecordKind::Event, now_ms(), "{}"))
             .unwrap();
         storage.close();
         let other = Storage::open(path, vec![4u8; 16]).unwrap();
