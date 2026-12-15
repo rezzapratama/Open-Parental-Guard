@@ -149,6 +149,19 @@ class ProtocolTest {
     }
 
     @Test
+    fun statusBodyCarriesTheLocationTrustAndStatus() {
+        val fix = LocationFix(-6.2, 106.8, 12.0, 5L, trusted = false)
+        val obj = JSONObject(
+            SyncProtocol.statusBody("tok", "com.x", 1L, 0L, emptyMap(), location = fix, locationStatus = "no_permission"),
+        )
+        assertFalse(obj.getJSONObject("location").getBoolean("trusted"))
+        assertEquals("no_permission", obj.getString("location_status"))
+        // Older agents had no status: the key must not appear as a JSON null.
+        val plain = JSONObject(SyncProtocol.statusBody("tok", "com.x", 1L, 0L, emptyMap()))
+        assertFalse(plain.has("location_status"))
+    }
+
+    @Test
     fun onlyTheCodeFromPairingReleasesThePhone() {
         assertTrue(SyncProtocol.isRelease("""{"release_code":"f00d"}""", "f00d"))
         assertFalse(SyncProtocol.isRelease("""{"release_code":"beef"}""", "f00d"))
@@ -209,7 +222,7 @@ class ProtocolTest {
             sms = listOf(SmsEntry("+6282", "received", 1_700_000_100_000L)),
             contacts = listOf(Contact("Mom", "+6281")),
         )
-        val obj = JSONObject(SyncProtocol.statusBody("tok", "com.x", 1700L, 42L, emptyMap(), null, comms))
+        val obj = JSONObject(SyncProtocol.statusBody("tok", "com.x", 1700L, 42L, emptyMap(), comms = comms))
             .getJSONObject("comms")
         val call = obj.getJSONArray("calls").getJSONObject(0)
         assertEquals("+6281", call.getString("number"))

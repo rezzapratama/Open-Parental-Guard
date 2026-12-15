@@ -101,7 +101,9 @@ object SyncClient {
         val alerts = KeywordAlerts.pending(context)
         val body = SyncProtocol.statusBody(
             token, fg, System.currentTimeMillis() / 1000, usageMs, weekly,
-            Consent.location(LocationTracker.lastFix, caps), comms, alerts, tier,
+            Consent.location(LocationTracker.lastFix, caps),
+            if (caps.location) LocationTracker.availability(context) else null,
+            comms, alerts, tier,
             accessibilityOn, DeviceOwnerTier.paused(context), EnforcementFailures.snapshot(),
         )
         OutputStreamWriter(conn.outputStream).use { it.write(body) }
