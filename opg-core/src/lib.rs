@@ -1,4 +1,4 @@
-//! opg-core — inti bersama Pagari Saja (Open Parental Guard).
+//! opg-core — inti bersama Pagari Saja.
 //!
 //! M0 scaffold: crypto E2E (X25519 + ChaCha20-Poly1305) dan pairing.
 //! Diekspos ke Kotlin/Swift via UniFFI; dipakai desktop (Tauri) sebagai crate langsung.
