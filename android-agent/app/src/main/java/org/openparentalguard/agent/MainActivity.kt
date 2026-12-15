@@ -3,6 +3,7 @@ package org.openparentalguard.agent
 import android.Manifest
 import android.app.Activity
 import android.app.role.RoleManager
+import android.net.VpnService
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -17,6 +18,7 @@ import androidx.core.content.ContextCompat
 import org.openparentalguard.agent.pairing.PairingClient
 import org.openparentalguard.agent.pairing.PairingProtocol
 import org.openparentalguard.agent.service.SyncForegroundService
+import org.openparentalguard.agent.service.WebFilterService
 import org.openparentalguard.agent.sync.SosSender
 
 private const val PREFS_NAME = "pairing"
@@ -25,6 +27,7 @@ private const val REQ_COMMS = 2
 private const val REQ_CALL_SCREENING = 3
 private const val REQ_NOTICE = 4
 private const val REQ_SMS = 5
+private const val REQ_VPN = 6
 private val COMMS_PERMISSIONS = arrayOf(
     Manifest.permission.READ_CALL_LOG,
     Manifest.permission.READ_SMS,
@@ -104,6 +107,11 @@ class MainActivity : Activity() {
             setOnClickListener { sendSos() }
         }
 
+        val webButton = Button(this).apply {
+            text = "Turn on web filter"
+            setOnClickListener { requestWebFilter() }
+        }
+
         setContentView(LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(48, 96, 48, 48)
@@ -116,6 +124,7 @@ class MainActivity : Activity() {
             addView(commsButton)
             addView(callsButton)
             addView(sosButton)
+            addView(webButton)
         })
     }
 
@@ -168,6 +177,21 @@ class MainActivity : Activity() {
             if (queued) "SOS queued for the parent" else "SOS already sent; wait a minute",
             Toast.LENGTH_SHORT,
         ).show()
+    }
+
+    /** Asks for the one-time VPN consent, then starts the filter service. */
+    private fun requestWebFilter() {
+        val consent = VpnService.prepare(this)
+        if (consent == null) {
+            WebFilterService.start(this)
+        } else {
+            startActivityForResult(consent, REQ_VPN)
+        }
+    }
+
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == REQ_VPN && resultCode == RESULT_OK) WebFilterService.start(this)
     }
 
     /** Foreground location first; Android only offers "all the time" as a second step. */

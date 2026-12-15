@@ -1,6 +1,7 @@
 package org.openparentalguard.agent.sync
 
 import android.content.Context
+import android.net.VpnService
 import android.util.Log
 import java.io.OutputStreamWriter
 import java.net.HttpURLConnection
@@ -8,6 +9,7 @@ import java.net.URL
 import org.openparentalguard.agent.pairing.TlsPinning
 import org.openparentalguard.agent.service.AppMonitorAccessibilityService
 import org.openparentalguard.agent.service.SyncForegroundService
+import org.openparentalguard.agent.service.WebFilterService
 
 private const val PREFS_NAME = "pairing"
 private const val KEY_RELEASE_CODE = "release_code"
@@ -82,6 +84,23 @@ object SyncClient {
         }.start()
     }
 
+    /**
+     * Starts the DNS filter when the parent turned web on and consent exists,
+     * and keeps [WebFilterState] honest when it cannot run.
+     */
+    private fun applyWebFilter(context: Context, caps: Capabilities) {
+        if (!caps.web) {
+            WebFilterState.set(WebFilterState.OFF)
+            WebFilterService.stop(context)
+            return
+        }
+        if (VpnService.prepare(context) != null) {
+            WebFilterState.set(WebFilterState.CONSENT_REVOKED)
+            return
+        }
+        WebFilterService.start(context)
+    }
+
     private fun pushStatus(host: String, port: Int, token: String, pin: String, context: Context, tier: String) {
         val accessibilityOn = AppMonitorAccessibilityService.isOn(context)
         if (accessibilityOn) EnforcementFailures.resolve("accessibility_off")
@@ -102,6 +121,7 @@ object SyncClient {
         val weekly = UsageStatsReader.last7DaysUsage(context)
         val caps = RulesStore.capabilities
         if (caps.location) LocationTracker.ensureStarted(context) else LocationTracker.stop(context)
+        applyWebFilter(context, caps)
         val comms = if (Consent.commsDue(pushes, caps)) CommsReader.read(context) else null
         val alerts = KeywordAlerts.pending(context)
         // Present (even empty) while location is on: tells the dashboard the phone
@@ -115,6 +135,7 @@ object SyncClient {
             if (caps.location) LocationTracker.availability(context) else null,
             geofence, sos, comms, alerts, tier,
             accessibilityOn, DeviceOwnerTier.paused(context), EnforcementFailures.snapshot(),
+            webStatus = WebFilterState.status,
         )
         OutputStreamWriter(conn.outputStream).use { it.write(body) }
         conn.inputStream.use { it.readBytes() }
