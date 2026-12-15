@@ -24,6 +24,10 @@
     </section>
 
     <main class="container" hidden>
+    <div id="sos-banner" class="sos-banner" hidden>
+      <strong>⚠️ SOS from the child's phone</strong>
+      <ul id="sos-list"></ul>
+    </div>
       <h1>Pagari Saja</h1>
       <p id="save-error" role="alert" hidden></p>
       <p>
@@ -174,6 +178,13 @@
 
       <h2>Geofence events</h2>
       <ul id="geofence-events-list"></ul>
+
+      <h2>Emergency SMS number</h2>
+      <p>
+        <input id="emergency-contact" type="tel" placeholder="+62 812 3456 7890" />
+        <button id="emergency-contact-save">Save</button>
+      </p>
+      <p class="hint">The child's phone texts this number when an SOS cannot reach this dashboard.</p>
 
       <h2>Weekly activity</h2>
       <div id="weekly-report"></div>
