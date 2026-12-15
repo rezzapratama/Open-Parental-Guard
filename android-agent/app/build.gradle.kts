@@ -13,6 +13,8 @@ android {
         targetSdk = 35
         versionCode = 1
         versionName = "0.1.0"
+
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
     buildTypes {
@@ -44,4 +46,10 @@ dependencies {
     testImplementation("net.java.dev.jna:jna:5.14.0")
     // Real org.json on the unit-test classpath; android.jar's is a stub that throws.
     testImplementation("org.json:json:20240303")
+
+    // Instrumented test: membuktikan libopg_core.so per-ABI benar-benar ter-dlopen
+    // dan FFI jalan di runtime perangkat (JNA memuat .so terbundel dari APK; tanpa
+    // trik jna.library.path yang dipakai unit test host).
+    androidTestImplementation("androidx.test.ext:junit:1.2.1")
+    androidTestImplementation("androidx.test:runner:1.6.2")
 }
