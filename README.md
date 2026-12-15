@@ -1,3 +1,10 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/branding/pagari-saja/lockups/kombinasi/pagari-saja-lockup-kombinasi-reversed.svg">
+    <img src="docs/branding/pagari-saja/lockups/kombinasi/pagari-saja-lockup-kombinasi.svg" alt="Pagari Saja" width="640">
+  </picture>
+</p>
+
 # Pagari Saja
 
 **Kontrol orang tua (parental control) gratis, open source, tanpa server berbayar.**
