@@ -31,18 +31,20 @@ Memberi orang tua alat pemantauan dan pembatasan perangkat anak yang **100% grat
 ## Arsitektur ringkas
 
 ```
-          ┌──────────────────────────────┐
-          │   Inti bersama (Rust)         │  crypto E2E · pairing · transport RP0
-          │   opg-core · opg-net          │  policy · storage   (100% teruji TDD)
-          └───────────────┬──────────────┘
-                 UniFFI (binding otomatis)
-        ┌───────────────┬─┴─────────────┬───────────────┐
-   Android (Kotlin)   iOS (Swift)   Desktop (Tauri)   ...shim native tipis
+Inti bersama (Rust)
+  opg-core · opg-net
+    │  crypto E2E · pairing · transport RP0 · policy · storage
+    │
+    ├─ UniFFI ──────► Android (Kotlin) ──► shim native: Accessibility, VPN, DeviceOwner
+    │                 iOS (Swift) · rencana
+    ├─ link Rust ───► Desktop (Tauri) ───► Windows · macOS · Linux
+    └─ link Rust ───► opg-cli (Rust)
 ```
 
-- **Inti ditulis sekali dalam Rust** (`opg-core`, `opg-net`) dan dibagikan ke semua platform lewat **UniFFI**. Logika yang sensitif (kripto, protokol) hidup di sini.
-- **Shim native tipis** hanya untuk API sistem per-OS (AccessibilityService, UsageStats, dll. di Android; Family Controls di iOS).
+- **Inti ditulis sekali dalam Rust** (`opg-core`, `opg-net`) dan dibagikan ke semua platform. Android memakai **UniFFI**. Desktop dan CLI menaut crate Rust langsung. Logika yang sensitif (kripto, protokol) hidup di sini.
+- **Shim native tipis** hanya untuk API sistem per-OS (AccessibilityService, UsageStats, VpnService, DeviceOwner di Android).
 - **Dashboard orang tua** memakai **Tauri** (satu basis kode untuk Windows/macOS/Linux).
+- **iOS** belum ada; rencananya Swift lewat UniFFI.
 
 Detail keputusan arsitektur ada di [`docs/`](docs/) dan dokumen spesifikasi proyek.
 
