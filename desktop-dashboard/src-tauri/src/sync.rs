@@ -81,6 +81,15 @@ pub struct GeofenceEvent {
     pub timestamp: u64,
 }
 
+/// A zone transition the phone evaluated itself, as it arrives in /status.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+pub struct PhoneGeofenceEvent {
+    pub zone: String,
+    pub entered: bool,
+    #[serde(default)]
+    pub time: u64,
+}
+
 /// One call-log row as the agent reports it: who, when, how long. Never audio.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 pub struct CallEntry {
@@ -564,6 +573,17 @@ impl SyncState {
         Ok(())
     }
 
+    /// Stores the fix and updates zone presence without logging events.
+    /// Used when the phone evaluates zones itself.
+    pub fn see_location(&mut self, token: &str, loc: &Location, now: u64) -> Vec<String> {
+        self.store_location_sample(token, loc, now);
+        let inside = zones_containing(&self.zones, loc);
+        let mut names: Vec<String> = inside.iter().cloned().collect();
+        names.sort();
+        self.presence.insert(token.to_string(), inside);
+        names
+    }
+
     /// Updates a device's zone presence from a new fix and logs enter/exit
     /// events. Returns the zones it is now inside (sorted) and the events this
     /// fix produced.
@@ -668,6 +688,61 @@ impl SyncState {
 
     /// Merges a device's pushed call and SMS logs into its stored ones, and
     /// replaces its contacts unless the push has none (contacts not granted).
+    /// Stores phone-evaluated zone transitions once each. Returns the ones
+    /// accepted, which drive the dashboard notifications.
+    fn record_pushed_geofence_events(
+        &mut self,
+        token: &str,
+        pushed: Vec<PhoneGeofenceEvent>,
+        now: u64,
+    ) -> Vec<GeofenceEvent> {
+        let mut accepted = Vec::new();
+        for event in pushed {
+            let zone = event.zone.trim().to_string();
+            if zone.is_empty() || zone.chars().count() > 64 {
+                continue;
+            }
+            // A wrong phone clock must not hide an event forever or put it far
+            // in the future; receipt time keeps it ordered.
+            let timestamp =
+                if event.time == 0 || event.time > now.saturating_add(MAX_CLOCK_AHEAD_MS) {
+                    now
+                } else {
+                    event.time
+                };
+            let event = GeofenceEvent {
+                token: token.to_string(),
+                zone,
+                entered: event.entered,
+                timestamp,
+            };
+            let duplicate = self.geofence_events.iter().any(|old| {
+                old.token == event.token
+                    && old.zone == event.zone
+                    && old.entered == event.entered
+                    && old.timestamp == event.timestamp
+            });
+            if duplicate {
+                continue;
+            }
+            self.geofence_events.push(event.clone());
+            accepted.push(event);
+        }
+        let excess = self
+            .geofence_events
+            .len()
+            .saturating_sub(MAX_GEOFENCE_EVENTS);
+        if excess > 0 {
+            self.geofence_events.drain(..excess);
+        }
+        if !accepted.is_empty() {
+            let _ = self
+                .store
+                .save("geofence-events.json", &self.geofence_events);
+        }
+        accepted
+    }
+
     pub fn record_comms(&mut self, token: &str, pushed: Comms) {
         let stored = self.comms.entry(token.to_string()).or_default();
         // The key is identity, not just time+sender: two rows at the same millisecond
@@ -973,6 +1048,7 @@ struct RulesResponse {
     capabilities: Capabilities,
     downtime: Vec<DowntimeSchedule>,
     always_allowed: Vec<String>,
+    zones: Vec<Zone>,
 }
 
 pub fn handle_rules(sync: &SharedSyncState) -> tiny_http::Response<std::io::Cursor<Vec<u8>>> {
@@ -998,6 +1074,7 @@ fn try_rules_json(s: &SyncState) -> Result<String, serde_json::Error> {
         capabilities: s.capabilities.clone(),
         downtime: s.downtime.clone(),
         always_allowed: s.always_allowed.clone(),
+        zones: s.zones.clone(),
     })
 }
 
@@ -1032,6 +1109,10 @@ struct StatusRequest {
     /// Additive: older agents send nothing, which defaults to [].
     #[serde(default)]
     enforcement_failures: Vec<EnforcementFailure>,
+    /// Zone transitions the phone evaluated itself. None from an older agent;
+    /// the dashboard then keeps evaluating zones from the fix.
+    #[serde(default)]
+    geofence_events: Option<Vec<PhoneGeofenceEvent>>,
 }
 
 /// Keeps the first entry per (code, package), in order, and caps the list.
@@ -1071,6 +1152,7 @@ pub fn accessibility_alert(
 fn drop_unconsented(mut req: StatusRequest, caps: &Capabilities) -> StatusRequest {
     if !caps.location {
         req.location = None;
+        req.geofence_events = None;
     }
     if !caps.comms {
         req.comms = None;
@@ -1116,11 +1198,30 @@ pub fn handle_status(
             if let Some(comms) = req.comms {
                 guard.record_comms(&req.token, comms);
             }
-            let (zones, events) = req
+            let (zones, fallback_events) = req
                 .location
                 .as_ref()
-                .map(|loc| guard.record_location(&req.token, loc, req.timestamp))
+                .map(|loc| {
+                    // A phone that evaluates zones itself owns the event log; the
+                    // dashboard only keeps presence for display.
+                    if req.geofence_events.is_some() {
+                        (
+                            guard.see_location(&req.token, loc, req.timestamp),
+                            Vec::new(),
+                        )
+                    } else {
+                        guard.record_location(&req.token, loc, req.timestamp)
+                    }
+                })
                 .unwrap_or_default();
+            // M5 agents evaluate zones on the phone; the dashboard only
+            // evaluates for older agents that send no geofence_events key.
+            let events = match req.geofence_events.clone() {
+                Some(pushed) => {
+                    guard.record_pushed_geofence_events(&req.token, pushed, req.timestamp)
+                }
+                None => fallback_events,
+            };
             let new_keyword_alerts = guard.record_keyword_alerts(&req.token, req.keyword_alerts);
             let was_on = guard
                 .statuses
@@ -1202,11 +1303,12 @@ mod tests {
             capabilities: Capabilities::default(),
             downtime: vec![],
             always_allowed: vec![],
+            zones: vec![],
         })
         .unwrap();
         assert_eq!(
             json,
-            r#"{"blocked_packages":["com.android.chrome"],"time_limits":{},"blocked_domains":[],"keywords":["judi online"],"call_rules":{"blocked":["+6281"],"allowed":["+6282"],"allowed_only":true},"capabilities":{"location":false,"comms":false,"keywords":false},"downtime":[],"always_allowed":[]}"#
+            r#"{"blocked_packages":["com.android.chrome"],"time_limits":{},"blocked_domains":[],"keywords":["judi online"],"call_rules":{"blocked":["+6281"],"allowed":["+6282"],"allowed_only":true},"capabilities":{"location":false,"comms":false,"keywords":false},"downtime":[],"always_allowed":[],"zones":[]}"#
         );
     }
 
@@ -1223,11 +1325,12 @@ mod tests {
             capabilities: Capabilities::default(),
             downtime: vec![],
             always_allowed: vec![],
+            zones: vec![],
         })
         .unwrap();
         assert_eq!(
             json,
-            r#"{"blocked_packages":[],"time_limits":{"com.instagram.android":30},"blocked_domains":[],"keywords":[],"call_rules":{"blocked":[],"allowed":[],"allowed_only":false},"capabilities":{"location":false,"comms":false,"keywords":false},"downtime":[],"always_allowed":[]}"#
+            r#"{"blocked_packages":[],"time_limits":{"com.instagram.android":30},"blocked_domains":[],"keywords":[],"call_rules":{"blocked":[],"allowed":[],"allowed_only":false},"capabilities":{"location":false,"comms":false,"keywords":false},"downtime":[],"always_allowed":[],"zones":[]}"#
         );
     }
 
@@ -1242,11 +1345,12 @@ mod tests {
             capabilities: Capabilities::default(),
             downtime: vec![],
             always_allowed: vec![],
+            zones: vec![],
         })
         .unwrap();
         assert_eq!(
             json,
-            r#"{"blocked_packages":[],"time_limits":{},"blocked_domains":["example.com"],"keywords":[],"call_rules":{"blocked":[],"allowed":[],"allowed_only":false},"capabilities":{"location":false,"comms":false,"keywords":false},"downtime":[],"always_allowed":[]}"#
+            r#"{"blocked_packages":[],"time_limits":{},"blocked_domains":["example.com"],"keywords":[],"call_rules":{"blocked":[],"allowed":[],"allowed_only":false},"capabilities":{"location":false,"comms":false,"keywords":false},"downtime":[],"always_allowed":[],"zones":[]}"#
         );
     }
 
@@ -1642,6 +1746,35 @@ mod tests {
             vec!["Pixel 7 left School"]
         );
         assert!(alerts(at("stranger", AT_SCHOOL.lat, AT_SCHOOL.lon, 4)).is_empty()); // 401, no alert
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn phone_evaluated_zone_events_replace_the_fallback_and_are_kept_once() {
+        let (mut s, dir) = consented_state("phone-geofence");
+        s.set_zones(vec![school()]).unwrap();
+        let sync = SharedSyncState::new(s);
+        let pairing = paired_pixel(&dir);
+        let at = |lat: f64, events: &str| {
+            format!(
+                r#"{{"token":"tok","foreground_package":"x","timestamp":1000,"location":{{"lat":{lat},"lon":106.8272}},"geofence_events":{events}}}"#
+            )
+        };
+        let alerts = |body: String| handle_status(&pairing, &sync, &body).1;
+        // Seed the dashboard fallback presence outside the zone.
+        assert!(alerts(at(FAR_AWAY.lat, "[]")).is_empty());
+        // The phone is inside but reports no transition: the dashboard must not
+        // invent one from its own evaluation.
+        assert!(alerts(at(AT_SCHOOL.lat, "[]")).is_empty());
+        assert!(sync.lock().unwrap().geofence_events.is_empty());
+        // A real phone event is stored and alerted once, even when resent.
+        let event = r#"[{"zone":"School","entered":true,"time":900}]"#;
+        assert_eq!(
+            alerts(at(AT_SCHOOL.lat, event)),
+            vec!["Pixel 7 entered School"]
+        );
+        assert!(alerts(at(AT_SCHOOL.lat, event)).is_empty());
+        assert_eq!(sync.lock().unwrap().geofence_events.len(), 1);
         let _ = fs::remove_dir_all(&dir);
     }
 
