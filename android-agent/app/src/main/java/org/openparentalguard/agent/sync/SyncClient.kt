@@ -31,6 +31,9 @@ object SyncClient {
         loadCachedRules(context)
         if (started) return
         started = true
+        val app = context.applicationContext
+        // Every fix feeds the local zone evaluator; queued events ride the next push.
+        LocationTracker.onFix = { fix -> GeofenceStore.evaluate(app, fix) }
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         Thread {
             while (true) {
@@ -99,11 +102,14 @@ object SyncClient {
         if (caps.location) LocationTracker.ensureStarted(context) else LocationTracker.stop(context)
         val comms = if (Consent.commsDue(pushes, caps)) CommsReader.read(context) else null
         val alerts = KeywordAlerts.pending(context)
+        // Present (even empty) while location is on: tells the dashboard the phone
+        // evaluates zones itself. Null keeps the old dashboard-side evaluation.
+        val geofence = if (caps.location) GeofenceStore.pending(context) else null
         val body = SyncProtocol.statusBody(
             token, fg, System.currentTimeMillis() / 1000, usageMs, weekly,
             Consent.location(LocationTracker.lastFix, caps),
             if (caps.location) LocationTracker.availability(context) else null,
-            comms, alerts, tier,
+            geofence, comms, alerts, tier,
             accessibilityOn, DeviceOwnerTier.paused(context), EnforcementFailures.snapshot(),
         )
         OutputStreamWriter(conn.outputStream).use { it.write(body) }
@@ -114,6 +120,7 @@ object SyncClient {
         // Same for alerts. If the response is lost after the dashboard stored them,
         // they are resent; the dashboard drops the duplicates.
         KeywordAlerts.delivered(context, alerts)
+        if (geofence != null) GeofenceStore.delivered(context, geofence.size)
     }
 
     /**
@@ -175,6 +182,7 @@ object SyncClient {
         RulesStore.wipe(context)
         RulesStore.clear()
         RulesStore.rulesLoaded = true
+        GeofenceStore.clear(context)
         KeywordAlerts.delivered(context, KeywordAlerts.pending(context))
         Log.i(TAG, "Unpaired by the parent: rules lifted, Device Owner tier released")
     }
