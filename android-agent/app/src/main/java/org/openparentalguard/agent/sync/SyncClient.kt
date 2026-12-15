@@ -5,7 +5,6 @@ import android.util.Log
 import java.io.OutputStreamWriter
 import java.net.HttpURLConnection
 import java.net.URL
-import org.json.JSONException
 import org.openparentalguard.agent.pairing.TlsPinning
 import org.openparentalguard.agent.service.AppMonitorAccessibilityService
 import org.openparentalguard.agent.service.SyncForegroundService
@@ -123,10 +122,8 @@ object SyncClient {
     fun loadCachedRules(context: Context) {
         if (RulesStore.rulesLoaded) return
         val json = context.getSharedPreferences(RULES_PREFS_NAME, Context.MODE_PRIVATE).getString(KEY_RULES, null) ?: return
-        try {
-            applyRules(json, context)
-        } catch (e: JSONException) {
-            Log.w(TAG, "Ignoring unreadable cached rules", e)
+        if (!applyRules(json, context)) {
+            Log.w(TAG, "Ignoring unreadable cached rules; waiting for the next sync")
         }
     }
 
@@ -158,8 +155,9 @@ object SyncClient {
             }
         }
         val response = conn.inputStream.bufferedReader().use { it.readText() } // throws on any other error
-        applyRules(response, context)
-        context.getSharedPreferences(RULES_PREFS_NAME, Context.MODE_PRIVATE).edit().putString(KEY_RULES, response).apply()
+        if (applyRules(response, context)) {
+            context.getSharedPreferences(RULES_PREFS_NAME, Context.MODE_PRIVATE).edit().putString(KEY_RULES, response).apply()
+        }
         return true
     }
 
@@ -168,29 +166,27 @@ object SyncClient {
         DeviceOwnerTier.release(context)
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit().clear().apply()
         context.getSharedPreferences(RULES_PREFS_NAME, Context.MODE_PRIVATE).edit().clear().apply()
-        applyRules("{}", context)
+        RulesStore.clear()
+        RulesStore.rulesLoaded = true
         KeywordAlerts.delivered(context, KeywordAlerts.pending(context))
         Log.i(TAG, "Unpaired by the parent: rules lifted, Device Owner tier released")
     }
 
+    /**
+     * Hands one payload to the shared engine. Returns false when the payload is
+     * invalid: the last good rules stay in force and the caller must not cache it.
+     */
     @Synchronized
-    private fun applyRules(json: String, context: Context) {
-        // Parse everything before assigning: malformed JSON throws here and the
-        // last-known rules stay, rather than a half-updated set.
-        val blocked = SyncProtocol.parseBlockedPackages(json)
-        val limits = SyncProtocol.parseTimeLimits(json)
-        val domains = SyncProtocol.parseBlockedDomains(json)
-        val keywords = SyncProtocol.parseKeywords(json)
-        val calls = SyncProtocol.parseCallRules(json)
-        val caps = SyncProtocol.parseCapabilities(json)
-        val changed = caps != RulesStore.capabilities || !RulesStore.rulesLoaded
-        RulesStore.blockedPackages = blocked
-        RulesStore.timeLimits = limits
-        RulesStore.blockedDomains = domains
-        RulesStore.keywords = Consent.keywords(keywords, caps)
-        RulesStore.callRules = calls
-        RulesStore.capabilities = caps
+    private fun applyRules(json: String, context: Context): Boolean {
+        val wasLoaded = RulesStore.rulesLoaded
+        val before = RulesStore.capabilities
+        val accepted = RulesStore.replace(json)
+        if (!accepted) {
+            Log.w(TAG, "Rules rejected; keeping the last good set")
+            return false
+        }
         RulesStore.rulesLoaded = true
-        if (changed) SyncForegroundService.showNotice(context)
+        if (!wasLoaded || RulesStore.capabilities != before) SyncForegroundService.showNotice(context)
+        return true
     }
 }

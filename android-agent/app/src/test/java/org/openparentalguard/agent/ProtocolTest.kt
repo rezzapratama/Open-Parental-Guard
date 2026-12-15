@@ -14,7 +14,6 @@ import org.openparentalguard.agent.sync.CallRules
 import org.openparentalguard.agent.sync.CommsSnapshot
 import org.openparentalguard.agent.sync.DeviceOwnerTier
 import org.openparentalguard.agent.sync.Contact
-import org.openparentalguard.agent.sync.DomainMatcher
 import org.openparentalguard.agent.sync.KeywordAlert
 import org.openparentalguard.agent.sync.LocationFix
 import org.openparentalguard.agent.sync.SmsEntry
@@ -256,20 +255,21 @@ class ProtocolTest {
 
     @Test
     fun extractHostFromUrlForms() {
-        assertEquals("example.com", DomainMatcher.extractHost("example.com"))
-        assertEquals("example.com", DomainMatcher.extractHost("https://www.example.com/path?q=1"))
-        assertEquals("sub.example.com", DomainMatcher.extractHost("http://sub.example.com:8080/x"))
-        assertEquals("", DomainMatcher.extractHost("   "))
+        val engine = NativePolicy.engine("""{"blocked_domains":[]}""")
+        assertEquals("example.com", engine.checkDomain("example.com").host)
+        assertEquals("example.com", engine.checkDomain("https://www.example.com/path?q=1").host)
+        assertEquals("sub.example.com", engine.checkDomain("http://sub.example.com:8080/x").host)
+        assertEquals("", engine.checkDomain("   ").host)
     }
 
     @Test
     fun isBlockedMatchesHostAndSubdomainsOnly() {
-        val blocked = setOf("example.com")
-        assertTrue(DomainMatcher.isBlocked("example.com", blocked))
-        assertTrue(DomainMatcher.isBlocked("m.example.com", blocked))
-        assertFalse(DomainMatcher.isBlocked("notexample.com", blocked))
-        assertFalse(DomainMatcher.isBlocked("example.com.evil.net", blocked))
-        assertFalse(DomainMatcher.isBlocked("", blocked))
+        val engine = NativePolicy.engine("""{"blocked_domains":["example.com"]}""")
+        assertTrue(engine.checkDomain("example.com").blocked)
+        assertTrue(engine.checkDomain("m.example.com").blocked)
+        assertFalse(engine.checkDomain("notexample.com").blocked)
+        assertFalse(engine.checkDomain("example.com.evil.net").blocked)
+        assertFalse(engine.checkDomain("").blocked)
     }
 
     @Test
