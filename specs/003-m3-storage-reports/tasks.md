@@ -132,7 +132,7 @@ Repositori multi-bagian: `opg-core/`, `android-agent/`, `desktop-dashboard/`.
 
 ## Phase 8: Polish & Cross-Cutting Concerns
 
-- [ ] T038 Regenerasi binding Kotlin ke `android-agent/app/src/main/java/uniffi/opg_core/opg_core.kt` dengan `uniffi-bindgen`.
+- [X] T038 Regenerasi binding Kotlin ke `android-agent/app/src/main/java/uniffi/opg_core/opg_core.kt` dengan `uniffi-bindgen`.
 - [ ] T039 Bangun `libopg_core.so` untuk `armeabi-v7a`, `arm64-v8a`, dan `x86_64`, lalu komit ke `android-agent/app/src/main/jniLibs/<abi>/`.
 - [ ] T040 [P] Tulis uji JVM Android di `android-agent/app/src/test/java/org/openparentalguard/agent/StorageTest.kt` untuk roundtrip, retensi, dan ekspor lewat binding.
 - [ ] T041 Migrasikan `RulesStore.kt` dan `SyncClient.kt` ke `Storage` untuk pemuatan aturan; hapus pembacaan `rules_cache`.
