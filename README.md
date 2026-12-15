@@ -31,32 +31,36 @@ Memberi orang tua alat pemantauan dan pembatasan perangkat anak yang **100% grat
 ## Arsitektur ringkas
 
 ```
-          ┌──────────────────────────────┐
-          │   Inti bersama (Rust)         │  crypto E2E · pairing · transport RP0
-          │   opg-core · opg-net          │  policy · storage   (100% teruji TDD)
-          └───────────────┬──────────────┘
-                 UniFFI (binding otomatis)
-        ┌───────────────┬─┴─────────────┬───────────────┐
-   Android (Kotlin)   iOS (Swift)   Desktop (Tauri)   ...shim native tipis
+Inti bersama (Rust)
+  opg-core · opg-net
+    │  crypto E2E · pairing · transport RP0 · policy · storage
+    │
+    ├─ UniFFI ──────► Android (Kotlin) ──► shim native: Accessibility, VPN, DeviceOwner
+    │                 iOS (Swift) · rencana
+    ├─ link Rust ───► Desktop (Tauri) ───► Windows · macOS · Linux
+    └─ link Rust ───► opg-cli (Rust)
 ```
 
-- **Inti ditulis sekali dalam Rust** (`opg-core`, `opg-net`) dan dibagikan ke semua platform lewat **UniFFI**. Logika yang sensitif (kripto, protokol) hidup di sini.
-- **Shim native tipis** hanya untuk API sistem per-OS (AccessibilityService, UsageStats, dll. di Android; Family Controls di iOS).
+- **Inti ditulis sekali dalam Rust** (`opg-core`, `opg-net`) dan dibagikan ke semua platform. Android memakai **UniFFI**. Desktop dan CLI menaut crate Rust langsung. Logika yang sensitif (kripto, protokol) hidup di sini.
+- **Shim native tipis** hanya untuk API sistem per-OS (AccessibilityService, UsageStats, VpnService, DeviceOwner di Android).
 - **Dashboard orang tua** memakai **Tauri** (satu basis kode untuk Windows/macOS/Linux).
+- **iOS** belum ada; rencananya Swift lewat UniFFI.
 
 Detail keputusan arsitektur ada di [`docs/`](docs/) dan dokumen spesifikasi proyek.
 
 ## Status & keterbatasan
 
-Yang sudah ada (di cabang pengembangan, belum tentu di `main`):
+Yang sudah ada:
 
 | Modul | Status |
 |---|---|
 | Inti kripto E2E (X25519 + XChaCha20-Poly1305, HKDF) | selesai, teruji |
 | Pairing (SPAKE2, kode 6 digit, lockout) | selesai, teruji |
 | Transport LAN (TCP + framing, mDNS) | inti selesai; multicast live belum diuji |
-| Wiring aplikasi (Android/Desktop) | sedang berjalan |
-| Fitur produk (lokasi, layar, filter web, dll.) | belum |
+| Dashboard desktop (Tauri) | tertaut ke `opg-core` dan `opg-net` |
+| Android agent | sedang berjalan |
+| Fitur produk (M5 lokasi/SOS, M6 filter web, ringkasan notifikasi) | dasar ada, belum lengkap |
+| CLI `opg-cli` | `info`, `pair-code`, `keygen` |
 
 **Keterbatasan yang diketahui:**
 
@@ -85,7 +89,15 @@ Butuh Android Studio + NDK. `.so` dibangun lewat Gradle + `cargo-ndk` dari `opg-
 
 ### Desktop / Tauri (eksperimental)
 
-Butuh toolchain Tauri (lihat [tauri.app](https://tauri.app/start/prerequisites/)). Wiring dashboard ke `opg-core` masih dikerjakan.
+Butuh toolchain Tauri (lihat [tauri.app](https://tauri.app/start/prerequisites/)). Dashboard menaut `opg-core` dan `opg-net`; build penuh masih eksperimental.
+
+### CLI
+
+```bash
+cargo run --manifest-path opg-cli/Cargo.toml -- info
+cargo run --manifest-path opg-cli/Cargo.toml -- pair-code
+cargo run --manifest-path opg-cli/Cargo.toml -- keygen
+```
 
 ## Kontribusi
 
