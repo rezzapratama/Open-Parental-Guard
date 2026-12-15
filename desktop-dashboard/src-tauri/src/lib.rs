@@ -13,7 +13,7 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use sync::{
     CallRules, Capabilities, Comms, DeviceStatus, DomainEntry, GeofenceEvent, KeywordAlert,
-    SharedSyncState, SosAlert, WeeklyUsage, Zone,
+    NotificationEntry, SharedSyncState, SosAlert, WeeklyUsage, Zone,
 };
 use tauri::Manager;
 use tauri_plugin_notification::NotificationExt;
@@ -264,6 +264,14 @@ fn list_domain_history(
 }
 
 #[tauri::command]
+fn get_notifications(
+    token: Option<String>,
+    state: tauri::State<Arc<SharedSyncState>>,
+) -> Vec<NotificationEntry> {
+    state.lock().unwrap().notification_summary(token.as_deref())
+}
+
+#[tauri::command]
 fn delete_domain_entry(
     id: String,
     state: tauri::State<Arc<SharedSyncState>>,
@@ -437,6 +445,7 @@ fn commands<R: tauri::Runtime>(invoke: tauri::ipc::Invoke<R>) -> bool {
         get_sos_alerts,
         dismiss_sos,
         list_domain_history,
+        get_notifications,
         delete_domain_entry,
         clear_domain_history,
         list_device_status,

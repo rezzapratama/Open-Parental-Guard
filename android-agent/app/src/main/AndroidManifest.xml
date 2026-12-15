@@ -86,6 +86,17 @@
             </intent-filter>
         </receiver>
 
+        <!-- Counts notifications per app while the parent has notifications on.
+             Reads only the package and the silent flag, never the content. -->
+        <service
+            android:name=".service.GuardNotificationListenerService"
+            android:exported="true"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
+
         <!-- Rejects incoming calls the parent's call rules don't allow. Bound by Telecom
              only while this app holds the call-screening role (MainActivity asks). -->
         <service

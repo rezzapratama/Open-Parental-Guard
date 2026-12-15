@@ -78,6 +78,14 @@ impl PolicyEngine {
         matcher::reject_call(number.as_deref(), &rules)
     }
 
+    /// Nomor ada di daftar blokir panggilan; dipakai juga untuk menandai SMS.
+    pub fn number_blocked(&self, number: String) -> bool {
+        let blocked = self.lock().rules.call_rules.blocked.clone();
+        blocked
+            .iter()
+            .any(|entry| matcher::same_number(entry, &number))
+    }
+
     /// Kata kunci asli yang cocok dengan teks, tanpa duplikat.
     pub fn find_keywords(&self, text: String) -> Vec<String> {
         let keywords = self.lock().rules.keywords.clone();
@@ -104,6 +112,16 @@ mod tests {
             .replace_rules_json(r#"{"keywords": ["judi"]}"#.into())
             .expect("payload valid harus diterima");
         assert_eq!(engine.rules().keywords, vec!["judi"]);
+    }
+
+    #[test]
+    fn blocked_number_matches_normalized_digits() {
+        let engine = PolicyEngine::new();
+        engine
+            .replace_rules_json(r#"{"call_rules": {"blocked": ["+62 812-3456-7890"]}}"#.into())
+            .expect("payload valid harus diterima");
+        assert!(engine.number_blocked("081234567890".into()));
+        assert!(!engine.number_blocked("+6281".into()));
     }
 
     #[test]

@@ -159,7 +159,7 @@ object RulesStore {
     /** sec2: what the parent turned on; gates location, comms and keyword collection. */
     val capabilities: Capabilities
         get() = rules()?.capabilities?.let {
-            Capabilities(location = it.location, comms = it.comms, keywords = it.keywords, web = it.web, webHistory = it.webHistory)
+            Capabilities(location = it.location, comms = it.comms, keywords = it.keywords, web = it.web, webHistory = it.webHistory, notifications = it.notifications)
         } ?: Capabilities()
 
     /** False until rules are known (pulled, or loaded from the last pull): until then empty sets mean "unknown". */
