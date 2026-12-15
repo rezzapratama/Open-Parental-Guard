@@ -20,6 +20,7 @@ import android.view.accessibility.AccessibilityWindowInfo
 import android.widget.Toast
 import androidx.core.content.ContextCompat
 import java.time.LocalDateTime
+import org.openparentalguard.agent.sync.EnforcementFailures
 import org.openparentalguard.agent.sync.KeywordAlert
 import org.openparentalguard.agent.sync.KeywordAlerts
 import org.openparentalguard.agent.sync.RulesStore
@@ -169,7 +170,11 @@ class AppMonitorAccessibilityService : AccessibilityService() {
         )
         if (decision.action != AppAction.CLOSE) return false
         Log.d(TAG, "Sending $pkg home: ${decision.reason}")
-        performGlobalAction(GLOBAL_ACTION_HOME)
+        if (performGlobalAction(GLOBAL_ACTION_HOME)) {
+            EnforcementFailures.resolve("home_failed", pkg)
+        } else {
+            EnforcementFailures.report("home_failed", pkg)
+        }
         return true
     }
 
@@ -232,6 +237,11 @@ class AppMonitorAccessibilityService : AccessibilityService() {
     }
 
     override fun onInterrupt() {}
+
+    override fun onUnbind(intent: Intent?): Boolean {
+        EnforcementFailures.report("accessibility_off")
+        return super.onUnbind(intent)
+    }
 
     companion object {
         /**

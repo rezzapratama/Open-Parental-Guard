@@ -80,6 +80,9 @@ object SyncClient {
     }
 
     private fun pushStatus(host: String, port: Int, token: String, pin: String, context: Context, tier: String) {
+        val accessibilityOn = AppMonitorAccessibilityService.isOn(context)
+        if (accessibilityOn) EnforcementFailures.resolve("accessibility_off")
+        else EnforcementFailures.report("accessibility_off")
         val conn = (URL("https://$host:$port/status").openConnection() as HttpURLConnection).apply {
             requestMethod = "POST"
             doOutput = true
@@ -101,7 +104,7 @@ object SyncClient {
         val body = SyncProtocol.statusBody(
             token, fg, System.currentTimeMillis() / 1000, usageMs, weekly,
             Consent.location(LocationTracker.lastFix, caps), comms, alerts, tier,
-            AppMonitorAccessibilityService.isOn(context), DeviceOwnerTier.paused(context),
+            accessibilityOn, DeviceOwnerTier.paused(context), EnforcementFailures.snapshot(),
         )
         OutputStreamWriter(conn.outputStream).use { it.write(body) }
         conn.inputStream.use { it.readBytes() }
@@ -132,8 +135,12 @@ object SyncClient {
     private fun applyDeviceOwnerPolicies(context: Context) {
         try {
             val hasReleaseCode = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).getString(KEY_RELEASE_CODE, null) != null
-            DeviceOwnerTier.enforce(context, hasReleaseCode)
+            val failed = DeviceOwnerTier.enforce(context, hasReleaseCode)
+            EnforcementFailures.retain("suspend_refused", failed)
+            failed.forEach { EnforcementFailures.report("suspend_refused", it) }
+            EnforcementFailures.resolve("suspend_error")
         } catch (e: Exception) {
+            EnforcementFailures.report("suspend_error")
             Log.w(TAG, "Device Owner policies failed; retrying next tick", e)
         }
     }
@@ -183,8 +190,10 @@ object SyncClient {
         val accepted = RulesStore.replace(json)
         if (!accepted) {
             Log.w(TAG, "Rules rejected; keeping the last good set")
+            EnforcementFailures.report("rules_rejected")
             return false
         }
+        EnforcementFailures.resolve("rules_rejected")
         RulesStore.rulesLoaded = true
         if (!wasLoaded || RulesStore.capabilities != before) SyncForegroundService.showNotice(context)
         return true

@@ -18,6 +18,7 @@ import org.openparentalguard.agent.sync.KeywordAlert
 import org.openparentalguard.agent.sync.LocationFix
 import org.openparentalguard.agent.sync.SmsEntry
 import org.openparentalguard.agent.sync.SyncProtocol
+import uniffi.opg_core.EnforcementFailure
 
 /** Locks the dashboard sync wire format the agent produces and consumes. */
 class ProtocolTest {
@@ -106,6 +107,25 @@ class ProtocolTest {
         assertEquals(DeviceOwnerTier.ACCESSIBILITY, obj.getString("enforcement_tier"))
         assertTrue(obj.getBoolean("accessibility_on"))
         assertEquals(0, obj.getJSONArray("paused_packages").length())
+        assertEquals(0, obj.getJSONArray("enforcement_failures").length())
+    }
+
+    @Test
+    fun statusBodyReportsEnforcementFailuresSorted() {
+        val obj = JSONObject(
+            SyncProtocol.statusBody(
+                "tok", "com.x", 1L, 0L, emptyMap(),
+                enforcementFailures = listOf(
+                    EnforcementFailure("suspend_error", ""),
+                    EnforcementFailure("home_failed", "com.b"),
+                    EnforcementFailure("home_failed", "com.a"),
+                ),
+            ),
+        )
+        assertEquals(
+            """[{"code":"home_failed","package":"com.a"},{"code":"home_failed","package":"com.b"},{"code":"suspend_error","package":""}]""",
+            obj.getJSONArray("enforcement_failures").toString(),
+        )
     }
 
     @Test

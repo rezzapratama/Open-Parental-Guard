@@ -287,4 +287,24 @@ mod tests {
             .expect("payload valid");
         assert_eq!(e.lock().downtime_latch, None);
     }
+
+    #[test]
+    fn decide_app_stays_under_five_ms() {
+        let e = engine(
+            r#"{"blocked_packages":["com.game"],"time_limits":{"com.chat":30,"com.social":60},"downtime":[{"active":true,"days":["mon"],"start_minute":1320,"end_minute":360}],"always_allowed":["com.school"]}"#,
+        );
+        let rounds = 1_000u32;
+        let start = std::time::Instant::now();
+        for i in 0..rounds {
+            let minute = i % 1440;
+            let _ = app(&e, "com.chat", 60_000, minute, Weekday::Mon, u64::from(i));
+            let _ = app(&e, "com.school", 0, minute, Weekday::Mon, u64::from(i));
+        }
+        let per_call = start.elapsed() / (rounds * 2);
+        println!("SC-002: rata-rata {per_call:?} per keputusan");
+        assert!(
+            per_call < std::time::Duration::from_millis(5),
+            "SC-002 gagal: rata-rata {per_call:?} per keputusan"
+        );
+    }
 }
