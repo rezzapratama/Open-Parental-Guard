@@ -13,6 +13,7 @@ import org.openparentalguard.agent.sync.CommsReader
 import org.openparentalguard.agent.sync.CallRules
 import org.openparentalguard.agent.sync.CommsSnapshot
 import org.openparentalguard.agent.sync.DeviceOwnerTier
+import org.openparentalguard.agent.sync.GeofenceEvent
 import org.openparentalguard.agent.sync.Contact
 import org.openparentalguard.agent.sync.KeywordAlert
 import org.openparentalguard.agent.sync.LocationFix
@@ -159,6 +160,36 @@ class ProtocolTest {
         // Older agents had no status: the key must not appear as a JSON null.
         val plain = JSONObject(SyncProtocol.statusBody("tok", "com.x", 1L, 0L, emptyMap()))
         assertFalse(plain.has("location_status"))
+    }
+
+    @Test
+    fun parseZonesKeepsNamedEntriesAndDropsTheRest() {
+        val json = """
+            {"zones":[
+              {"name":"Sekolah","lat":-6.2,"lon":106.8,"radius_m":300.0},
+              {"name":"  ","lat":0.0,"lon":0.0,"radius_m":10.0},
+              {"nama":"salah"}
+            ]}
+        """.trimIndent()
+        val zones = SyncProtocol.parseZones(json)
+        assertEquals(1, zones.size)
+        assertEquals("Sekolah", zones[0].name)
+        assertEquals(300.0, zones[0].radiusM, 0.001)
+        assertTrue(SyncProtocol.parseZones("{}").isEmpty())
+    }
+
+    @Test
+    fun statusBodyMarksTheM5AgentWithGeofenceEvents() {
+        val events = listOf(GeofenceEvent("Sekolah", true, 123L))
+        val with = JSONObject(SyncProtocol.statusBody("tok", "com.x", 1L, 0L, emptyMap(), geofenceEvents = events))
+        val arr = with.getJSONArray("geofence_events")
+        assertEquals(1, arr.length())
+        assertTrue(arr.getJSONObject(0).getBoolean("entered"))
+        // An empty list still marks the agent, so the dashboard trusts it.
+        val empty = JSONObject(SyncProtocol.statusBody("tok", "com.x", 1L, 0L, emptyMap(), geofenceEvents = emptyList()))
+        assertTrue(empty.has("geofence_events"))
+        // Null keeps the dashboard-side evaluation for agents that cannot evaluate.
+        assertFalse(JSONObject(SyncProtocol.statusBody("tok", "com.x", 1L, 0L, emptyMap())).has("geofence_events"))
     }
 
     @Test

@@ -4,6 +4,7 @@ import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
 import uniffi.opg_core.EnforcementFailure
+import uniffi.opg_core.Zone
 
 /**
  * Wire format for /status (push) and /rules (pull). Pure — no Android framework
@@ -18,6 +19,9 @@ data class LocationFix(
     val timeSec: Long,
     val trusted: Boolean = true,
 )
+
+/** One zone transition evaluated on the phone, queued until the dashboard takes it. */
+data class GeofenceEvent(val zone: String, val entered: Boolean, val timeMs: Long)
 
 /** One call-log row: who, when, how long. Never audio. */
 data class CallEntry(val number: String, val name: String, val kind: String, val timeMs: Long, val durationSec: Long)
@@ -66,6 +70,7 @@ object SyncProtocol {
         weeklyUsage: Map<String, Long>,
         location: LocationFix? = null,
         locationStatus: String? = null,
+        geofenceEvents: List<GeofenceEvent>? = null,
         comms: CommsSnapshot? = null,
         keywordAlerts: List<KeywordAlert> = emptyList(),
         enforcementTier: String = DeviceOwnerTier.ACCESSIBILITY,
@@ -106,6 +111,18 @@ object SyncProtocol {
         }
         // Only while the parent has location on; tells "denied" from "GPS off".
         if (locationStatus != null) body.put("location_status", locationStatus)
+        // Present on every M5 push while location is on, even when empty: its
+        // presence tells the dashboard the phone evaluates zones itself.
+        if (geofenceEvents != null) {
+            body.put(
+                "geofence_events",
+                JSONArray().apply {
+                    geofenceEvents.forEach {
+                        put(JSONObject().put("zone", it.zone).put("entered", it.entered).put("time", it.timeMs))
+                    }
+                },
+            )
+        }
         // Only on the pushes that carry it (see SyncClient); absent = nothing new.
         if (comms != null) body.put("comms", commsJson(comms))
         if (keywordAlerts.isNotEmpty()) body.put("keyword_alerts", keywordAlertsJson(keywordAlerts))
@@ -166,6 +183,30 @@ object SyncProtocol {
         val arr = JSONObject(json).optJSONArray("blocked_domains") ?: return emptySet()
         return (0 until arr.length()).map { arr.getString(it) }.toSet()
     }
+
+    /** Zones to evaluate on the phone; absent key -> none. Invalid entries are dropped by opg-core. */
+    fun parseZones(json: String): List<Zone> {
+        val arr = JSONObject(json).optJSONArray("zones") ?: return emptyList()
+        val out = ArrayList<Zone>(arr.length())
+        for (i in 0 until arr.length()) {
+            val obj = arr.optJSONObject(i) ?: continue
+            val name = obj.optString("name").trim()
+            if (name.isEmpty()) continue
+            out.add(
+                Zone(
+                    name,
+                    obj.optDouble("lat", Double.NaN),
+                    obj.optDouble("lon", Double.NaN),
+                    obj.optDouble("radius_m", 0.0),
+                ),
+            )
+        }
+        return out
+    }
+
+    /** SMS fallback number for SOS; empty when the parent set none. */
+    fun parseEmergencyContact(json: String): String =
+        JSONObject(json).optString("emergency_contact").trim()
 
     /**
      * True when a 410 from /rules carries the release code this phone got at pairing: the

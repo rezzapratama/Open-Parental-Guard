@@ -26,6 +26,9 @@ object LocationTracker {
     @Volatile var lastFix: LocationFix? = null
         private set
 
+    /** Called on every accepted fix; geofence evaluation hangs off this. */
+    @Volatile var onFix: ((LocationFix) -> Unit)? = null
+
     @Volatile private var registered = false
 
     // An explicit object, not a lambda: before API 30 the other three callbacks
@@ -95,6 +98,7 @@ object LocationTracker {
             fixSec,
             !isMock(location),
         )
+        onFix?.invoke(lastFix!!)
     }
 
     private fun isMock(location: Location): Boolean =

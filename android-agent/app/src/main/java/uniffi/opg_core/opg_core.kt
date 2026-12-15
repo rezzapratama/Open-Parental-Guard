@@ -774,6 +774,24 @@ internal interface UniffiForeignFutureCompleteVoid : com.sun.jna.Callback {
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 // A JNA Library to expose the extern-C FFI definitions.
 // This is an implementation detail which will be called internally by the public API.
 
@@ -793,6 +811,18 @@ internal interface UniffiLib : Library {
         }
     }
 
+    fun uniffi_opg_core_fn_clone_geofenceevaluator(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
+    ): Pointer
+    fun uniffi_opg_core_fn_free_geofenceevaluator(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
+    ): Unit
+    fun uniffi_opg_core_fn_constructor_geofenceevaluator_new(uniffi_out_err: UniffiRustCallStatus, 
+    ): Pointer
+    fun uniffi_opg_core_fn_method_geofenceevaluator_evaluate(`ptr`: Pointer,`zones`: RustBuffer.ByValue,`fix`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_opg_core_fn_method_geofenceevaluator_load_state_json(`ptr`: Pointer,`json`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): Unit
+    fun uniffi_opg_core_fn_method_geofenceevaluator_state_json(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
     fun uniffi_opg_core_fn_clone_policyengine(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
     ): Pointer
     fun uniffi_opg_core_fn_free_policyengine(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
@@ -857,7 +887,15 @@ internal interface UniffiLib : Library {
     ): RustBuffer.ByValue
     fun uniffi_opg_core_fn_func_seal(`sender`: RustBuffer.ByValue,`recipientPublic`: RustBuffer.ByValue,`aad`: RustBuffer.ByValue,`plaintext`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
+    fun uniffi_opg_core_fn_func_should_sample(`last`: RustBuffer.ByValue,`next`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): Byte
+    fun uniffi_opg_core_fn_func_sms_text(`deviceName`: RustBuffer.ByValue,`timeLabel`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_opg_core_fn_func_sos_allowed(`lastMs`: Long,`nowMs`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    ): Byte
     fun uniffi_opg_core_fn_func_validate_downtime(`schedules`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): Unit
+    fun uniffi_opg_core_fn_func_validate_zone(`zone`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
     fun ffi_opg_core_rustbuffer_alloc(`size`: Long,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
@@ -981,7 +1019,21 @@ internal interface UniffiLib : Library {
     ): Short
     fun uniffi_opg_core_checksum_func_seal(
     ): Short
+    fun uniffi_opg_core_checksum_func_should_sample(
+    ): Short
+    fun uniffi_opg_core_checksum_func_sms_text(
+    ): Short
+    fun uniffi_opg_core_checksum_func_sos_allowed(
+    ): Short
     fun uniffi_opg_core_checksum_func_validate_downtime(
+    ): Short
+    fun uniffi_opg_core_checksum_func_validate_zone(
+    ): Short
+    fun uniffi_opg_core_checksum_method_geofenceevaluator_evaluate(
+    ): Short
+    fun uniffi_opg_core_checksum_method_geofenceevaluator_load_state_json(
+    ): Short
+    fun uniffi_opg_core_checksum_method_geofenceevaluator_state_json(
     ): Short
     fun uniffi_opg_core_checksum_method_policyengine_check_domain(
     ): Short
@@ -1025,6 +1077,8 @@ internal interface UniffiLib : Library {
     ): Short
     fun uniffi_opg_core_checksum_method_storage_update(
     ): Short
+    fun uniffi_opg_core_checksum_constructor_geofenceevaluator_new(
+    ): Short
     fun uniffi_opg_core_checksum_constructor_policyengine_new(
     ): Short
     fun uniffi_opg_core_checksum_constructor_storage_open(
@@ -1061,7 +1115,28 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
     if (lib.uniffi_opg_core_checksum_func_seal() != 41839.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if (lib.uniffi_opg_core_checksum_func_should_sample() != 52858.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_opg_core_checksum_func_sms_text() != 12843.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_opg_core_checksum_func_sos_allowed() != 38441.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if (lib.uniffi_opg_core_checksum_func_validate_downtime() != 48738.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_opg_core_checksum_func_validate_zone() != 51510.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_opg_core_checksum_method_geofenceevaluator_evaluate() != 3983.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_opg_core_checksum_method_geofenceevaluator_load_state_json() != 11472.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_opg_core_checksum_method_geofenceevaluator_state_json() != 31865.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_opg_core_checksum_method_policyengine_check_domain() != 42468.toShort()) {
@@ -1125,6 +1200,9 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_opg_core_checksum_method_storage_update() != 52711.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_opg_core_checksum_constructor_geofenceevaluator_new() != 41835.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_opg_core_checksum_constructor_policyengine_new() != 41077.toShort()) {
@@ -1223,6 +1301,29 @@ public object FfiConverterULong: FfiConverter<ULong, Long> {
 
     override fun write(value: ULong, buf: ByteBuffer) {
         buf.putLong(value.toLong())
+    }
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterDouble: FfiConverter<Double, Double> {
+    override fun lift(value: Double): Double {
+        return value
+    }
+
+    override fun read(buf: ByteBuffer): Double {
+        return buf.getDouble()
+    }
+
+    override fun lower(value: Double): Double {
+        return value
+    }
+
+    override fun allocationSize(value: Double) = 8UL
+
+    override fun write(value: Double, buf: ByteBuffer) {
+        buf.putDouble(value)
     }
 }
 
@@ -1487,6 +1588,302 @@ private class JavaLangRefCleanable(
 ) : UniffiCleaner.Cleanable {
     override fun clean() = cleanable.clean()
 }
+/**
+ * Objek stateful yang dipegang agen Android; state dapat disimpan dan dimuat.
+ */
+public interface GeofenceEvaluatorInterface {
+    
+    /**
+     * Evaluasi satu fix terhadap zona. Transisi dikembalikan sekali per perubahan.
+     */
+    fun `evaluate`(`zones`: List<Zone>, `fix`: LocationFix): List<GeofenceTransition>
+    
+    /**
+     * Muat state dari JSON yang disimpan sebelumnya. State lama dipertahankan
+     * bila JSON tidak valid.
+     */
+    fun `loadStateJson`(`json`: kotlin.String)
+    
+    /**
+     * State untuk disimpan ponsel.
+     */
+    fun `stateJson`(): kotlin.String
+    
+    companion object
+}
+
+/**
+ * Objek stateful yang dipegang agen Android; state dapat disimpan dan dimuat.
+ */
+open class GeofenceEvaluator: Disposable, AutoCloseable, GeofenceEvaluatorInterface {
+
+    constructor(pointer: Pointer) {
+        this.pointer = pointer
+        this.cleanable = UniffiLib.CLEANER.register(this, UniffiCleanAction(pointer))
+    }
+
+    /**
+     * This constructor can be used to instantiate a fake object. Only used for tests. Any
+     * attempt to actually use an object constructed this way will fail as there is no
+     * connected Rust object.
+     */
+    @Suppress("UNUSED_PARAMETER")
+    constructor(noPointer: NoPointer) {
+        this.pointer = null
+        this.cleanable = UniffiLib.CLEANER.register(this, UniffiCleanAction(pointer))
+    }
+    constructor() :
+        this(
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_opg_core_fn_constructor_geofenceevaluator_new(
+        _status)
+}
+    )
+
+    protected val pointer: Pointer?
+    protected val cleanable: UniffiCleaner.Cleanable
+
+    private val wasDestroyed = AtomicBoolean(false)
+    private val callCounter = AtomicLong(1)
+
+    override fun destroy() {
+        // Only allow a single call to this method.
+        // TODO: maybe we should log a warning if called more than once?
+        if (this.wasDestroyed.compareAndSet(false, true)) {
+            // This decrement always matches the initial count of 1 given at creation time.
+            if (this.callCounter.decrementAndGet() == 0L) {
+                cleanable.clean()
+            }
+        }
+    }
+
+    @Synchronized
+    override fun close() {
+        this.destroy()
+    }
+
+    internal inline fun <R> callWithPointer(block: (ptr: Pointer) -> R): R {
+        // Check and increment the call counter, to keep the object alive.
+        // This needs a compare-and-set retry loop in case of concurrent updates.
+        do {
+            val c = this.callCounter.get()
+            if (c == 0L) {
+                throw IllegalStateException("${this.javaClass.simpleName} object has already been destroyed")
+            }
+            if (c == Long.MAX_VALUE) {
+                throw IllegalStateException("${this.javaClass.simpleName} call counter would overflow")
+            }
+        } while (! this.callCounter.compareAndSet(c, c + 1L))
+        // Now we can safely do the method call without the pointer being freed concurrently.
+        try {
+            return block(this.uniffiClonePointer())
+        } finally {
+            // This decrement always matches the increment we performed above.
+            if (this.callCounter.decrementAndGet() == 0L) {
+                cleanable.clean()
+            }
+        }
+    }
+
+    // Use a static inner class instead of a closure so as not to accidentally
+    // capture `this` as part of the cleanable's action.
+    private class UniffiCleanAction(private val pointer: Pointer?) : Runnable {
+        override fun run() {
+            pointer?.let { ptr ->
+                uniffiRustCall { status ->
+                    UniffiLib.INSTANCE.uniffi_opg_core_fn_free_geofenceevaluator(ptr, status)
+                }
+            }
+        }
+    }
+
+    fun uniffiClonePointer(): Pointer {
+        return uniffiRustCall() { status ->
+            UniffiLib.INSTANCE.uniffi_opg_core_fn_clone_geofenceevaluator(pointer!!, status)
+        }
+    }
+
+    
+    /**
+     * Evaluasi satu fix terhadap zona. Transisi dikembalikan sekali per perubahan.
+     */override fun `evaluate`(`zones`: List<Zone>, `fix`: LocationFix): List<GeofenceTransition> {
+            return FfiConverterSequenceTypeGeofenceTransition.lift(
+    callWithPointer {
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_opg_core_fn_method_geofenceevaluator_evaluate(
+        it, FfiConverterSequenceTypeZone.lower(`zones`),FfiConverterTypeLocationFix.lower(`fix`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * Muat state dari JSON yang disimpan sebelumnya. State lama dipertahankan
+     * bila JSON tidak valid.
+     */
+    @Throws(LocationException::class)override fun `loadStateJson`(`json`: kotlin.String)
+        = 
+    callWithPointer {
+    uniffiRustCallWithError(LocationException) { _status ->
+    UniffiLib.INSTANCE.uniffi_opg_core_fn_method_geofenceevaluator_load_state_json(
+        it, FfiConverterString.lower(`json`),_status)
+}
+    }
+    
+    
+
+    
+    /**
+     * State untuk disimpan ponsel.
+     */override fun `stateJson`(): kotlin.String {
+            return FfiConverterString.lift(
+    callWithPointer {
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_opg_core_fn_method_geofenceevaluator_state_json(
+        it, _status)
+}
+    }
+    )
+    }
+    
+
+    
+
+    
+    
+    companion object
+    
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeGeofenceEvaluator: FfiConverter<GeofenceEvaluator, Pointer> {
+
+    override fun lower(value: GeofenceEvaluator): Pointer {
+        return value.uniffiClonePointer()
+    }
+
+    override fun lift(value: Pointer): GeofenceEvaluator {
+        return GeofenceEvaluator(value)
+    }
+
+    override fun read(buf: ByteBuffer): GeofenceEvaluator {
+        // The Rust code always writes pointers as 8 bytes, and will
+        // fail to compile if they don't fit.
+        return lift(Pointer(buf.getLong()))
+    }
+
+    override fun allocationSize(value: GeofenceEvaluator) = 8UL
+
+    override fun write(value: GeofenceEvaluator, buf: ByteBuffer) {
+        // The Rust code always expects pointers written as 8 bytes,
+        // and will fail to compile if they don't fit.
+        buf.putLong(Pointer.nativeValue(lower(value)))
+    }
+}
+
+
+// This template implements a class for working with a Rust struct via a Pointer/Arc<T>
+// to the live Rust struct on the other side of the FFI.
+//
+// Each instance implements core operations for working with the Rust `Arc<T>` and the
+// Kotlin Pointer to work with the live Rust struct on the other side of the FFI.
+//
+// There's some subtlety here, because we have to be careful not to operate on a Rust
+// struct after it has been dropped, and because we must expose a public API for freeing
+// theq Kotlin wrapper object in lieu of reliable finalizers. The core requirements are:
+//
+//   * Each instance holds an opaque pointer to the underlying Rust struct.
+//     Method calls need to read this pointer from the object's state and pass it in to
+//     the Rust FFI.
+//
+//   * When an instance is no longer needed, its pointer should be passed to a
+//     special destructor function provided by the Rust FFI, which will drop the
+//     underlying Rust struct.
+//
+//   * Given an instance, calling code is expected to call the special
+//     `destroy` method in order to free it after use, either by calling it explicitly
+//     or by using a higher-level helper like the `use` method. Failing to do so risks
+//     leaking the underlying Rust struct.
+//
+//   * We can't assume that calling code will do the right thing, and must be prepared
+//     to handle Kotlin method calls executing concurrently with or even after a call to
+//     `destroy`, and to handle multiple (possibly concurrent!) calls to `destroy`.
+//
+//   * We must never allow Rust code to operate on the underlying Rust struct after
+//     the destructor has been called, and must never call the destructor more than once.
+//     Doing so may trigger memory unsafety.
+//
+//   * To mitigate many of the risks of leaking memory and use-after-free unsafety, a `Cleaner`
+//     is implemented to call the destructor when the Kotlin object becomes unreachable.
+//     This is done in a background thread. This is not a panacea, and client code should be aware that
+//      1. the thread may starve if some there are objects that have poorly performing
+//     `drop` methods or do significant work in their `drop` methods.
+//      2. the thread is shared across the whole library. This can be tuned by using `android_cleaner = true`,
+//         or `android = true` in the [`kotlin` section of the `uniffi.toml` file](https://mozilla.github.io/uniffi-rs/kotlin/configuration.html).
+//
+// If we try to implement this with mutual exclusion on access to the pointer, there is the
+// possibility of a race between a method call and a concurrent call to `destroy`:
+//
+//    * Thread A starts a method call, reads the value of the pointer, but is interrupted
+//      before it can pass the pointer over the FFI to Rust.
+//    * Thread B calls `destroy` and frees the underlying Rust struct.
+//    * Thread A resumes, passing the already-read pointer value to Rust and triggering
+//      a use-after-free.
+//
+// One possible solution would be to use a `ReadWriteLock`, with each method call taking
+// a read lock (and thus allowed to run concurrently) and the special `destroy` method
+// taking a write lock (and thus blocking on live method calls). However, we aim not to
+// generate methods with any hidden blocking semantics, and a `destroy` method that might
+// block if called incorrectly seems to meet that bar.
+//
+// So, we achieve our goals by giving each instance an associated `AtomicLong` counter to track
+// the number of in-flight method calls, and an `AtomicBoolean` flag to indicate whether `destroy`
+// has been called. These are updated according to the following rules:
+//
+//    * The initial value of the counter is 1, indicating a live object with no in-flight calls.
+//      The initial value for the flag is false.
+//
+//    * At the start of each method call, we atomically check the counter.
+//      If it is 0 then the underlying Rust struct has already been destroyed and the call is aborted.
+//      If it is nonzero them we atomically increment it by 1 and proceed with the method call.
+//
+//    * At the end of each method call, we atomically decrement and check the counter.
+//      If it has reached zero then we destroy the underlying Rust struct.
+//
+//    * When `destroy` is called, we atomically flip the flag from false to true.
+//      If the flag was already true we silently fail.
+//      Otherwise we atomically decrement and check the counter.
+//      If it has reached zero then we destroy the underlying Rust struct.
+//
+// Astute readers may observe that this all sounds very similar to the way that Rust's `Arc<T>` works,
+// and indeed it is, with the addition of a flag to guard against multiple calls to `destroy`.
+//
+// The overall effect is that the underlying Rust struct is destroyed only when `destroy` has been
+// called *and* all in-flight method calls have completed, avoiding violating any of the expectations
+// of the underlying Rust code.
+//
+// This makes a cleaner a better alternative to _not_ calling `destroy()` as
+// and when the object is finished with, but the abstraction is not perfect: if the Rust object's `drop`
+// method is slow, and/or there are many objects to cleanup, and it's on a low end Android device, then the cleaner
+// thread may be starved, and the app will leak memory.
+//
+// In this case, `destroy`ing manually may be a better solution.
+//
+// The cleaner can live side by side with the manual calling of `destroy`. In the order of responsiveness, uniffi objects
+// with Rust peers are reclaimed:
+//
+// 1. By calling the `destroy` method of the object, which calls `rustObject.free()`. If that doesn't happen:
+// 2. When the object becomes unreachable, AND the Cleaner thread gets to call `rustObject.free()`. If the thread is starved then:
+// 3. The memory is reclaimed when the process terminates.
+//
+// [1] https://stackoverflow.com/questions/24376768/can-java-finalize-an-object-when-it-is-still-in-scope/24380219
+//
+
+
 /**
  * Objek stateful yang memegang snapshot aturan berlaku.
  */
@@ -2593,6 +2990,48 @@ public object FfiConverterTypeFamilyRules: FfiConverterRustBuffer<FamilyRules> {
 
 
 
+/**
+ * Satu transisi zona yang harus dikirim ke dashboard.
+ */
+data class GeofenceTransition (
+    var `zone`: kotlin.String, 
+    /**
+     * true = masuk, false = keluar.
+     */
+    var `entered`: kotlin.Boolean, 
+    var `timeMs`: kotlin.ULong
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeGeofenceTransition: FfiConverterRustBuffer<GeofenceTransition> {
+    override fun read(buf: ByteBuffer): GeofenceTransition {
+        return GeofenceTransition(
+            FfiConverterString.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterULong.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: GeofenceTransition) = (
+            FfiConverterString.allocationSize(value.`zone`) +
+            FfiConverterBoolean.allocationSize(value.`entered`) +
+            FfiConverterULong.allocationSize(value.`timeMs`)
+    )
+
+    override fun write(value: GeofenceTransition, buf: ByteBuffer) {
+            FfiConverterString.write(value.`zone`, buf)
+            FfiConverterBoolean.write(value.`entered`, buf)
+            FfiConverterULong.write(value.`timeMs`, buf)
+    }
+}
+
+
+
 data class ImportReport (
     var `inserted`: kotlin.ULong, 
     var `skipped`: kotlin.ULong, 
@@ -2661,6 +3100,56 @@ public object FfiConverterTypeKeyPair: FfiConverterRustBuffer<KeyPair> {
     override fun write(value: KeyPair, buf: ByteBuffer) {
             FfiConverterByteArray.write(value.`public`, buf)
             FfiConverterByteArray.write(value.`secret`, buf)
+    }
+}
+
+
+
+/**
+ * Satu pembacaan lokasi dari platform.
+ */
+data class LocationFix (
+    var `lat`: kotlin.Double, 
+    var `lon`: kotlin.Double, 
+    var `accuracyM`: kotlin.Double, 
+    var `timeMs`: kotlin.ULong, 
+    /**
+     * false bila Android melaporkan mock location.
+     */
+    var `trusted`: kotlin.Boolean
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeLocationFix: FfiConverterRustBuffer<LocationFix> {
+    override fun read(buf: ByteBuffer): LocationFix {
+        return LocationFix(
+            FfiConverterDouble.read(buf),
+            FfiConverterDouble.read(buf),
+            FfiConverterDouble.read(buf),
+            FfiConverterULong.read(buf),
+            FfiConverterBoolean.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: LocationFix) = (
+            FfiConverterDouble.allocationSize(value.`lat`) +
+            FfiConverterDouble.allocationSize(value.`lon`) +
+            FfiConverterDouble.allocationSize(value.`accuracyM`) +
+            FfiConverterULong.allocationSize(value.`timeMs`) +
+            FfiConverterBoolean.allocationSize(value.`trusted`)
+    )
+
+    override fun write(value: LocationFix, buf: ByteBuffer) {
+            FfiConverterDouble.write(value.`lat`, buf)
+            FfiConverterDouble.write(value.`lon`, buf)
+            FfiConverterDouble.write(value.`accuracyM`, buf)
+            FfiConverterULong.write(value.`timeMs`, buf)
+            FfiConverterBoolean.write(value.`trusted`, buf)
     }
 }
 
@@ -2857,6 +3346,84 @@ public object FfiConverterTypeReportCount: FfiConverterRustBuffer<ReportCount> {
     override fun write(value: ReportCount, buf: ByteBuffer) {
             FfiConverterTypeRecordKind.write(value.`kind`, buf)
             FfiConverterULong.write(value.`count`, buf)
+    }
+}
+
+
+
+/**
+ * Interval minimum dan jarak minimum antar sampel yang dikirim.
+ */
+data class SamplingPolicy (
+    var `minIntervalS`: kotlin.ULong, 
+    var `minDistanceM`: kotlin.Double
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeSamplingPolicy: FfiConverterRustBuffer<SamplingPolicy> {
+    override fun read(buf: ByteBuffer): SamplingPolicy {
+        return SamplingPolicy(
+            FfiConverterULong.read(buf),
+            FfiConverterDouble.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: SamplingPolicy) = (
+            FfiConverterULong.allocationSize(value.`minIntervalS`) +
+            FfiConverterDouble.allocationSize(value.`minDistanceM`)
+    )
+
+    override fun write(value: SamplingPolicy, buf: ByteBuffer) {
+            FfiConverterULong.write(value.`minIntervalS`, buf)
+            FfiConverterDouble.write(value.`minDistanceM`, buf)
+    }
+}
+
+
+
+/**
+ * Zona melingkar bernama milik satu pasangan perangkat.
+ */
+data class Zone (
+    var `name`: kotlin.String, 
+    var `lat`: kotlin.Double, 
+    var `lon`: kotlin.Double, 
+    var `radiusM`: kotlin.Double
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeZone: FfiConverterRustBuffer<Zone> {
+    override fun read(buf: ByteBuffer): Zone {
+        return Zone(
+            FfiConverterString.read(buf),
+            FfiConverterDouble.read(buf),
+            FfiConverterDouble.read(buf),
+            FfiConverterDouble.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: Zone) = (
+            FfiConverterString.allocationSize(value.`name`) +
+            FfiConverterDouble.allocationSize(value.`lat`) +
+            FfiConverterDouble.allocationSize(value.`lon`) +
+            FfiConverterDouble.allocationSize(value.`radiusM`)
+    )
+
+    override fun write(value: Zone, buf: ByteBuffer) {
+            FfiConverterString.write(value.`name`, buf)
+            FfiConverterDouble.write(value.`lat`, buf)
+            FfiConverterDouble.write(value.`lon`, buf)
+            FfiConverterDouble.write(value.`radiusM`, buf)
     }
 }
 
@@ -3075,6 +3642,92 @@ public object FfiConverterTypeDecisionReason: FfiConverterRustBuffer<DecisionRea
 }
 
 
+
+
+
+
+
+/**
+ * Kesalahan data lokasi atau zona.
+ */
+sealed class LocationException: kotlin.Exception() {
+    
+    class InvalidZone(
+        ) : LocationException() {
+        override val message
+            get() = ""
+    }
+    
+    class InvalidLocation(
+        ) : LocationException() {
+        override val message
+            get() = ""
+    }
+    
+    class InvalidState(
+        ) : LocationException() {
+        override val message
+            get() = ""
+    }
+    
+
+    companion object ErrorHandler : UniffiRustCallStatusErrorHandler<LocationException> {
+        override fun lift(error_buf: RustBuffer.ByValue): LocationException = FfiConverterTypeLocationError.lift(error_buf)
+    }
+
+    
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeLocationError : FfiConverterRustBuffer<LocationException> {
+    override fun read(buf: ByteBuffer): LocationException {
+        
+
+        return when(buf.getInt()) {
+            1 -> LocationException.InvalidZone()
+            2 -> LocationException.InvalidLocation()
+            3 -> LocationException.InvalidState()
+            else -> throw RuntimeException("invalid error enum value, something is very wrong!!")
+        }
+    }
+
+    override fun allocationSize(value: LocationException): ULong {
+        return when(value) {
+            is LocationException.InvalidZone -> (
+                // Add the size for the Int that specifies the variant plus the size needed for all fields
+                4UL
+            )
+            is LocationException.InvalidLocation -> (
+                // Add the size for the Int that specifies the variant plus the size needed for all fields
+                4UL
+            )
+            is LocationException.InvalidState -> (
+                // Add the size for the Int that specifies the variant plus the size needed for all fields
+                4UL
+            )
+        }
+    }
+
+    override fun write(value: LocationException, buf: ByteBuffer) {
+        when(value) {
+            is LocationException.InvalidZone -> {
+                buf.putInt(1)
+                Unit
+            }
+            is LocationException.InvalidLocation -> {
+                buf.putInt(2)
+                Unit
+            }
+            is LocationException.InvalidState -> {
+                buf.putInt(3)
+                Unit
+            }
+        }.let { /* this makes the `when` an expression, which ensures it is exhaustive */ }
+    }
+
+}
 
 
 
@@ -3433,6 +4086,38 @@ public object FfiConverterOptionalString: FfiConverterRustBuffer<kotlin.String?>
 /**
  * @suppress
  */
+public object FfiConverterOptionalTypeLocationFix: FfiConverterRustBuffer<LocationFix?> {
+    override fun read(buf: ByteBuffer): LocationFix? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterTypeLocationFix.read(buf)
+    }
+
+    override fun allocationSize(value: LocationFix?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterTypeLocationFix.allocationSize(value)
+        }
+    }
+
+    override fun write(value: LocationFix?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterTypeLocationFix.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
 public object FfiConverterSequenceString: FfiConverterRustBuffer<List<kotlin.String>> {
     override fun read(buf: ByteBuffer): List<kotlin.String> {
         val len = buf.getInt()
@@ -3489,6 +4174,34 @@ public object FfiConverterSequenceTypeDowntimeSchedule: FfiConverterRustBuffer<L
 /**
  * @suppress
  */
+public object FfiConverterSequenceTypeGeofenceTransition: FfiConverterRustBuffer<List<GeofenceTransition>> {
+    override fun read(buf: ByteBuffer): List<GeofenceTransition> {
+        val len = buf.getInt()
+        return List<GeofenceTransition>(len) {
+            FfiConverterTypeGeofenceTransition.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<GeofenceTransition>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeGeofenceTransition.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<GeofenceTransition>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeGeofenceTransition.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
 public object FfiConverterSequenceTypeRecord: FfiConverterRustBuffer<List<Record>> {
     override fun read(buf: ByteBuffer): List<Record> {
         val len = buf.getInt()
@@ -3535,6 +4248,34 @@ public object FfiConverterSequenceTypeReportCount: FfiConverterRustBuffer<List<R
         buf.putInt(value.size)
         value.iterator().forEach {
             FfiConverterTypeReportCount.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeZone: FfiConverterRustBuffer<List<Zone>> {
+    override fun read(buf: ByteBuffer): List<Zone> {
+        val len = buf.getInt()
+        return List<Zone>(len) {
+            FfiConverterTypeZone.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<Zone>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeZone.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<Zone>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeZone.write(it, buf)
         }
     }
 }
@@ -3667,6 +4408,44 @@ public object FfiConverterMapStringUInt: FfiConverterRustBuffer<Map<kotlin.Strin
     
 
         /**
+         * Terima sampel berikutnya memakai kebijakan bawaan 60 detik / 50 meter.
+         */ fun `shouldSample`(`last`: LocationFix?, `next`: LocationFix): kotlin.Boolean {
+            return FfiConverterBoolean.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_opg_core_fn_func_should_sample(
+        FfiConverterOptionalTypeLocationFix.lower(`last`),FfiConverterTypeLocationFix.lower(`next`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * Teks SMS cadangan: singkat, tanpa koordinat, maksimal 70 karakter.
+         *
+         * `time_label` diformat platform (waktu lokal), misalnya `14:05`.
+         */ fun `smsText`(`deviceName`: kotlin.String, `timeLabel`: kotlin.String): kotlin.String {
+            return FfiConverterString.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_opg_core_fn_func_sms_text(
+        FfiConverterString.lower(`deviceName`),FfiConverterString.lower(`timeLabel`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * True bila SOS baru boleh dikirim. `last_ms = 0` berarti belum ada SOS.
+         */ fun `sosAllowed`(`lastMs`: kotlin.ULong, `nowMs`: kotlin.ULong): kotlin.Boolean {
+            return FfiConverterBoolean.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_opg_core_fn_func_sos_allowed(
+        FfiConverterULong.lower(`lastMs`),FfiConverterULong.lower(`nowMs`),_status)
+}
+    )
+    }
+    
+
+        /**
          * Periksa rentang menit dan jendela tidak kosong untuk setiap jadwal.
          */
     @Throws(PolicyException::class) fun `validateDowntime`(`schedules`: List<DowntimeSchedule>)
@@ -3674,6 +4453,18 @@ public object FfiConverterMapStringUInt: FfiConverterRustBuffer<Map<kotlin.Strin
     uniffiRustCallWithError(PolicyException) { _status ->
     UniffiLib.INSTANCE.uniffi_opg_core_fn_func_validate_downtime(
         FfiConverterSequenceTypeDowntimeSchedule.lower(`schedules`),_status)
+}
+    
+    
+
+        /**
+         * Validasi zona dari dashboard sebelum disimpan atau dikirim.
+         */
+    @Throws(LocationException::class) fun `validateZone`(`zone`: Zone)
+        = 
+    uniffiRustCallWithError(LocationException) { _status ->
+    UniffiLib.INSTANCE.uniffi_opg_core_fn_func_validate_zone(
+        FfiConverterTypeZone.lower(`zone`),_status)
 }
     
     
