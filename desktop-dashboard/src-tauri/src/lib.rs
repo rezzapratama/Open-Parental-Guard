@@ -13,7 +13,7 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use sync::{
     CallRules, Capabilities, Comms, DeviceStatus, GeofenceEvent, KeywordAlert, SharedSyncState,
-    WeeklyUsage, Zone,
+    SosAlert, WeeklyUsage, Zone,
 };
 use tauri::Manager;
 use tauri_plugin_notification::NotificationExt;
@@ -232,6 +232,30 @@ fn get_geofence_events(state: tauri::State<Arc<SharedSyncState>>) -> Vec<Geofenc
 }
 
 #[tauri::command]
+fn get_emergency_contact(state: tauri::State<Arc<SharedSyncState>>) -> String {
+    state.lock().unwrap().emergency_contact.clone()
+}
+
+#[tauri::command]
+fn set_emergency_contact(
+    number: String,
+    state: tauri::State<Arc<SharedSyncState>>,
+) -> Result<(), String> {
+    state.lock().unwrap().set_emergency_contact(number)
+}
+
+#[tauri::command]
+fn get_sos_alerts(state: tauri::State<Arc<SharedSyncState>>) -> Vec<SosAlert> {
+    state.lock().unwrap().sos_alerts.clone()
+}
+
+#[tauri::command]
+fn dismiss_sos(id: String, state: tauri::State<Arc<SharedSyncState>>) -> Result<(), String> {
+    state.lock().unwrap().dismiss_sos(&id);
+    Ok(())
+}
+
+#[tauri::command]
 fn list_device_status(state: tauri::State<Arc<SharedSyncState>>) -> Vec<DeviceStatus> {
     state.lock().unwrap().statuses.values().cloned().collect()
 }
@@ -384,6 +408,10 @@ fn commands<R: tauri::Runtime>(invoke: tauri::ipc::Invoke<R>) -> bool {
         get_zones,
         set_zones,
         get_geofence_events,
+        get_emergency_contact,
+        set_emergency_contact,
+        get_sos_alerts,
+        dismiss_sos,
         list_device_status,
         unpair_device,
         e2e::e2e_pairing_code,

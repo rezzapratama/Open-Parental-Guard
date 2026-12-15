@@ -14,6 +14,7 @@ import org.openparentalguard.agent.sync.CallRules
 import org.openparentalguard.agent.sync.CommsSnapshot
 import org.openparentalguard.agent.sync.DeviceOwnerTier
 import org.openparentalguard.agent.sync.GeofenceEvent
+import org.openparentalguard.agent.sync.SosEvent
 import org.openparentalguard.agent.sync.Contact
 import org.openparentalguard.agent.sync.KeywordAlert
 import org.openparentalguard.agent.sync.LocationFix
@@ -190,6 +191,23 @@ class ProtocolTest {
         assertTrue(empty.has("geofence_events"))
         // Null keeps the dashboard-side evaluation for agents that cannot evaluate.
         assertFalse(JSONObject(SyncProtocol.statusBody("tok", "com.x", 1L, 0L, emptyMap())).has("geofence_events"))
+    }
+
+    @Test
+    fun statusBodyCarriesSosWithOptionalCoordinates() {
+        val sos = listOf(SosEvent("abc", 123L, -6.2, null))
+        val obj = JSONObject(SyncProtocol.statusBody("tok", "com.x", 1L, 0L, emptyMap(), sos = sos))
+        val entry = obj.getJSONArray("sos").getJSONObject(0)
+        assertEquals("abc", entry.getString("id"))
+        assertEquals(-6.2, entry.getDouble("lat"), 0.0001)
+        assertTrue(entry.isNull("lon"))
+        assertFalse(JSONObject(SyncProtocol.statusBody("tok", "com.x", 1L, 0L, emptyMap())).has("sos"))
+    }
+
+    @Test
+    fun parseEmergencyContactDefaultsToEmpty() {
+        assertEquals("+62812", SyncProtocol.parseEmergencyContact("""{"emergency_contact":"+62812"}"""))
+        assertEquals("", SyncProtocol.parseEmergencyContact("{}"))
     }
 
     @Test
