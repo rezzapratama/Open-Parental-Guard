@@ -50,15 +50,17 @@ Detail keputusan arsitektur ada di [`docs/`](docs/) dan dokumen spesifikasi proy
 
 ## Status & keterbatasan
 
-Yang sudah ada (di cabang pengembangan, belum tentu di `main`):
+Yang sudah ada:
 
 | Modul | Status |
 |---|---|
 | Inti kripto E2E (X25519 + XChaCha20-Poly1305, HKDF) | selesai, teruji |
 | Pairing (SPAKE2, kode 6 digit, lockout) | selesai, teruji |
 | Transport LAN (TCP + framing, mDNS) | inti selesai; multicast live belum diuji |
-| Wiring aplikasi (Android/Desktop) | sedang berjalan |
-| Fitur produk (lokasi, layar, filter web, dll.) | belum |
+| Dashboard desktop (Tauri) | tertaut ke `opg-core` dan `opg-net` |
+| Android agent | sedang berjalan |
+| Fitur produk (M5 lokasi/SOS, M6 filter web, ringkasan notifikasi) | dasar ada, belum lengkap |
+| CLI `opg-cli` | `info`, `pair-code`, `keygen` |
 
 **Keterbatasan yang diketahui:**
 
@@ -87,7 +89,15 @@ Butuh Android Studio + NDK. `.so` dibangun lewat Gradle + `cargo-ndk` dari `opg-
 
 ### Desktop / Tauri (eksperimental)
 
-Butuh toolchain Tauri (lihat [tauri.app](https://tauri.app/start/prerequisites/)). Wiring dashboard ke `opg-core` masih dikerjakan.
+Butuh toolchain Tauri (lihat [tauri.app](https://tauri.app/start/prerequisites/)). Dashboard menaut `opg-core` dan `opg-net`; build penuh masih eksperimental.
+
+### CLI
+
+```bash
+cargo run --manifest-path opg-cli/Cargo.toml -- info
+cargo run --manifest-path opg-cli/Cargo.toml -- pair-code
+cargo run --manifest-path opg-cli/Cargo.toml -- keygen
+```
 
 ## Kontribusi
 
