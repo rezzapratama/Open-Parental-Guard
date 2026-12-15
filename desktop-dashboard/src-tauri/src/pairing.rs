@@ -4,6 +4,7 @@ use std::fs;
 use std::io::Read;
 use std::net::UdpSocket;
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Mutex;
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -50,7 +51,10 @@ impl PairingState {
 
     /// rel4: persist the lockout so quitting the dashboard doesn't clear a brute-force block.
     fn save_lockout(&self) {
-        let l = Lockout { failed_attempts: self.failed_attempts, locked_until: self.locked_until };
+        let l = Lockout {
+            failed_attempts: self.failed_attempts,
+            locked_until: self.locked_until,
+        };
         let _ = crate::persist::save_json_compact(&self.lockout_file, &l);
     }
 
@@ -110,7 +114,10 @@ fn gen_code() -> String {
 }
 
 fn gen_token() -> String {
-    random_bytes::<16>().iter().map(|b| format!("{b:02x}")).collect()
+    random_bytes::<16>()
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect()
 }
 
 /// The IP of the network interface used to reach the LAN/internet, without
@@ -173,7 +180,12 @@ struct PairResponse {
 
 /// True if `token` belongs to a currently paired device.
 pub fn token_is_valid(state: &SharedPairingState, token: &str) -> bool {
-    state.lock().unwrap().devices.iter().any(|d| d.token == token)
+    state
+        .lock()
+        .unwrap()
+        .devices
+        .iter()
+        .any(|d| d.token == token)
 }
 
 /// Largest request body accepted. A /status carrying the whole comms log
@@ -183,7 +195,10 @@ const MAX_BODY: u64 = 1 << 20;
 /// Reads a body of at most `max` bytes; Err is the HTTP status to answer with.
 fn read_body(reader: impl Read, max: u64) -> Result<String, u16> {
     let mut bytes = Vec::new();
-    reader.take(max + 1).read_to_end(&mut bytes).map_err(|_| 400u16)?;
+    reader
+        .take(max + 1)
+        .read_to_end(&mut bytes)
+        .map_err(|_| 400u16)?;
     if bytes.len() as u64 > max {
         return Err(413);
     }
@@ -200,7 +215,10 @@ pub fn run_server(
     cert: crate::cert::ServerCert,
     alert: impl Fn(&str) + Send + Sync + 'static,
 ) {
-    let ssl = tiny_http::SslConfig { certificate: cert.certificate, private_key: cert.private_key };
+    let ssl = tiny_http::SslConfig {
+        certificate: cert.certificate,
+        private_key: cert.private_key,
+    };
     let server = match tiny_http::Server::https(("0.0.0.0", PAIRING_PORT), ssl) {
         Ok(s) => s,
         Err(e) => {
@@ -210,11 +228,35 @@ pub fn run_server(
     };
     let alert = std::sync::Arc::new(alert);
     for request in server.incoming_requests() {
+        // Bound the threads a LAN peer can pin: tiny_http has no read timeout, so a
+        // stalled body holds its slot until the peer closes.
+        // shortcut: 32 slots, no socket timeout; add one if a stalled peer is real.
+        if ACTIVE_REQUESTS.fetch_add(1, Ordering::SeqCst) >= MAX_REQUEST_THREADS {
+            ACTIVE_REQUESTS.fetch_sub(1, Ordering::SeqCst);
+            let _ = request.respond(tiny_http::Response::from_string("busy").with_status_code(503));
+            continue;
+        }
         let (pairing, sync, alert) = (pairing.clone(), sync.clone(), alert.clone());
-        let spawned = std::thread::Builder::new().spawn(move || handle_request(request, &pairing, &sync, &*alert));
+        let spawned = std::thread::Builder::new().spawn(move || {
+            let _active = ActiveRequest;
+            handle_request(request, &pairing, &sync, &*alert);
+        });
         if let Err(e) = spawned {
+            ACTIVE_REQUESTS.fetch_sub(1, Ordering::SeqCst);
             eprintln!("could not start a request thread: {e}"); // the dropped request gets a 500
         }
+    }
+}
+
+const MAX_REQUEST_THREADS: usize = 32;
+static ACTIVE_REQUESTS: AtomicUsize = AtomicUsize::new(0);
+
+/// Frees the request slot even if a handler panics.
+struct ActiveRequest;
+
+impl Drop for ActiveRequest {
+    fn drop(&mut self) {
+        ACTIVE_REQUESTS.fetch_sub(1, Ordering::SeqCst);
     }
 }
 
@@ -226,14 +268,20 @@ fn handle_request(
 ) {
     // A body must state its length (the agent's always does): a chunked one could stream its
     // framing forever before the 1 MiB read limit sees a byte of it.
-    if request.headers().iter().any(|h| h.field.equiv("Transfer-Encoding")) {
-        let _ = request.respond(tiny_http::Response::from_string("length_required").with_status_code(411));
+    if request
+        .headers()
+        .iter()
+        .any(|h| h.field.equiv("Transfer-Encoding"))
+    {
+        let _ = request
+            .respond(tiny_http::Response::from_string("length_required").with_status_code(411));
         return;
     }
     if request.body_length().is_some_and(|n| n as u64 > MAX_BODY) {
         // Refused unread: the vendored tiny_http discards at most 64 KiB of it, and the rest
         // fails to parse as a next request, which closes the connection.
-        let _ = request.respond(tiny_http::Response::from_string("too_large").with_status_code(413));
+        let _ =
+            request.respond(tiny_http::Response::from_string("too_large").with_status_code(413));
         return;
     }
     let (url, method) = (request.url().to_string(), request.method().clone());
@@ -285,7 +333,10 @@ fn route(
     (response, alerts)
 }
 
-fn handle_pair(state: &std::sync::Arc<SharedPairingState>, body: &str) -> tiny_http::Response<std::io::Cursor<Vec<u8>>> {
+fn handle_pair(
+    state: &std::sync::Arc<SharedPairingState>,
+    body: &str,
+) -> tiny_http::Response<std::io::Cursor<Vec<u8>>> {
     let parsed: Result<PairRequest, _> = serde_json::from_str(body);
     let mut guard = state.lock().unwrap();
 
@@ -352,7 +403,9 @@ mod tests {
     #[test]
     fn pair_and_status_refuse_a_body_over_the_cap() {
         let dir = pairing_dir("route-cap");
-        let pairing = std::sync::Arc::new(Mutex::new(load_or_init_state(dir.join("paired-devices.json"))));
+        let pairing = std::sync::Arc::new(Mutex::new(load_or_init_state(
+            dir.join("paired-devices.json"),
+        )));
         let sync = crate::sync::SharedSyncState::new(crate::sync::load_or_init(&dir));
         for url in ["/pair", "/status"] {
             let mut too_big = std::io::repeat(b' ').take(MAX_BODY + 1);
@@ -373,16 +426,22 @@ mod tests {
     fn reply_to(name: &str, request: &[u8]) -> String {
         use std::io::Write;
         let dir = pairing_dir(name);
-        let pairing = std::sync::Arc::new(Mutex::new(load_or_init_state(dir.join("paired-devices.json"))));
+        let pairing = std::sync::Arc::new(Mutex::new(load_or_init_state(
+            dir.join("paired-devices.json"),
+        )));
         let sync = crate::sync::SharedSyncState::new(crate::sync::load_or_init(&dir));
         let (server, addr) = local_server();
         let mut client = std::net::TcpStream::connect(addr).unwrap();
-        client.set_read_timeout(Some(std::time::Duration::from_secs(5))).unwrap();
+        client
+            .set_read_timeout(Some(std::time::Duration::from_secs(5)))
+            .unwrap();
         client.write_all(request).unwrap();
         client.shutdown(std::net::Shutdown::Write).unwrap();
         handle_request(server.recv().unwrap(), &pairing, &sync, &|_| {});
         let mut reply = String::new();
-        client.read_to_string(&mut reply).expect("the reply ends and the connection closes");
+        client
+            .read_to_string(&mut reply)
+            .expect("the reply ends and the connection closes");
         let _ = fs::remove_dir_all(&dir);
         reply
     }
@@ -390,14 +449,23 @@ mod tests {
     #[test]
     fn a_forged_huge_body_length_gets_a_whole_413_and_no_crash() {
         // Upstream tiny_http 0.12 allocated the declared size while discarding it here.
-        let reply = reply_to("forged-length", b"POST /status HTTP/1.1\r\nHost: x\r\nContent-Length: 18446744073709551615\r\n\r\n");
-        assert!(reply.starts_with("HTTP/1.1 413") && reply.ends_with("too_large"), "{reply}");
+        let reply = reply_to(
+            "forged-length",
+            b"POST /status HTTP/1.1\r\nHost: x\r\nContent-Length: 18446744073709551615\r\n\r\n",
+        );
+        assert!(
+            reply.starts_with("HTTP/1.1 413") && reply.ends_with("too_large"),
+            "{reply}"
+        );
     }
 
     #[test]
     fn a_body_without_a_stated_length_is_refused_unread() {
         // A chunk-size line that never ends would otherwise be buffered whole.
-        let reply = reply_to("chunked", b"POST /pair HTTP/1.1\r\nHost: x\r\nTransfer-Encoding: chunked\r\n\r\n000000000000");
+        let reply = reply_to(
+            "chunked",
+            b"POST /pair HTTP/1.1\r\nHost: x\r\nTransfer-Encoding: chunked\r\n\r\n000000000000",
+        );
         assert!(reply.starts_with("HTTP/1.1 411"), "{reply}");
     }
 
@@ -406,7 +474,9 @@ mod tests {
         use std::io::Write;
         let (_server, addr) = local_server();
         let mut client = std::net::TcpStream::connect(addr).unwrap();
-        client.set_write_timeout(Some(std::time::Duration::from_secs(5))).unwrap();
+        client
+            .set_write_timeout(Some(std::time::Duration::from_secs(5)))
+            .unwrap();
         let chunk = filler.repeat(16 * 1024 / filler.len());
         client.write_all(start).is_err() || (0..256).any(|_| client.write_all(&chunk).is_err())
     }
@@ -415,15 +485,21 @@ mod tests {
     fn a_request_line_or_header_block_that_never_ends_is_cut_off() {
         // Bytes that keep coming never trip the socket's read timeout.
         assert!(cut_off(b"", b"A"), "request line");
-        assert!(cut_off(b"GET /ping HTTP/1.1\r\n", b"X-Fill: y\r\n"), "headers");
+        assert!(
+            cut_off(b"GET /ping HTTP/1.1\r\n", b"X-Fill: y\r\n"),
+            "headers"
+        );
     }
 
     #[test]
     fn connections_past_the_cap_are_closed_on_arrival() {
         let (_server, addr) = local_server();
-        let open: Vec<_> = (0..tiny_http::MAX_CONNECTIONS).map(|_| std::net::TcpStream::connect(addr).unwrap()).collect();
+        let open: Vec<_> = (0..tiny_http::MAX_CONNECTIONS)
+            .map(|_| std::net::TcpStream::connect(addr).unwrap())
+            .collect();
         let read_once = |mut s: std::net::TcpStream| {
-            s.set_read_timeout(Some(std::time::Duration::from_millis(500))).unwrap();
+            s.set_read_timeout(Some(std::time::Duration::from_millis(500)))
+                .unwrap();
             s.read(&mut [0u8; 16])
         };
         let one_too_many = std::net::TcpStream::connect(addr).unwrap();
@@ -446,7 +522,12 @@ mod tests {
     }
 
     fn device(token: &str) -> PairedDevice {
-        PairedDevice { token: token.into(), device_name: "d".into(), paired_at: 0, release_code: format!("code-{token}") }
+        PairedDevice {
+            token: token.into(),
+            device_name: "d".into(),
+            paired_at: 0,
+            release_code: format!("code-{token}"),
+        }
     }
 
     /// Files of its own per test: tests run at once, and shared files race.
@@ -493,9 +574,19 @@ mod tests {
             release_code: Some("f00d".into()),
         })
         .unwrap();
-        assert_eq!(json, r#"{"status":"paired","token":"abc","release_code":"f00d"}"#);
-        let failed = PairResponse { status: "invalid_code", token: None, release_code: None };
-        assert_eq!(serde_json::to_string(&failed).unwrap(), r#"{"status":"invalid_code","token":null}"#);
+        assert_eq!(
+            json,
+            r#"{"status":"paired","token":"abc","release_code":"f00d"}"#
+        );
+        let failed = PairResponse {
+            status: "invalid_code",
+            token: None,
+            release_code: None,
+        };
+        assert_eq!(
+            serde_json::to_string(&failed).unwrap(),
+            r#"{"status":"invalid_code","token":null}"#
+        );
     }
 
     #[test]
@@ -521,7 +612,10 @@ mod tests {
         let mut guard = s.lock().unwrap();
         assert_eq!(guard.release_reply("tok1"), None); // still paired
         guard.unpair("tok1").unwrap();
-        assert_eq!(guard.release_reply("tok1").as_deref(), Some(r#"{"release_code":"code-tok1"}"#));
+        assert_eq!(
+            guard.release_reply("tok1").as_deref(),
+            Some(r#"{"release_code":"code-tok1"}"#)
+        );
         assert_eq!(guard.release_reply("tok2"), None);
         assert_eq!(guard.release_reply("never-paired"), None);
     }
@@ -540,7 +634,10 @@ mod tests {
     fn an_unpair_whose_release_code_cannot_be_saved_keeps_the_device_paired() {
         let s = state("unsaved-release", vec![device("tok")]);
         let mut guard = s.lock().unwrap();
-        guard.released_file = guard.released_file.with_file_name("missing").join("released-devices.json");
+        guard.released_file = guard
+            .released_file
+            .with_file_name("missing")
+            .join("released-devices.json");
         assert!(guard.unpair("tok").is_err());
         assert_eq!(guard.devices.len(), 1);
         assert!(!guard.devices_file.exists()); // the list was never saved without the device
@@ -553,9 +650,16 @@ mod tests {
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(&dir).unwrap();
         let devices = dir.join("paired-devices.json");
-        fs::write(&devices, r#"[{"token":"tok","device_name":"Pixel","paired_at":0,"release_code":"f00d"}]"#).unwrap();
+        fs::write(
+            &devices,
+            r#"[{"token":"tok","device_name":"Pixel","paired_at":0,"release_code":"f00d"}]"#,
+        )
+        .unwrap();
         load_or_init_state(devices.clone()).unpair("tok").unwrap();
-        assert_eq!(load_or_init_state(devices).release_reply("tok").as_deref(), Some(r#"{"release_code":"f00d"}"#));
+        assert_eq!(
+            load_or_init_state(devices).release_reply("tok").as_deref(),
+            Some(r#"{"release_code":"f00d"}"#)
+        );
         let _ = fs::remove_dir_all(&dir);
     }
 
@@ -564,11 +668,14 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("opg-pair-code-{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(&dir).unwrap();
-        let s = std::sync::Arc::new(Mutex::new(load_or_init_state(dir.join("paired-devices.json"))));
+        let s = std::sync::Arc::new(Mutex::new(load_or_init_state(
+            dir.join("paired-devices.json"),
+        )));
         let code = s.lock().unwrap().code.clone();
         let body = format!(r#"{{"code":"{code}","device_name":"Pixel"}}"#);
         let mut reply = String::new();
-        std::io::Read::read_to_string(&mut handle_pair(&s, &body).into_reader(), &mut reply).unwrap();
+        std::io::Read::read_to_string(&mut handle_pair(&s, &body).into_reader(), &mut reply)
+            .unwrap();
         let reply: serde_json::Value = serde_json::from_str(&reply).unwrap();
         let sent = reply["release_code"].as_str().unwrap();
         assert_eq!(sent.len(), 32);
@@ -596,7 +703,10 @@ mod tests {
         assert!(s.lock().unwrap().locked_until > now_secs());
         // Restart: a fresh state built from the same files must still be locked.
         let reloaded = load_or_init_state(f);
-        assert!(reloaded.locked_until > now_secs(), "lockout reset on restart");
+        assert!(
+            reloaded.locked_until > now_secs(),
+            "lockout reset on restart"
+        );
         let _ = fs::remove_dir_all(&dir);
     }
 
