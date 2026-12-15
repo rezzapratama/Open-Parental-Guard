@@ -1,8 +1,14 @@
 package org.openparentalguard.agent.sync
 
+import android.content.Context
+import android.util.Log
 import uniffi.opg_core.FamilyRules
 import uniffi.opg_core.PolicyEngine
 import uniffi.opg_core.PolicyException
+import uniffi.opg_core.RecordInput
+import uniffi.opg_core.RecordKind
+import uniffi.opg_core.Storage
+import uniffi.opg_core.StorageException
 
 /**
  * Holder shared between SyncClient (writer) and the enforcing services
@@ -38,6 +44,85 @@ object RulesStore {
     @Synchronized
     fun clear() {
         engine?.clear()
+    }
+
+    private const val RECORD_ID = "android:rules"
+    private const val DEVICE_ID = "android"
+    private const val RULES_CACHE = "rules_cache"
+    private const val CACHED_RULES = "rules_json"
+    private const val TAG = "RulesStore"
+
+    @Volatile private var storage: Storage? = null
+
+    /** Opens the local store once and moves the old prefs cache into it. */
+    @Synchronized
+    private fun store(context: Context): Storage? {
+        storage?.let { return it }
+        return try {
+            val db = StorageKey.databasePath(context)
+            db.parentFile?.mkdirs()
+            val opened = Storage.open(db.absolutePath, StorageKey.loadOrCreate(context))
+            storage = opened
+            migrateCache(context, opened)
+            opened
+        } catch (e: Exception) {
+            Log.w(TAG, "Local storage unavailable; rules stay in memory", e)
+            null
+        }
+    }
+
+    private fun migrateCache(context: Context, store: Storage) {
+        val prefs = context.getSharedPreferences(RULES_CACHE, Context.MODE_PRIVATE)
+        val json = prefs.getString(CACHED_RULES, null) ?: return
+        if (write(store, json)) prefs.edit().clear().apply()
+    }
+
+    private fun write(store: Storage, json: String): Boolean {
+        val record = RecordInput(
+            RECORD_ID,
+            RecordKind.EVENT,
+            DEVICE_ID,
+            System.currentTimeMillis().toULong(),
+            json,
+        )
+        return try {
+            if (store.query(RecordKind.EVENT, 0uL, ULong.MAX_VALUE, 1000u, 0u)
+                    .any { it.id == RECORD_ID }
+            ) {
+                store.update(record)
+            } else {
+                store.append(record)
+            }
+            true
+        } catch (e: StorageException) {
+            Log.w(TAG, "Could not save rules", e)
+            false
+        }
+    }
+
+    /** The last accepted rules, or null on first run. */
+    fun loadRules(context: Context): String? {
+        val store = store(context) ?: return null
+        return try {
+            store.query(RecordKind.EVENT, 0uL, ULong.MAX_VALUE, 1000u, 0u)
+                .firstOrNull { it.id == RECORD_ID }
+                ?.payloadJson
+        } catch (e: StorageException) {
+            Log.w(TAG, "Could not read saved rules", e)
+            null
+        }
+    }
+
+    /** Saves rules the engine already accepted. */
+    fun saveRules(context: Context, json: String): Boolean {
+        val store = store(context) ?: return false
+        return write(store, json)
+    }
+
+    /** Drops the database and its wrapped key (unpair). */
+    fun wipe(context: Context) {
+        storage = null
+        StorageKey.clear(context)
     }
 
     val blockedPackages: Set<String> get() = rules()?.blockedPackages?.toSet() ?: emptySet()

@@ -25,8 +25,12 @@ object NativePolicy {
         Unit
     }
 
-    fun engine(json: String): PolicyEngine {
+    fun load() {
         ready
+    }
+
+    fun engine(json: String): PolicyEngine {
+        load()
         return PolicyEngine().apply { replaceRulesJson(json) }
     }
 }

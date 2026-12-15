@@ -705,4 +705,47 @@ pub(crate) mod tests {
             Err(StorageError::InvalidRecord)
         ));
     }
+
+    /// Slow on purpose; run with `cargo test -- --ignored`.
+    #[test]
+    #[ignore = "performance: 100k events"]
+    fn a_hundred_thousand_events_stay_fast() {
+        let dir = TempDir::new("perf");
+        let storage = Storage::open(dir.db(), SECRET.to_vec()).unwrap();
+        let now = now_ms();
+        let started = std::time::Instant::now();
+        for i in 0..100_000u64 {
+            storage
+                .append(record(
+                    &format!("id-{i}"),
+                    RecordKind::Event,
+                    now.saturating_sub(i),
+                    "{}",
+                ))
+                .unwrap();
+        }
+        let average = started.elapsed() / 100_000;
+        assert!(
+            average < std::time::Duration::from_millis(5),
+            "average append {average:?}"
+        );
+        let report_started = std::time::Instant::now();
+        let report = storage
+            .report(now.saturating_sub(30 * 86_400_000), now + 1)
+            .unwrap();
+        assert_eq!(
+            report
+                .counts
+                .iter()
+                .find(|count| count.kind == RecordKind::Event)
+                .unwrap()
+                .count,
+            100_000
+        );
+        assert!(
+            report_started.elapsed() < std::time::Duration::from_secs(2),
+            "report {:?}",
+            report_started.elapsed()
+        );
+    }
 }

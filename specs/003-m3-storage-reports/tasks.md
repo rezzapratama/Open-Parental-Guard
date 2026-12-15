@@ -134,9 +134,9 @@ Repositori multi-bagian: `opg-core/`, `android-agent/`, `desktop-dashboard/`.
 
 - [X] T038 Regenerasi binding Kotlin ke `android-agent/app/src/main/java/uniffi/opg_core/opg_core.kt` dengan `uniffi-bindgen`.
 - [X] T039 Bangun `libopg_core.so` untuk `armeabi-v7a`, `arm64-v8a`, dan `x86_64`, lalu komit ke `android-agent/app/src/main/jniLibs/<abi>/`.
-- [ ] T040 [P] Tulis uji JVM Android di `android-agent/app/src/test/java/org/openparentalguard/agent/StorageTest.kt` untuk roundtrip, retensi, dan ekspor lewat binding.
-- [ ] T041 Migrasikan `RulesStore.kt` dan `SyncClient.kt` ke `Storage` untuk pemuatan aturan; hapus pembacaan `rules_cache`.
-- [ ] T042 Tambah uji performa 100.000 peristiwa di `opg-core/src/storage/mod.rs`: laporan 30 hari di bawah 2 detik dan tambah catatan di bawah 5 ms.
+- [X] T040 [P] Tulis uji JVM Android di `android-agent/app/src/test/java/org/openparentalguard/agent/StorageTest.kt` untuk roundtrip, retensi, dan ekspor lewat binding.
+- [X] T041 Migrasikan `RulesStore.kt` dan `SyncClient.kt` ke `Storage` untuk pemuatan aturan; hapus pembacaan `rules_cache`.
+- [X] T042 Tambah uji performa 100.000 peristiwa di `opg-core/src/storage/mod.rs`: laporan 30 hari di bawah 2 detik dan tambah catatan di bawah 5 ms.
 - [ ] T043 Jalankan gerbang Rust penuh: fmt, clippy `-D warnings`, dan `cargo test` untuk `opg-core` dan desktop.
 - [X] T044 Jalankan `./gradlew :app:testDebugUnitTest` dari `android-agent/`.
 - [ ] T045 Jalankan seluruh skenario `specs/003-m3-storage-reports/quickstart.md` pada emulator dan dashboard.
