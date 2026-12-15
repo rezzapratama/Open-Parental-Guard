@@ -104,11 +104,11 @@ Repositori multi-bagian: `opg-core/`, `android-agent/`, `desktop-dashboard/`.
 
 **Independent Test**: Siapkan direktori berisi semua berkas sumber. Migrasi dua kali. Bandingkan jumlah dan isi.
 
-- [ ] T028 [US5] Tulis uji migrasi di `opg-core/src/storage/migrate.rs`: semua berkas sumber, berkas rusak dilewati, gagal di tengah tidak menghapus sumber, dan migrasi kedua menghasilkan nol; pastikan uji gagal.
-- [ ] T029 [US5] Implementasikan pembacaan JSON lama dan pemetaan ke `RecordInput` di `opg-core/src/storage/migrate.rs`.
-- [ ] T030 [US5] Implementasikan penanda `legacy_migrated_v1` dan penggantian nama sumber menjadi `*.migrated` hanya setelah transaksi sukses.
-- [ ] T031 [US5] Tambah laporan `MigrationReport` dengan daftar berkas yang berhasil, dilewati, dan gagal.
-- [ ] T032 [US5] Tambah uji idempotensi dan uji bahwa `rules_cache` Android tidak dimigrasikan.
+- [X] T028 [US5] Tulis uji migrasi di `opg-core/src/storage/migrate.rs`: semua berkas sumber, berkas rusak dilewati, gagal di tengah tidak menghapus sumber, dan migrasi kedua menghasilkan nol; pastikan uji gagal.
+- [X] T029 [US5] Implementasikan pembacaan JSON lama dan pemetaan ke `RecordInput` di `opg-core/src/storage/migrate.rs`.
+- [X] T030 [US5] Implementasikan penanda `legacy_migrated_v1` dan penggantian nama sumber menjadi `*.migrated` hanya setelah transaksi sukses.
+- [X] T031 [US5] Tambah laporan `MigrationReport` dengan daftar berkas yang berhasil, dilewati, dan gagal.
+- [X] T032 [US5] Tambah uji idempotensi dan uji bahwa `rules_cache` Android tidak dimigrasikan.
 
 **Checkpoint**: US5 selesai.
 
