@@ -259,6 +259,12 @@ impl Storage {
         tx.commit().map_err(|_| StorageError::Io)?;
         Ok(report)
     }
+
+    /// Moves the old dashboard JSON files into the store once. Readable files
+    /// are renamed to `<name>.migrated`; anything else is left where it is.
+    pub fn migrate_legacy_json(&self, dir: String) -> Result<MigrationReport, StorageError> {
+        migrate::run(self, std::path::Path::new(&dir), now_ms())
+    }
 }
 
 impl Storage {
