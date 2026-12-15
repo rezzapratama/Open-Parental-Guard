@@ -73,6 +73,13 @@ interface DomainEntry {
   time: number;
 }
 
+interface NotificationEntry {
+  package: string;
+  count: number;
+  muted: boolean;
+  time: number;
+}
+
 interface GeofenceEvent {
   token: string;
   zone: string;
@@ -92,6 +99,7 @@ interface SmsEntry {
   address: string;
   kind: string;
   time_ms: number;
+  blocked?: boolean;
 }
 
 interface Contact {
@@ -197,6 +205,7 @@ interface Capabilities {
   keywords: boolean;
   web: boolean;
   web_history: boolean;
+  notifications: boolean;
 }
 
 interface Capability {
@@ -246,6 +255,14 @@ const CAPABILITIES: Capability[] = [
     collects:
       "Only the domain name, the visit count and the time. Turn it off and blocking keeps working.",
     childSees: "Nothing extra beyond the web filter notice.",
+  },
+  {
+    id: "notifications",
+    name: "Notification summary",
+    collects:
+      "How many notifications each app posted and whether it is muted. Never the title, the text or anything inside a notification.",
+    childSees:
+      "Android's notification-access screen lists the agent app once you turn this on. Nothing inside a notification is read.",
   },
 ];
 
@@ -849,6 +866,20 @@ async function refreshEmergencyContact() {
   input.value = await invoke<string>("get_emergency_contact");
 }
 
+async function refreshNotifications() {
+  const entries = await invoke<NotificationEntry[]>("get_notifications");
+  const listEl = document.querySelector("#notification-list");
+  if (!listEl) return;
+  listEl.replaceChildren(
+    ...entries.slice(0, 100).map((entry) => {
+      const li = document.createElement("li");
+      const when = new Date(entry.time).toLocaleString();
+      li.textContent = `${when} — ${entry.package} ×${entry.count}${entry.muted ? " (muted)" : ""}`;
+      return li;
+    }),
+  );
+}
+
 async function refreshDomainHistory() {
   const [entries, devices] = await Promise.all([
     invoke<DomainEntry[]>("list_domain_history"),
@@ -867,6 +898,7 @@ async function refreshDomainHistory() {
       deleteBtn.addEventListener("click", async () => {
         await invoke("delete_domain_entry", { id: entry.id });
         refreshDomainHistory();
+  refreshNotifications();
       });
       li.appendChild(deleteBtn);
       return li;
@@ -893,7 +925,8 @@ function describeCall(c: CallEntry): string {
 
 function describeSms(s: SmsEntry): string {
   const direction = s.kind === "sent" ? "to" : "from";
-  return `${new Date(s.time_ms).toLocaleString()} — ${s.kind} ${direction} ${s.address}`;
+  const blocked = s.blocked ? " (blocked number)" : "";
+  return `${new Date(s.time_ms).toLocaleString()} — ${s.kind} ${direction} ${s.address}${blocked}`;
 }
 
 /** Collapsed by default, so a long log or contact list doesn't bury the page. */
@@ -947,6 +980,7 @@ function refreshAll() {
   refreshSos();
   refreshEmergencyContact();
   refreshDomainHistory();
+  refreshNotifications();
   refreshWeeklyReport();
   // Manual refresh only, like the weekly report: re-rendering would close
   // whichever list the parent has open.
@@ -977,6 +1011,7 @@ window.addEventListener("DOMContentLoaded", () => {
     refreshKeywordAlerts();
     refreshSos();
     refreshDomainHistory();
+  refreshNotifications();
   }, AUTO_REFRESH_MS);
   document.querySelector("#emergency-contact-save")?.addEventListener("click", async () => {
     const input = document.querySelector<HTMLInputElement>("#emergency-contact");
