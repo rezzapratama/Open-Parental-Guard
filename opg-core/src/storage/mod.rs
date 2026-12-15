@@ -13,7 +13,7 @@ pub mod schema;
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use rusqlite::{params, Connection};
+use rusqlite::{params, Connection, OptionalExtension};
 use zeroize::Zeroizing;
 
 pub use records::{
@@ -91,8 +91,7 @@ impl Storage {
         if limit == 0 || limit > 1000 {
             return Err(StorageError::InvalidRecord);
         }
-        type Row = (String, String, String, i64, Vec<u8>, Vec<u8>);
-        let rows: Vec<Row> = {
+        let rows: Vec<StoredRow> = {
             let guard = self.lock();
             let conn = guard.as_ref().ok_or(StorageError::Io)?;
             let mut stmt = conn
@@ -128,30 +127,7 @@ impl Storage {
             rows
         };
         // Decrypt everything before returning: one bad row means no partial result.
-        rows.into_iter()
-            .map(|(id, kind_str, device_id, at, nonce, payload)| {
-                let kind = RecordKind::parse(&kind_str).ok_or(StorageError::InvalidRecord)?;
-                let occurred_at_ms = u64::try_from(at).map_err(|_| StorageError::InvalidRecord)?;
-                let plain = crypto::open(
-                    &self.key,
-                    kind,
-                    &id,
-                    &device_id,
-                    occurred_at_ms,
-                    &nonce,
-                    &payload,
-                )?;
-                let payload_json =
-                    String::from_utf8(plain).map_err(|_| StorageError::InvalidRecord)?;
-                Ok(Record {
-                    id,
-                    kind,
-                    device_id,
-                    occurred_at_ms,
-                    payload_json,
-                })
-            })
-            .collect()
+        self.decrypt_rows(rows)
     }
 
     /// Counts per kind over `[from_ms, to_ms)`, every kind present.
@@ -211,11 +187,85 @@ impl Storage {
         retention::set_days(&tx, kind, days)?;
         tx.commit().map_err(|_| StorageError::Io)
     }
+
+    /// Writes every record to one passphrase-protected file, atomically.
+    pub fn export(&self, path: String, passphrase: String) -> Result<(), StorageError> {
+        let records = self.all_records()?;
+        export::write(std::path::Path::new(&path), &records, &passphrase)
+    }
+
+    /// Merges one export file: new ids are inserted, identical ids skipped,
+    /// different ids reported as conflicts. Nothing changes on any error.
+    pub fn import(&self, path: String, passphrase: String) -> Result<ImportReport, StorageError> {
+        let records = export::read(std::path::Path::new(&path), &passphrase)?;
+        let mut guard = self.lock();
+        let conn = guard.as_mut().ok_or(StorageError::Io)?;
+        let tx = conn.transaction().map_err(|_| StorageError::Io)?;
+        let mut report = ImportReport {
+            inserted: 0,
+            skipped: 0,
+            conflicts: Vec::new(),
+        };
+        for record in records {
+            let existing: Option<StoredRow> = tx
+                .query_row(
+                    "SELECT id, kind, device_id, occurred_at_ms, nonce, payload
+                     FROM records WHERE id = ?1",
+                    [&record.id],
+                    |row| {
+                        Ok((
+                            row.get(0)?,
+                            row.get(1)?,
+                            row.get(2)?,
+                            row.get(3)?,
+                            row.get(4)?,
+                            row.get(5)?,
+                        ))
+                    },
+                )
+                .optional()
+                .map_err(|_| StorageError::Io)?;
+            match existing {
+                None => {
+                    let (nonce, payload) = self.seal(&record.as_input())?;
+                    tx.execute(
+                        "INSERT INTO records (id, kind, device_id, occurred_at_ms, nonce, payload)
+                         VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+                        params![
+                            record.id,
+                            record.kind.as_str(),
+                            record.device_id,
+                            to_i64(record.occurred_at_ms),
+                            nonce.to_vec(),
+                            payload
+                        ],
+                    )
+                    .map_err(|_| StorageError::Io)?;
+                    report.inserted += 1;
+                }
+                Some(row) => {
+                    let stored = self
+                        .decrypt_rows(vec![row])?
+                        .pop()
+                        .ok_or(StorageError::Io)?;
+                    if stored == record {
+                        report.skipped += 1;
+                    } else {
+                        report.conflicts.push(record.id);
+                    }
+                }
+            }
+        }
+        tx.commit().map_err(|_| StorageError::Io)?;
+        Ok(report)
+    }
 }
 
 impl Storage {
-    fn write(&self, record: RecordInput, replace: bool) -> Result<(), StorageError> {
-        record.validate(now_ms())?;
+    fn seal(
+        &self,
+        record: &RecordInput,
+    ) -> Result<([u8; crypto::NONCE_LEN], Vec<u8>), StorageError> {
         let (payload, nonce) = crypto::seal(
             &self.key,
             record.kind,
@@ -224,6 +274,68 @@ impl Storage {
             record.occurred_at_ms,
             record.payload_json.as_bytes(),
         )?;
+        Ok((nonce, payload))
+    }
+
+    fn decrypt_rows(&self, rows: Vec<StoredRow>) -> Result<Vec<Record>, StorageError> {
+        rows.into_iter()
+            .map(|(id, kind_str, device_id, at, nonce, payload)| {
+                let kind = RecordKind::parse(&kind_str).ok_or(StorageError::InvalidRecord)?;
+                let occurred_at_ms = u64::try_from(at).map_err(|_| StorageError::InvalidRecord)?;
+                let plain = crypto::open(
+                    &self.key,
+                    kind,
+                    &id,
+                    &device_id,
+                    occurred_at_ms,
+                    &nonce,
+                    &payload,
+                )?;
+                let payload_json =
+                    String::from_utf8(plain).map_err(|_| StorageError::InvalidRecord)?;
+                Ok(Record {
+                    id,
+                    kind,
+                    device_id,
+                    occurred_at_ms,
+                    payload_json,
+                })
+            })
+            .collect()
+    }
+
+    fn all_records(&self) -> Result<Vec<Record>, StorageError> {
+        let rows: Vec<StoredRow> = {
+            let guard = self.lock();
+            let conn = guard.as_ref().ok_or(StorageError::Io)?;
+            let mut stmt = conn
+                .prepare(
+                    "SELECT id, kind, device_id, occurred_at_ms, nonce, payload FROM records
+                     ORDER BY kind ASC, occurred_at_ms ASC, id ASC",
+                )
+                .map_err(|_| StorageError::Io)?;
+            let rows = stmt
+                .query_map([], |row| {
+                    Ok((
+                        row.get(0)?,
+                        row.get(1)?,
+                        row.get(2)?,
+                        row.get(3)?,
+                        row.get(4)?,
+                        row.get(5)?,
+                    ))
+                })
+                .map_err(|_| StorageError::Io)?
+                .collect::<Result<Vec<_>, _>>()
+                .map_err(|_| StorageError::Io)?;
+            rows
+        };
+        self.decrypt_rows(rows)
+    }
+
+    fn write(&self, record: RecordInput, replace: bool) -> Result<(), StorageError> {
+        record.validate(now_ms())?;
+        let (nonce, payload) = self.seal(&record)?;
         let mut guard = self.lock();
         let conn = guard.as_mut().ok_or(StorageError::Io)?;
         let tx = conn.transaction().map_err(|_| StorageError::Io)?;
@@ -284,6 +396,8 @@ impl Storage {
 fn to_i64(ms: u64) -> i64 {
     ms.min(i64::MAX as u64) as i64
 }
+
+type StoredRow = (String, String, String, i64, Vec<u8>, Vec<u8>);
 
 pub(crate) fn now_ms() -> u64 {
     SystemTime::now()
