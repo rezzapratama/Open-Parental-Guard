@@ -62,6 +62,7 @@ data class Capabilities(
     val location: Boolean = false,
     val comms: Boolean = false,
     val keywords: Boolean = false,
+    val web: Boolean = false,
 )
 
 object SyncProtocol {
@@ -253,7 +254,9 @@ object SyncProtocol {
     /** Absent key or field -> off: nothing is collected unless the parent turned it on. */
     fun parseCapabilities(json: String): Capabilities {
         val obj = JSONObject(json).optJSONObject("capabilities") ?: return Capabilities()
-        return Capabilities(obj.optBoolean("location"), obj.optBoolean("comms"), obj.optBoolean("keywords"))
+        return Capabilities(
+            obj.optBoolean("location"), obj.optBoolean("comms"), obj.optBoolean("keywords"), obj.optBoolean("web"),
+        )
     }
 
     /** Words and phrases to alert on; absent key -> none. */

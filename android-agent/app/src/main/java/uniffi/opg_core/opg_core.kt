@@ -792,6 +792,32 @@ internal interface UniffiForeignFutureCompleteVoid : com.sun.jna.Callback {
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 // A JNA Library to expose the extern-C FFI definitions.
 // This is an implementation detail which will be called internally by the public API.
 
@@ -877,9 +903,37 @@ internal interface UniffiLib : Library {
     ): Unit
     fun uniffi_opg_core_fn_method_storage_update(`ptr`: Pointer,`record`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
+    fun uniffi_opg_core_fn_clone_visitqueue(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
+    ): Pointer
+    fun uniffi_opg_core_fn_free_visitqueue(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
+    ): Unit
+    fun uniffi_opg_core_fn_constructor_visitqueue_new(uniffi_out_err: UniffiRustCallStatus, 
+    ): Pointer
+    fun uniffi_opg_core_fn_method_visitqueue_clear(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
+    ): Unit
+    fun uniffi_opg_core_fn_method_visitqueue_is_empty(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
+    ): Byte
+    fun uniffi_opg_core_fn_method_visitqueue_len(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
+    ): Int
+    fun uniffi_opg_core_fn_method_visitqueue_load_json(`ptr`: Pointer,`json`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): Unit
+    fun uniffi_opg_core_fn_method_visitqueue_record(`ptr`: Pointer,`domain`: RustBuffer.ByValue,`timeMs`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    ): Unit
+    fun uniffi_opg_core_fn_method_visitqueue_to_json(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_opg_core_fn_method_visitqueue_visits(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_opg_core_fn_func_dns_nxdomain(`packet`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_opg_core_fn_func_dns_question(`packet`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_opg_core_fn_func_domain_blocked(`domain`: RustBuffer.ByValue,`blocked`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): Byte
     fun uniffi_opg_core_fn_func_generate_keypair(uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     fun uniffi_opg_core_fn_func_generate_pairing_code(uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_opg_core_fn_func_normalize_host(`raw`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     fun uniffi_opg_core_fn_func_open(`recipient`: RustBuffer.ByValue,`senderPublic`: RustBuffer.ByValue,`aad`: RustBuffer.ByValue,`sealed`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
@@ -1009,9 +1063,17 @@ internal interface UniffiLib : Library {
     ): Unit
     fun ffi_opg_core_rust_future_complete_void(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
+    fun uniffi_opg_core_checksum_func_dns_nxdomain(
+    ): Short
+    fun uniffi_opg_core_checksum_func_dns_question(
+    ): Short
+    fun uniffi_opg_core_checksum_func_domain_blocked(
+    ): Short
     fun uniffi_opg_core_checksum_func_generate_keypair(
     ): Short
     fun uniffi_opg_core_checksum_func_generate_pairing_code(
+    ): Short
+    fun uniffi_opg_core_checksum_func_normalize_host(
     ): Short
     fun uniffi_opg_core_checksum_func_open(
     ): Short
@@ -1077,11 +1139,27 @@ internal interface UniffiLib : Library {
     ): Short
     fun uniffi_opg_core_checksum_method_storage_update(
     ): Short
+    fun uniffi_opg_core_checksum_method_visitqueue_clear(
+    ): Short
+    fun uniffi_opg_core_checksum_method_visitqueue_is_empty(
+    ): Short
+    fun uniffi_opg_core_checksum_method_visitqueue_len(
+    ): Short
+    fun uniffi_opg_core_checksum_method_visitqueue_load_json(
+    ): Short
+    fun uniffi_opg_core_checksum_method_visitqueue_record(
+    ): Short
+    fun uniffi_opg_core_checksum_method_visitqueue_to_json(
+    ): Short
+    fun uniffi_opg_core_checksum_method_visitqueue_visits(
+    ): Short
     fun uniffi_opg_core_checksum_constructor_geofenceevaluator_new(
     ): Short
     fun uniffi_opg_core_checksum_constructor_policyengine_new(
     ): Short
     fun uniffi_opg_core_checksum_constructor_storage_open(
+    ): Short
+    fun uniffi_opg_core_checksum_constructor_visitqueue_new(
     ): Short
     fun ffi_opg_core_uniffi_contract_version(
     ): Int
@@ -1100,10 +1178,22 @@ private fun uniffiCheckContractApiVersion(lib: UniffiLib) {
 
 @Suppress("UNUSED_PARAMETER")
 private fun uniffiCheckApiChecksums(lib: UniffiLib) {
+    if (lib.uniffi_opg_core_checksum_func_dns_nxdomain() != 5791.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_opg_core_checksum_func_dns_question() != 6107.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_opg_core_checksum_func_domain_blocked() != 37420.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if (lib.uniffi_opg_core_checksum_func_generate_keypair() != 59615.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_opg_core_checksum_func_generate_pairing_code() != 27246.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_opg_core_checksum_func_normalize_host() != 65113.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_opg_core_checksum_func_open() != 38147.toShort()) {
@@ -1202,6 +1292,27 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
     if (lib.uniffi_opg_core_checksum_method_storage_update() != 52711.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if (lib.uniffi_opg_core_checksum_method_visitqueue_clear() != 17917.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_opg_core_checksum_method_visitqueue_is_empty() != 20938.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_opg_core_checksum_method_visitqueue_len() != 9943.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_opg_core_checksum_method_visitqueue_load_json() != 32221.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_opg_core_checksum_method_visitqueue_record() != 29462.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_opg_core_checksum_method_visitqueue_to_json() != 26425.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_opg_core_checksum_method_visitqueue_visits() != 8425.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if (lib.uniffi_opg_core_checksum_constructor_geofenceevaluator_new() != 41835.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
@@ -1209,6 +1320,9 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_opg_core_checksum_constructor_storage_open() != 33839.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_opg_core_checksum_constructor_visitqueue_new() != 54671.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
 }
@@ -1257,6 +1371,29 @@ inline fun <T : Disposable?, R> T.use(block: (T) -> R) =
  * @suppress
  * */
 object NoPointer
+
+/**
+ * @suppress
+ */
+public object FfiConverterUShort: FfiConverter<UShort, Short> {
+    override fun lift(value: Short): UShort {
+        return value.toUShort()
+    }
+
+    override fun read(buf: ByteBuffer): UShort {
+        return lift(buf.getShort())
+    }
+
+    override fun lower(value: UShort): Short {
+        return value.toShort()
+    }
+
+    override fun allocationSize(value: UShort) = 2UL
+
+    override fun write(value: UShort, buf: ByteBuffer) {
+        buf.putShort(value.toShort())
+    }
+}
 
 /**
  * @suppress
@@ -2665,6 +2802,347 @@ public object FfiConverterTypeStorage: FfiConverter<Storage, Pointer> {
 }
 
 
+// This template implements a class for working with a Rust struct via a Pointer/Arc<T>
+// to the live Rust struct on the other side of the FFI.
+//
+// Each instance implements core operations for working with the Rust `Arc<T>` and the
+// Kotlin Pointer to work with the live Rust struct on the other side of the FFI.
+//
+// There's some subtlety here, because we have to be careful not to operate on a Rust
+// struct after it has been dropped, and because we must expose a public API for freeing
+// theq Kotlin wrapper object in lieu of reliable finalizers. The core requirements are:
+//
+//   * Each instance holds an opaque pointer to the underlying Rust struct.
+//     Method calls need to read this pointer from the object's state and pass it in to
+//     the Rust FFI.
+//
+//   * When an instance is no longer needed, its pointer should be passed to a
+//     special destructor function provided by the Rust FFI, which will drop the
+//     underlying Rust struct.
+//
+//   * Given an instance, calling code is expected to call the special
+//     `destroy` method in order to free it after use, either by calling it explicitly
+//     or by using a higher-level helper like the `use` method. Failing to do so risks
+//     leaking the underlying Rust struct.
+//
+//   * We can't assume that calling code will do the right thing, and must be prepared
+//     to handle Kotlin method calls executing concurrently with or even after a call to
+//     `destroy`, and to handle multiple (possibly concurrent!) calls to `destroy`.
+//
+//   * We must never allow Rust code to operate on the underlying Rust struct after
+//     the destructor has been called, and must never call the destructor more than once.
+//     Doing so may trigger memory unsafety.
+//
+//   * To mitigate many of the risks of leaking memory and use-after-free unsafety, a `Cleaner`
+//     is implemented to call the destructor when the Kotlin object becomes unreachable.
+//     This is done in a background thread. This is not a panacea, and client code should be aware that
+//      1. the thread may starve if some there are objects that have poorly performing
+//     `drop` methods or do significant work in their `drop` methods.
+//      2. the thread is shared across the whole library. This can be tuned by using `android_cleaner = true`,
+//         or `android = true` in the [`kotlin` section of the `uniffi.toml` file](https://mozilla.github.io/uniffi-rs/kotlin/configuration.html).
+//
+// If we try to implement this with mutual exclusion on access to the pointer, there is the
+// possibility of a race between a method call and a concurrent call to `destroy`:
+//
+//    * Thread A starts a method call, reads the value of the pointer, but is interrupted
+//      before it can pass the pointer over the FFI to Rust.
+//    * Thread B calls `destroy` and frees the underlying Rust struct.
+//    * Thread A resumes, passing the already-read pointer value to Rust and triggering
+//      a use-after-free.
+//
+// One possible solution would be to use a `ReadWriteLock`, with each method call taking
+// a read lock (and thus allowed to run concurrently) and the special `destroy` method
+// taking a write lock (and thus blocking on live method calls). However, we aim not to
+// generate methods with any hidden blocking semantics, and a `destroy` method that might
+// block if called incorrectly seems to meet that bar.
+//
+// So, we achieve our goals by giving each instance an associated `AtomicLong` counter to track
+// the number of in-flight method calls, and an `AtomicBoolean` flag to indicate whether `destroy`
+// has been called. These are updated according to the following rules:
+//
+//    * The initial value of the counter is 1, indicating a live object with no in-flight calls.
+//      The initial value for the flag is false.
+//
+//    * At the start of each method call, we atomically check the counter.
+//      If it is 0 then the underlying Rust struct has already been destroyed and the call is aborted.
+//      If it is nonzero them we atomically increment it by 1 and proceed with the method call.
+//
+//    * At the end of each method call, we atomically decrement and check the counter.
+//      If it has reached zero then we destroy the underlying Rust struct.
+//
+//    * When `destroy` is called, we atomically flip the flag from false to true.
+//      If the flag was already true we silently fail.
+//      Otherwise we atomically decrement and check the counter.
+//      If it has reached zero then we destroy the underlying Rust struct.
+//
+// Astute readers may observe that this all sounds very similar to the way that Rust's `Arc<T>` works,
+// and indeed it is, with the addition of a flag to guard against multiple calls to `destroy`.
+//
+// The overall effect is that the underlying Rust struct is destroyed only when `destroy` has been
+// called *and* all in-flight method calls have completed, avoiding violating any of the expectations
+// of the underlying Rust code.
+//
+// This makes a cleaner a better alternative to _not_ calling `destroy()` as
+// and when the object is finished with, but the abstraction is not perfect: if the Rust object's `drop`
+// method is slow, and/or there are many objects to cleanup, and it's on a low end Android device, then the cleaner
+// thread may be starved, and the app will leak memory.
+//
+// In this case, `destroy`ing manually may be a better solution.
+//
+// The cleaner can live side by side with the manual calling of `destroy`. In the order of responsiveness, uniffi objects
+// with Rust peers are reclaimed:
+//
+// 1. By calling the `destroy` method of the object, which calls `rustObject.free()`. If that doesn't happen:
+// 2. When the object becomes unreachable, AND the Cleaner thread gets to call `rustObject.free()`. If the thread is starved then:
+// 3. The memory is reclaimed when the process terminates.
+//
+// [1] https://stackoverflow.com/questions/24376768/can-java-finalize-an-object-when-it-is-still-in-scope/24380219
+//
+
+
+/**
+ * Antrean agregat yang dipegang agen Android; state JSON kecil di prefs.
+ */
+public interface VisitQueueInterface {
+    
+    fun `clear`()
+    
+    fun `isEmpty`(): kotlin.Boolean
+    
+    fun `len`(): kotlin.UInt
+    
+    /**
+     * Muat state tersimpan. JSON rusak mempertahankan state lama.
+     */
+    fun `loadJson`(`json`: kotlin.String)
+    
+    /**
+     * Tambah satu kunjungan; hitungan dan waktu terakhir diperbarui.
+     */
+    fun `record`(`domain`: kotlin.String, `timeMs`: kotlin.ULong)
+    
+    fun `toJson`(): kotlin.String
+    
+    fun `visits`(): List<WebVisit>
+    
+    companion object
+}
+
+/**
+ * Antrean agregat yang dipegang agen Android; state JSON kecil di prefs.
+ */
+open class VisitQueue: Disposable, AutoCloseable, VisitQueueInterface {
+
+    constructor(pointer: Pointer) {
+        this.pointer = pointer
+        this.cleanable = UniffiLib.CLEANER.register(this, UniffiCleanAction(pointer))
+    }
+
+    /**
+     * This constructor can be used to instantiate a fake object. Only used for tests. Any
+     * attempt to actually use an object constructed this way will fail as there is no
+     * connected Rust object.
+     */
+    @Suppress("UNUSED_PARAMETER")
+    constructor(noPointer: NoPointer) {
+        this.pointer = null
+        this.cleanable = UniffiLib.CLEANER.register(this, UniffiCleanAction(pointer))
+    }
+    constructor() :
+        this(
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_opg_core_fn_constructor_visitqueue_new(
+        _status)
+}
+    )
+
+    protected val pointer: Pointer?
+    protected val cleanable: UniffiCleaner.Cleanable
+
+    private val wasDestroyed = AtomicBoolean(false)
+    private val callCounter = AtomicLong(1)
+
+    override fun destroy() {
+        // Only allow a single call to this method.
+        // TODO: maybe we should log a warning if called more than once?
+        if (this.wasDestroyed.compareAndSet(false, true)) {
+            // This decrement always matches the initial count of 1 given at creation time.
+            if (this.callCounter.decrementAndGet() == 0L) {
+                cleanable.clean()
+            }
+        }
+    }
+
+    @Synchronized
+    override fun close() {
+        this.destroy()
+    }
+
+    internal inline fun <R> callWithPointer(block: (ptr: Pointer) -> R): R {
+        // Check and increment the call counter, to keep the object alive.
+        // This needs a compare-and-set retry loop in case of concurrent updates.
+        do {
+            val c = this.callCounter.get()
+            if (c == 0L) {
+                throw IllegalStateException("${this.javaClass.simpleName} object has already been destroyed")
+            }
+            if (c == Long.MAX_VALUE) {
+                throw IllegalStateException("${this.javaClass.simpleName} call counter would overflow")
+            }
+        } while (! this.callCounter.compareAndSet(c, c + 1L))
+        // Now we can safely do the method call without the pointer being freed concurrently.
+        try {
+            return block(this.uniffiClonePointer())
+        } finally {
+            // This decrement always matches the increment we performed above.
+            if (this.callCounter.decrementAndGet() == 0L) {
+                cleanable.clean()
+            }
+        }
+    }
+
+    // Use a static inner class instead of a closure so as not to accidentally
+    // capture `this` as part of the cleanable's action.
+    private class UniffiCleanAction(private val pointer: Pointer?) : Runnable {
+        override fun run() {
+            pointer?.let { ptr ->
+                uniffiRustCall { status ->
+                    UniffiLib.INSTANCE.uniffi_opg_core_fn_free_visitqueue(ptr, status)
+                }
+            }
+        }
+    }
+
+    fun uniffiClonePointer(): Pointer {
+        return uniffiRustCall() { status ->
+            UniffiLib.INSTANCE.uniffi_opg_core_fn_clone_visitqueue(pointer!!, status)
+        }
+    }
+
+    override fun `clear`()
+        = 
+    callWithPointer {
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_opg_core_fn_method_visitqueue_clear(
+        it, _status)
+}
+    }
+    
+    
+
+    override fun `isEmpty`(): kotlin.Boolean {
+            return FfiConverterBoolean.lift(
+    callWithPointer {
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_opg_core_fn_method_visitqueue_is_empty(
+        it, _status)
+}
+    }
+    )
+    }
+    
+
+    override fun `len`(): kotlin.UInt {
+            return FfiConverterUInt.lift(
+    callWithPointer {
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_opg_core_fn_method_visitqueue_len(
+        it, _status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * Muat state tersimpan. JSON rusak mempertahankan state lama.
+     */override fun `loadJson`(`json`: kotlin.String)
+        = 
+    callWithPointer {
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_opg_core_fn_method_visitqueue_load_json(
+        it, FfiConverterString.lower(`json`),_status)
+}
+    }
+    
+    
+
+    
+    /**
+     * Tambah satu kunjungan; hitungan dan waktu terakhir diperbarui.
+     */override fun `record`(`domain`: kotlin.String, `timeMs`: kotlin.ULong)
+        = 
+    callWithPointer {
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_opg_core_fn_method_visitqueue_record(
+        it, FfiConverterString.lower(`domain`),FfiConverterULong.lower(`timeMs`),_status)
+}
+    }
+    
+    
+
+    override fun `toJson`(): kotlin.String {
+            return FfiConverterString.lift(
+    callWithPointer {
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_opg_core_fn_method_visitqueue_to_json(
+        it, _status)
+}
+    }
+    )
+    }
+    
+
+    override fun `visits`(): List<WebVisit> {
+            return FfiConverterSequenceTypeWebVisit.lift(
+    callWithPointer {
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_opg_core_fn_method_visitqueue_visits(
+        it, _status)
+}
+    }
+    )
+    }
+    
+
+    
+
+    
+    
+    companion object
+    
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeVisitQueue: FfiConverter<VisitQueue, Pointer> {
+
+    override fun lower(value: VisitQueue): Pointer {
+        return value.uniffiClonePointer()
+    }
+
+    override fun lift(value: Pointer): VisitQueue {
+        return VisitQueue(value)
+    }
+
+    override fun read(buf: ByteBuffer): VisitQueue {
+        // The Rust code always writes pointers as 8 bytes, and will
+        // fail to compile if they don't fit.
+        return lift(Pointer(buf.getLong()))
+    }
+
+    override fun allocationSize(value: VisitQueue) = 8UL
+
+    override fun write(value: VisitQueue, buf: ByteBuffer) {
+        // The Rust code always expects pointers written as 8 bytes,
+        // and will fail to compile if they don't fit.
+        buf.putLong(Pointer.nativeValue(lower(value)))
+    }
+}
+
+
 
 /**
  * Keputusan untuk satu paket aplikasi.
@@ -2781,7 +3259,11 @@ public object FfiConverterTypeCallRules: FfiConverterRustBuffer<CallRules> {
 data class Capabilities (
     var `location`: kotlin.Boolean, 
     var `comms`: kotlin.Boolean, 
-    var `keywords`: kotlin.Boolean
+    var `keywords`: kotlin.Boolean, 
+    /**
+     * Web filter and domain history; the history needs web too.
+     */
+    var `web`: kotlin.Boolean
 ) {
     
     companion object
@@ -2796,19 +3278,61 @@ public object FfiConverterTypeCapabilities: FfiConverterRustBuffer<Capabilities>
             FfiConverterBoolean.read(buf),
             FfiConverterBoolean.read(buf),
             FfiConverterBoolean.read(buf),
+            FfiConverterBoolean.read(buf),
         )
     }
 
     override fun allocationSize(value: Capabilities) = (
             FfiConverterBoolean.allocationSize(value.`location`) +
             FfiConverterBoolean.allocationSize(value.`comms`) +
-            FfiConverterBoolean.allocationSize(value.`keywords`)
+            FfiConverterBoolean.allocationSize(value.`keywords`) +
+            FfiConverterBoolean.allocationSize(value.`web`)
     )
 
     override fun write(value: Capabilities, buf: ByteBuffer) {
             FfiConverterBoolean.write(value.`location`, buf)
             FfiConverterBoolean.write(value.`comms`, buf)
             FfiConverterBoolean.write(value.`keywords`, buf)
+            FfiConverterBoolean.write(value.`web`, buf)
+    }
+}
+
+
+
+/**
+ * Satu pertanyaan DNS dari paket kueri.
+ */
+data class DnsQuestion (
+    var `id`: kotlin.UShort, 
+    var `name`: kotlin.String, 
+    var `qtype`: kotlin.UShort
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeDnsQuestion: FfiConverterRustBuffer<DnsQuestion> {
+    override fun read(buf: ByteBuffer): DnsQuestion {
+        return DnsQuestion(
+            FfiConverterUShort.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterUShort.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: DnsQuestion) = (
+            FfiConverterUShort.allocationSize(value.`id`) +
+            FfiConverterString.allocationSize(value.`name`) +
+            FfiConverterUShort.allocationSize(value.`qtype`)
+    )
+
+    override fun write(value: DnsQuestion, buf: ByteBuffer) {
+            FfiConverterUShort.write(value.`id`, buf)
+            FfiConverterString.write(value.`name`, buf)
+            FfiConverterUShort.write(value.`qtype`, buf)
     }
 }
 
@@ -3381,6 +3905,45 @@ public object FfiConverterTypeSamplingPolicy: FfiConverterRustBuffer<SamplingPol
     override fun write(value: SamplingPolicy, buf: ByteBuffer) {
             FfiConverterULong.write(value.`minIntervalS`, buf)
             FfiConverterDouble.write(value.`minDistanceM`, buf)
+    }
+}
+
+
+
+/**
+ * Satu agregat kunjungan domain dari perangkat anak.
+ */
+data class WebVisit (
+    var `domain`: kotlin.String, 
+    var `count`: kotlin.UInt, 
+    var `timeMs`: kotlin.ULong
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeWebVisit: FfiConverterRustBuffer<WebVisit> {
+    override fun read(buf: ByteBuffer): WebVisit {
+        return WebVisit(
+            FfiConverterString.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterULong.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: WebVisit) = (
+            FfiConverterString.allocationSize(value.`domain`) +
+            FfiConverterUInt.allocationSize(value.`count`) +
+            FfiConverterULong.allocationSize(value.`timeMs`)
+    )
+
+    override fun write(value: WebVisit, buf: ByteBuffer) {
+            FfiConverterString.write(value.`domain`, buf)
+            FfiConverterUInt.write(value.`count`, buf)
+            FfiConverterULong.write(value.`timeMs`, buf)
     }
 }
 
@@ -4012,6 +4575,127 @@ public object FfiConverterTypeStorageError : FfiConverterRustBuffer<StorageExcep
 
 
 
+
+
+/**
+ * Kesalahan data filter web.
+ */
+sealed class WebFilterException: kotlin.Exception() {
+    
+    class InvalidDomain(
+        ) : WebFilterException() {
+        override val message
+            get() = ""
+    }
+    
+    class InvalidVisit(
+        ) : WebFilterException() {
+        override val message
+            get() = ""
+    }
+    
+    class InvalidDns(
+        ) : WebFilterException() {
+        override val message
+            get() = ""
+    }
+    
+
+    companion object ErrorHandler : UniffiRustCallStatusErrorHandler<WebFilterException> {
+        override fun lift(error_buf: RustBuffer.ByValue): WebFilterException = FfiConverterTypeWebFilterError.lift(error_buf)
+    }
+
+    
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeWebFilterError : FfiConverterRustBuffer<WebFilterException> {
+    override fun read(buf: ByteBuffer): WebFilterException {
+        
+
+        return when(buf.getInt()) {
+            1 -> WebFilterException.InvalidDomain()
+            2 -> WebFilterException.InvalidVisit()
+            3 -> WebFilterException.InvalidDns()
+            else -> throw RuntimeException("invalid error enum value, something is very wrong!!")
+        }
+    }
+
+    override fun allocationSize(value: WebFilterException): ULong {
+        return when(value) {
+            is WebFilterException.InvalidDomain -> (
+                // Add the size for the Int that specifies the variant plus the size needed for all fields
+                4UL
+            )
+            is WebFilterException.InvalidVisit -> (
+                // Add the size for the Int that specifies the variant plus the size needed for all fields
+                4UL
+            )
+            is WebFilterException.InvalidDns -> (
+                // Add the size for the Int that specifies the variant plus the size needed for all fields
+                4UL
+            )
+        }
+    }
+
+    override fun write(value: WebFilterException, buf: ByteBuffer) {
+        when(value) {
+            is WebFilterException.InvalidDomain -> {
+                buf.putInt(1)
+                Unit
+            }
+            is WebFilterException.InvalidVisit -> {
+                buf.putInt(2)
+                Unit
+            }
+            is WebFilterException.InvalidDns -> {
+                buf.putInt(3)
+                Unit
+            }
+        }.let { /* this makes the `when` an expression, which ensures it is exhaustive */ }
+    }
+
+}
+
+
+
+/**
+ * Status filter web yang dilaporkan di /status.
+ */
+
+enum class WebStatus {
+    
+    ACTIVE,
+    CONSENT_REVOKED,
+    PAUSED_OTHER_VPN,
+    OFF;
+    companion object
+}
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeWebStatus: FfiConverterRustBuffer<WebStatus> {
+    override fun read(buf: ByteBuffer) = try {
+        WebStatus.values()[buf.getInt() - 1]
+    } catch (e: IndexOutOfBoundsException) {
+        throw RuntimeException("invalid enum value, something is very wrong!!", e)
+    }
+
+    override fun allocationSize(value: WebStatus) = 4UL
+
+    override fun write(value: WebStatus, buf: ByteBuffer) {
+        buf.putInt(value.ordinal + 1)
+    }
+}
+
+
+
+
+
 /**
  * Hari dalam sepekan. JSON memakai huruf kecil.
  */
@@ -4076,6 +4760,70 @@ public object FfiConverterOptionalString: FfiConverterRustBuffer<kotlin.String?>
         } else {
             buf.put(1)
             FfiConverterString.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterOptionalByteArray: FfiConverterRustBuffer<kotlin.ByteArray?> {
+    override fun read(buf: ByteBuffer): kotlin.ByteArray? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterByteArray.read(buf)
+    }
+
+    override fun allocationSize(value: kotlin.ByteArray?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterByteArray.allocationSize(value)
+        }
+    }
+
+    override fun write(value: kotlin.ByteArray?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterByteArray.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterOptionalTypeDnsQuestion: FfiConverterRustBuffer<DnsQuestion?> {
+    override fun read(buf: ByteBuffer): DnsQuestion? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterTypeDnsQuestion.read(buf)
+    }
+
+    override fun allocationSize(value: DnsQuestion?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterTypeDnsQuestion.allocationSize(value)
+        }
+    }
+
+    override fun write(value: DnsQuestion?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterTypeDnsQuestion.write(value, buf)
         }
     }
 }
@@ -4258,6 +5006,34 @@ public object FfiConverterSequenceTypeReportCount: FfiConverterRustBuffer<List<R
 /**
  * @suppress
  */
+public object FfiConverterSequenceTypeWebVisit: FfiConverterRustBuffer<List<WebVisit>> {
+    override fun read(buf: ByteBuffer): List<WebVisit> {
+        val len = buf.getInt()
+        return List<WebVisit>(len) {
+            FfiConverterTypeWebVisit.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<WebVisit>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeWebVisit.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<WebVisit>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeWebVisit.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
 public object FfiConverterSequenceTypeZone: FfiConverterRustBuffer<List<Zone>> {
     override fun read(buf: ByteBuffer): List<Zone> {
         val len = buf.getInt()
@@ -4345,7 +5121,43 @@ public object FfiConverterMapStringUInt: FfiConverterRustBuffer<Map<kotlin.Strin
             FfiConverterUInt.write(v, buf)
         }
     }
-} fun `generateKeypair`(): KeyPair {
+}
+        /**
+         * Versi UniFFI: susun NXDOMAIN dari paket DNS.
+         */ fun `dnsNxdomain`(`packet`: kotlin.ByteArray): kotlin.ByteArray? {
+            return FfiConverterOptionalByteArray.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_opg_core_fn_func_dns_nxdomain(
+        FfiConverterByteArray.lower(`packet`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * Versi UniFFI: parse pertanyaan dari paket DNS.
+         */ fun `dnsQuestion`(`packet`: kotlin.ByteArray): DnsQuestion? {
+            return FfiConverterOptionalTypeDnsQuestion.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_opg_core_fn_func_dns_question(
+        FfiConverterByteArray.lower(`packet`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * Versi UniFFI: true bila domain (setelah normalisasi) diblokir.
+         */ fun `domainBlocked`(`domain`: kotlin.String, `blocked`: List<kotlin.String>): kotlin.Boolean {
+            return FfiConverterBoolean.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_opg_core_fn_func_domain_blocked(
+        FfiConverterString.lower(`domain`),FfiConverterSequenceString.lower(`blocked`),_status)
+}
+    )
+    }
+    
+ fun `generateKeypair`(): KeyPair {
             return FfiConverterTypeKeyPair.lift(
     uniffiRustCall() { _status ->
     UniffiLib.INSTANCE.uniffi_opg_core_fn_func_generate_keypair(
@@ -4362,6 +5174,18 @@ public object FfiConverterMapStringUInt: FfiConverterRustBuffer<Map<kotlin.Strin
     uniffiRustCall() { _status ->
     UniffiLib.INSTANCE.uniffi_opg_core_fn_func_generate_pairing_code(
         _status)
+}
+    )
+    }
+    
+
+        /**
+         * Versi UniFFI: nama host ternormalisasi, atau None.
+         */ fun `normalizeHost`(`raw`: kotlin.String): kotlin.String? {
+            return FfiConverterOptionalString.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_opg_core_fn_func_normalize_host(
+        FfiConverterString.lower(`raw`),_status)
 }
     )
     }
