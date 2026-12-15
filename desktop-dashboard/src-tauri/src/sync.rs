@@ -69,6 +69,9 @@ pub struct Capabilities {
     /// Store the domains the filter sees.
     #[serde(default)]
     pub web_history: bool,
+    /// Per-app notification counts and mute state; never the notification content.
+    #[serde(default)]
+    pub notifications: bool,
 }
 
 /// A circular geofence the parent defines on the dashboard; identified by name.
@@ -155,12 +158,28 @@ pub struct CallEntry {
 }
 
 /// One SMS row. There is no field for message text: serde drops one if sent.
+pub use opg_core::events::SmsMeta as SmsEntry;
+
+/// One per-app notification summary from the phone: package, count, mute state.
+/// There is no field for the title or text.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
-pub struct SmsEntry {
-    pub address: String,
-    /// received or sent.
-    pub kind: String,
+pub struct PhoneNotification {
+    pub package: String,
+    #[serde(default)]
+    pub count: u32,
+    #[serde(default)]
+    pub muted: bool,
+    #[serde(default)]
     pub time_ms: u64,
+}
+
+/// A stored notification summary, as the dashboard shows it.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+pub struct NotificationEntry {
+    pub package: String,
+    pub count: u32,
+    pub muted: bool,
+    pub time: u64,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
@@ -502,6 +521,8 @@ pub struct SyncState {
     pub keyword_alerts: Vec<KeywordAlert>,
     pub call_rules: CallRules,
     pub capabilities: Capabilities,
+    /// Latest per-package notification summary per device (token -> entries), persisted.
+    pub notifications: HashMap<String, Vec<NotificationEntry>>,
     /// Daily windows when most apps are blocked; the shared engine validates each one.
     pub downtime: Vec<DowntimeSchedule>,
     /// Packages exempt from downtime only (never from blocks or time limits).
@@ -575,15 +596,22 @@ impl SyncState {
             "keywords" => &mut caps.keywords,
             "web" => &mut caps.web,
             "web_history" => &mut caps.web_history,
+            "notifications" => &mut caps.notifications,
             _ => return Err(format!("unknown capability: {name}")),
         };
         *flag = enabled;
-        save_then_keep(
+        let result = save_then_keep(
             &mut self.store,
             "capabilities.json",
             caps,
             &mut self.capabilities,
-        )
+        );
+        // Off means the phone stops sending; drop what is shown so nothing stale stays.
+        if result.is_ok() && name == "notifications" && !enabled && !self.notifications.is_empty() {
+            self.notifications.clear();
+            let _ = self.store.save("notifications.json", &self.notifications);
+        }
+        result
     }
 
     pub fn set_call_rules(&mut self, rules: CallRules) -> Result<(), String> {
@@ -685,6 +713,48 @@ impl SyncState {
     pub fn dismiss_sos(&mut self, id: &str) {
         self.sos_alerts.retain(|alert| alert.id != id);
         let _ = self.store.save("sos-alerts.json", &self.sos_alerts);
+    }
+
+    /// Keeps the latest summary per package for each device. Bounded and persisted.
+    pub fn record_notifications(&mut self, token: &str, pushed: Vec<PhoneNotification>, now: u64) {
+        if pushed.is_empty() {
+            return;
+        }
+        let entries = self.notifications.entry(token.to_string()).or_default();
+        for item in pushed {
+            if !opg_core::events::valid_package(&item.package) || item.count == 0 {
+                continue;
+            }
+            let time = if item.time_ms == 0 || item.time_ms > now.saturating_add(MAX_CLOCK_AHEAD_MS)
+            {
+                now
+            } else {
+                item.time_ms
+            };
+            let entry = NotificationEntry {
+                package: item.package,
+                count: item.count,
+                muted: item.muted,
+                time,
+            };
+            match entries.iter_mut().find(|e| e.package == entry.package) {
+                Some(slot) => *slot = entry,
+                None => entries.push(entry),
+            }
+        }
+        entries.sort_by_key(|entry| std::cmp::Reverse(entry.time));
+        entries.truncate(200);
+        let _ = self.store.save("notifications.json", &self.notifications);
+    }
+
+    /// Stored notification summaries, newest first, optionally for one device.
+    pub fn notification_summary(&self, token: Option<&str>) -> Vec<NotificationEntry> {
+        let mut out: Vec<NotificationEntry> = match token {
+            Some(token) => self.notifications.get(token).cloned().unwrap_or_default(),
+            None => self.notifications.values().flatten().cloned().collect(),
+        };
+        out.sort_by_key(|entry| std::cmp::Reverse(entry.time));
+        out
     }
 
     /// Stores aggregated domain visits as `domain` records, one per domain and
@@ -1039,6 +1109,9 @@ impl SyncState {
             let _ = self.store.save("sos-alerts.json", &self.sos_alerts);
         }
         let _ = self.clear_domain_history(token);
+        if self.notifications.remove(token).is_some() {
+            let _ = self.store.save("notifications.json", &self.notifications);
+        }
         self.presence.remove(token);
     }
 
@@ -1091,6 +1164,7 @@ impl SyncState {
         self.emergency_contact = self.store.load("emergency-contact.json").0;
         self.sos_alerts = self.store.load("sos-alerts.json").0;
         self.comms = self.store.load("comms.json").0;
+        self.notifications = self.store.load("notifications.json").0;
         self.keywords = self.store.load_rules("keywords.json");
         self.keyword_alerts = self.store.load("keyword-alerts.json").0;
         self.call_rules = self.store.load_rules("call-rules.json");
@@ -1369,6 +1443,9 @@ struct StatusRequest {
     /// Aggregated domain visits; empty unless web and history are on.
     #[serde(default)]
     domain_visits: Vec<PhoneDomainVisit>,
+    /// Per-app notification counts; empty unless the notifications capability is on.
+    #[serde(default)]
+    notification_meta: Vec<PhoneNotification>,
     /// Web filter state; validated against opg-core before it is stored.
     #[serde(default)]
     web_status: Option<String>,
@@ -1421,6 +1498,9 @@ fn drop_unconsented(mut req: StatusRequest, caps: &Capabilities) -> StatusReques
     }
     if !caps.web || !caps.web_history {
         req.domain_visits.clear();
+    }
+    if !caps.notifications {
+        req.notification_meta.clear();
     }
     req
 }
@@ -1487,6 +1567,7 @@ pub fn handle_status(
             let new_keyword_alerts = guard.record_keyword_alerts(&req.token, req.keyword_alerts);
             let new_sos = guard.record_sos(&req.token, req.sos, req.timestamp);
             guard.record_domain_visits(&req.token, req.domain_visits, req.timestamp);
+            guard.record_notifications(&req.token, req.notification_meta, req.timestamp);
             let was_on = guard
                 .statuses
                 .get(&req.token)
@@ -1580,7 +1661,7 @@ mod tests {
         .unwrap();
         assert_eq!(
             json,
-            r#"{"blocked_packages":["com.android.chrome"],"time_limits":{},"blocked_domains":[],"keywords":["judi online"],"call_rules":{"blocked":["+6281"],"allowed":["+6282"],"allowed_only":true},"capabilities":{"location":false,"comms":false,"keywords":false,"web":false,"web_history":false},"downtime":[],"always_allowed":[],"zones":[],"emergency_contact":""}"#
+            r#"{"blocked_packages":["com.android.chrome"],"time_limits":{},"blocked_domains":[],"keywords":["judi online"],"call_rules":{"blocked":["+6281"],"allowed":["+6282"],"allowed_only":true},"capabilities":{"location":false,"comms":false,"keywords":false,"web":false,"web_history":false,"notifications":false},"downtime":[],"always_allowed":[],"zones":[],"emergency_contact":""}"#
         );
     }
 
@@ -1603,7 +1684,7 @@ mod tests {
         .unwrap();
         assert_eq!(
             json,
-            r#"{"blocked_packages":[],"time_limits":{"com.instagram.android":30},"blocked_domains":[],"keywords":[],"call_rules":{"blocked":[],"allowed":[],"allowed_only":false},"capabilities":{"location":false,"comms":false,"keywords":false,"web":false,"web_history":false},"downtime":[],"always_allowed":[],"zones":[],"emergency_contact":""}"#
+            r#"{"blocked_packages":[],"time_limits":{"com.instagram.android":30},"blocked_domains":[],"keywords":[],"call_rules":{"blocked":[],"allowed":[],"allowed_only":false},"capabilities":{"location":false,"comms":false,"keywords":false,"web":false,"web_history":false,"notifications":false},"downtime":[],"always_allowed":[],"zones":[],"emergency_contact":""}"#
         );
     }
 
@@ -1624,7 +1705,7 @@ mod tests {
         .unwrap();
         assert_eq!(
             json,
-            r#"{"blocked_packages":[],"time_limits":{},"blocked_domains":["example.com"],"keywords":[],"call_rules":{"blocked":[],"allowed":[],"allowed_only":false},"capabilities":{"location":false,"comms":false,"keywords":false,"web":false,"web_history":false},"downtime":[],"always_allowed":[],"zones":[],"emergency_contact":""}"#
+            r#"{"blocked_packages":[],"time_limits":{},"blocked_domains":["example.com"],"keywords":[],"call_rules":{"blocked":[],"allowed":[],"allowed_only":false},"capabilities":{"location":false,"comms":false,"keywords":false,"web":false,"web_history":false,"notifications":false},"downtime":[],"always_allowed":[],"zones":[],"emergency_contact":""}"#
         );
     }
 
@@ -1730,7 +1811,7 @@ mod tests {
         let (s, dir) = fresh_state("caps-default");
         assert_eq!(s.capabilities, Capabilities::default());
         assert!(rules_json(&s).contains(
-            r#""capabilities":{"location":false,"comms":false,"keywords":false,"web":false,"web_history":false}"#
+            r#""capabilities":{"location":false,"comms":false,"keywords":false,"web":false,"web_history":false,"notifications":false}"#
         ));
         let _ = fs::remove_dir_all(&dir);
     }
@@ -1742,7 +1823,7 @@ mod tests {
         s.set_capability("comms", true).unwrap();
         s.set_capability("comms", false).unwrap();
         assert!(rules_json(&s).contains(
-            r#""capabilities":{"location":true,"comms":false,"keywords":false,"web":false,"web_history":false}"#
+            r#""capabilities":{"location":true,"comms":false,"keywords":false,"web":false,"web_history":false,"notifications":false}"#
         ));
         let reloaded = load_or_init(&dir);
         assert_eq!(
@@ -1752,7 +1833,8 @@ mod tests {
                 comms: false,
                 keywords: false,
                 web: false,
-                web_history: false
+                web_history: false,
+                notifications: false
             }
         );
         let _ = fs::remove_dir_all(&dir);
@@ -1909,11 +1991,13 @@ mod tests {
                     address: "0812".into(),
                     kind: "received".into(),
                     time_ms: 7,
+                    blocked: false,
                 },
                 SmsEntry {
                     address: "0812".into(),
                     kind: "sent".into(),
                     time_ms: 7,
+                    blocked: false,
                 },
             ],
             contacts: vec![],
@@ -2081,6 +2165,70 @@ mod tests {
         let id = s.domain_history(None)[0].id.clone();
         assert!(s.delete_domain_entry(&id).unwrap());
         assert!(s.domain_history(None).is_empty());
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn notification_summary_validates_and_clears_with_the_capability() {
+        let (mut s, dir) = fresh_state("notifications");
+        let now = 1_000_000_000_000u64;
+        s.record_notifications(
+            "tok",
+            vec![
+                PhoneNotification {
+                    package: "com.contoh".into(),
+                    count: 3,
+                    muted: true,
+                    time_ms: now,
+                },
+                PhoneNotification {
+                    package: "bad package!".into(),
+                    count: 1,
+                    muted: false,
+                    time_ms: now,
+                },
+                PhoneNotification {
+                    package: "com.zero".into(),
+                    count: 0,
+                    muted: false,
+                    time_ms: now,
+                },
+            ],
+            now,
+        );
+        let all = s.notification_summary(None);
+        assert_eq!(all.len(), 1);
+        assert_eq!(all[0].package, "com.contoh");
+        assert!(all[0].muted);
+        // A later summary for the same package replaces the earlier one.
+        s.record_notifications(
+            "tok",
+            vec![PhoneNotification {
+                package: "com.contoh".into(),
+                count: 1,
+                muted: false,
+                time_ms: now + 1,
+            }],
+            now + 1,
+        );
+        assert_eq!(s.notification_summary(Some("tok"))[0].count, 1);
+        assert_eq!(load_or_init(&dir).notification_summary(None).len(), 1);
+        s.set_capability("notifications", true).unwrap();
+        s.set_capability("notifications", false).unwrap();
+        assert!(s.notification_summary(None).is_empty());
+        // Unpairing drops it too.
+        s.record_notifications(
+            "tok",
+            vec![PhoneNotification {
+                package: "com.contoh".into(),
+                count: 2,
+                muted: false,
+                time_ms: now,
+            }],
+            now,
+        );
+        s.forget_device_logs("tok");
+        assert!(s.notification_summary(None).is_empty());
         let _ = fs::remove_dir_all(&dir);
     }
 

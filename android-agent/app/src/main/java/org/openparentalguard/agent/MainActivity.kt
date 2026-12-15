@@ -4,6 +4,7 @@ import android.Manifest
 import android.app.Activity
 import android.app.role.RoleManager
 import android.net.VpnService
+import android.provider.Settings
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -112,6 +113,13 @@ class MainActivity : Activity() {
             setOnClickListener { requestWebFilter() }
         }
 
+        val notificationsButton = Button(this).apply {
+            text = "Turn on notification metadata"
+            setOnClickListener {
+                startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+            }
+        }
+
         setContentView(LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(48, 96, 48, 48)
@@ -125,6 +133,7 @@ class MainActivity : Activity() {
             addView(callsButton)
             addView(sosButton)
             addView(webButton)
+            addView(notificationsButton)
         })
     }
 

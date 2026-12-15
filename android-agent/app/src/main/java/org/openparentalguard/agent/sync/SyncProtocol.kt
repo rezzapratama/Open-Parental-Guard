@@ -4,6 +4,7 @@ import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
 import uniffi.opg_core.EnforcementFailure
+import uniffi.opg_core.NotificationMeta
 import uniffi.opg_core.WebVisit
 import uniffi.opg_core.Zone
 
@@ -31,7 +32,7 @@ data class SosEvent(val id: String, val timeMs: Long, val lat: Double?, val lon:
 data class CallEntry(val number: String, val name: String, val kind: String, val timeMs: Long, val durationSec: Long)
 
 /** One SMS row. Deliberately has no field for the message text. */
-data class SmsEntry(val address: String, val kind: String, val timeMs: Long)
+data class SmsEntry(val address: String, val kind: String, val timeMs: Long, val blocked: Boolean = false)
 
 data class Contact(val name: String, val number: String)
 
@@ -65,6 +66,7 @@ data class Capabilities(
     val keywords: Boolean = false,
     val web: Boolean = false,
     val webHistory: Boolean = false,
+    val notifications: Boolean = false,
 )
 
 object SyncProtocol {
@@ -86,6 +88,7 @@ object SyncProtocol {
         enforcementFailures: List<EnforcementFailure> = emptyList(),
         webStatus: String? = null,
         domainVisits: List<WebVisit>? = null,
+        notificationMeta: List<NotificationMeta>? = null,
     ): String {
         val weekly = JSONObject()
         for ((pkg, ms) in weeklyUsage) weekly.put(pkg, ms)
@@ -162,6 +165,21 @@ object SyncProtocol {
             )
         }
         // Only on the pushes that carry it (see SyncClient); absent = nothing new.
+        if (notificationMeta != null) {
+            body.put(
+                "notification_meta",
+                JSONArray().apply {
+                    notificationMeta.forEach {
+                        put(
+                            JSONObject().put("package", it.`package`)
+                                .put("count", it.count.toLong())
+                                .put("muted", it.muted)
+                                .put("time_ms", it.timeMs.toLong()),
+                        )
+                    }
+                },
+            )
+        }
         if (comms != null) body.put("comms", commsJson(comms))
         if (keywordAlerts.isNotEmpty()) body.put("keyword_alerts", keywordAlertsJson(keywordAlerts))
         return body.toString()
@@ -196,7 +214,7 @@ object SyncProtocol {
         )
         .put(
             "sms",
-            JSONArray(c.sms.map { JSONObject().put("address", it.address).put("kind", it.kind).put("time_ms", it.timeMs) }),
+            JSONArray(c.sms.map { JSONObject().put("address", it.address).put("kind", it.kind).put("time_ms", it.timeMs).put("blocked", it.blocked) }),
         )
         .put("contacts", JSONArray(c.contacts.map { JSONObject().put("name", it.name).put("number", it.number) }))
 
@@ -274,7 +292,7 @@ object SyncProtocol {
     fun parseCapabilities(json: String): Capabilities {
         val obj = JSONObject(json).optJSONObject("capabilities") ?: return Capabilities()
         return Capabilities(
-            obj.optBoolean("location"), obj.optBoolean("comms"), obj.optBoolean("keywords"), obj.optBoolean("web"), obj.optBoolean("web_history"),
+            obj.optBoolean("location"), obj.optBoolean("comms"), obj.optBoolean("keywords"), obj.optBoolean("web"), obj.optBoolean("web_history"), obj.optBoolean("notifications"),
         )
     }
 

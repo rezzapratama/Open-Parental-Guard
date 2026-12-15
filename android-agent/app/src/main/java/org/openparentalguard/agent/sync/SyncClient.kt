@@ -122,6 +122,9 @@ object SyncClient {
         val caps = RulesStore.capabilities
         if (caps.location) LocationTracker.ensureStarted(context) else LocationTracker.stop(context)
         applyWebFilter(context, caps)
+        // Off means nothing waits for delivery; the listener also stops recording.
+        // Only once rules are known: before that, caps reads as all-off.
+        if (RulesStore.rulesLoaded && !caps.notifications) NotificationMetaStore.clear(context)
         val comms = if (Consent.commsDue(pushes, caps)) CommsReader.read(context) else null
         val alerts = KeywordAlerts.pending(context)
         // Present (even empty) while location is on: tells the dashboard the phone
@@ -131,6 +134,7 @@ object SyncClient {
         val sos = SosSender.pending(context).map { SosEvent(it.id, it.timeMs, it.lat, it.lon) }
         // Only while the parent has both web and history on.
         val visits = if (caps.web && caps.webHistory) DomainHistoryStore.pending(context) else null
+        val notifications = if (caps.notifications) NotificationMetaStore.pending(context) else null
         val body = SyncProtocol.statusBody(
             token, fg, System.currentTimeMillis() / 1000, usageMs, weekly,
             Consent.location(LocationTracker.lastFix, caps),
@@ -139,6 +143,7 @@ object SyncClient {
             accessibilityOn, DeviceOwnerTier.paused(context), EnforcementFailures.snapshot(),
             webStatus = WebFilterState.status,
             domainVisits = visits,
+            notificationMeta = notifications,
         )
         OutputStreamWriter(conn.outputStream).use { it.write(body) }
         conn.inputStream.use { it.readBytes() }
@@ -151,6 +156,7 @@ object SyncClient {
         if (geofence != null) GeofenceStore.delivered(context, geofence.size)
         SosSender.delivered(context, sos.size)
         if (visits != null) DomainHistoryStore.delivered(context)
+        if (notifications != null) NotificationMetaStore.delivered(context)
     }
 
     /**
