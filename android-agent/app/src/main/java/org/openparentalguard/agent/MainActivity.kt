@@ -119,7 +119,7 @@ class MainActivity : Activity() {
         statusView.text = if (prefs.getString("token", null) != null && host != null) {
             "Paired with $host"
         } else {
-            "Open Parental Guard — not yet paired."
+            "Pagari Saja — not yet paired."
         }
     }
 
