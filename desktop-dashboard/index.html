@@ -126,6 +126,34 @@
       <ul id="call-allowed-list"></ul>
       <p id="call-allowed-warning" hidden>No number is allowed yet: every incoming call is rejected.</p>
 
+      <h2>Downtime</h2>
+      <p>
+        Block most apps during these hours. Always-allowed apps keep working. Times use the
+        child's phone clock; a range that crosses midnight ends the next day.
+      </p>
+      <p>
+        <input id="downtime-start" type="time" />
+        to
+        <input id="downtime-end" type="time" />
+        <label><input id="downtime-active" type="checkbox" checked /> Active</label>
+      </p>
+      <p id="downtime-days">
+        <label><input type="checkbox" value="mon" checked /> Mon</label>
+        <label><input type="checkbox" value="tue" /> Tue</label>
+        <label><input type="checkbox" value="wed" /> Wed</label>
+        <label><input type="checkbox" value="thu" /> Thu</label>
+        <label><input type="checkbox" value="fri" /> Fri</label>
+        <label><input type="checkbox" value="sat" /> Sat</label>
+        <label><input type="checkbox" value="sun" /> Sun</label>
+      </p>
+      <p><button id="downtime-add-btn">Add downtime</button></p>
+      <ul id="downtime-list"></ul>
+      <p>
+        <input id="always-allowed-input" type="text" placeholder="e.g. com.android.dialer" />
+        <button id="always-allowed-btn">Always allow</button>
+      </p>
+      <ul id="always-allowed-list"></ul>
+
       <h2>Daily time limits</h2>
       <p>
         <input id="time-limit-pkg-input" type="text" placeholder="e.g. com.instagram.android" />

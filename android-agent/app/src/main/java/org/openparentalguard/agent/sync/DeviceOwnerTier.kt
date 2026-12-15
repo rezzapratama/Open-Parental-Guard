@@ -57,9 +57,10 @@ object DeviceOwnerTier {
     /** The apps this tier keeps suspended right now. */
     fun paused(context: Context): Set<String> = prefs(context).getStringSet(KEY_PAUSED, null).orEmpty().toSet()
 
-    /** Idempotent, run every sync tick: the policies land within one tick of pairing and return if reset. */
-    fun enforce(context: Context, hasReleaseCode: Boolean) {
-        if (tier(context, hasReleaseCode) != DEVICE_OWNER) return
+    /** Idempotent, run every sync tick: the policies land within one tick of pairing and return if reset.
+     *  Returns the packages Android refused to suspend. */
+    fun enforce(context: Context, hasReleaseCode: Boolean): Set<String> {
+        if (tier(context, hasReleaseCode) != DEVICE_OWNER) return emptySet()
         val (dpm, admin) = policyManager(context)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             dpm.setUserControlDisabledPackages(admin, listOf(context.packageName))
@@ -73,13 +74,13 @@ object DeviceOwnerTier {
         }
         RESTRICTIONS.forEach { dpm.addUserRestriction(admin, it) }
         dpm.setShortSupportMessage(admin, SUPPORT_MESSAGE)
-        if (RulesStore.rulesLoaded) suspendApps(context, dpm, admin) // no rules yet must not lift any
+        return if (RulesStore.rulesLoaded) suspendApps(context, dpm, admin) else emptySet() // no rules yet must not lift any
     }
 
     /** Suspends what the shared policy engine names and lifts what it suspended before and no longer does. */
-    private fun suspendApps(context: Context, dpm: DevicePolicyManager, admin: ComponentName) {
-        val engine = RulesStore.policy ?: return
-        val rules = RulesStore.rules() ?: return
+    private fun suspendApps(context: Context, dpm: DevicePolicyManager, admin: ComponentName): Set<String> {
+        val engine = RulesStore.policy ?: return emptySet()
+        val rules = RulesStore.rules() ?: return emptySet()
         val used by lazy { UsageStatsReader.today(context).perApp }
         val canCount = AppMonitorAccessibilityService.isOn(context)
         val now = LocalDateTime.now()
@@ -106,6 +107,7 @@ object DeviceOwnerTier {
         val lift = before - wanted
         if (lift.isNotEmpty()) dpm.setPackagesSuspended(admin, lift.toTypedArray(), false)
         prefs(context).edit().putStringSet(KEY_PAUSED, paused).apply()
+        return refused
     }
 
     /** Lifts every policy, then gives up device owner, so the agent can be uninstalled like any app. */

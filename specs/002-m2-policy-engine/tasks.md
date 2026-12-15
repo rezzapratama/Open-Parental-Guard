@@ -28,9 +28,9 @@ Repositori multi-bagian: `opg-core/`, `android-agent/`, `desktop-dashboard/`.
 
 **Purpose**: Menyiapkan dependensi dan kerangka modul kebijakan.
 
-- [ ] T001 Tambah dependensi `serde`, `serde_json`, `unicode-normalization`, dan `unicode-script` di `opg-core/Cargo.toml`, lalu perbarui `opg-core/Cargo.lock`.
-- [ ] T002 Buat `opg-core/src/policy/mod.rs` dengan submodul `model`, `parse`, `matcher`, dan `decision`; daftarkan `pub mod policy;` di `opg-core/src/lib.rs`.
-- [ ] T003 Pastikan `cargo fmt --manifest-path opg-core/Cargo.toml --all -- --check` dan `cargo clippy --manifest-path opg-core/Cargo.toml --all-targets -- -D warnings` bersih pada kerangka modul.
+- [x] T001 Tambah dependensi `serde`, `serde_json`, `unicode-normalization`, dan `unicode-script` di `opg-core/Cargo.toml`, lalu perbarui `opg-core/Cargo.lock`.
+- [x] T002 Buat `opg-core/src/policy/mod.rs` dengan submodul `model`, `parse`, `matcher`, dan `decision`; daftarkan `pub mod policy;` di `opg-core/src/lib.rs`.
+- [x] T003 Pastikan `cargo fmt --manifest-path opg-core/Cargo.toml --all -- --check` dan `cargo clippy --manifest-path opg-core/Cargo.toml --all-targets -- -D warnings` bersih pada kerangka modul.
 
 ---
 
@@ -40,13 +40,13 @@ Repositori multi-bagian: `opg-core/`, `android-agent/`, `desktop-dashboard/`.
 
 **⚠️ CRITICAL**: Tidak ada user story yang boleh mulai sebelum fase ini selesai.
 
-- [ ] T004 Definisikan record dan enum kebijakan beserta `Default` di `opg-core/src/policy/model.rs`: `FamilyRules`, `CallRules`, `Capabilities`, `DowntimeSchedule`, `Weekday`, `AppDecision`, `AppAction`, `DecisionReason`, `DomainDecision`, `CallDecision`, `CallReason`, dan `EnforcementFailure`.
-- [ ] T005 Definisikan `PolicyError` dengan `thiserror` dan varian `MalformedJson`, `InvalidShape`, `InvalidValue`, dan `InvalidSchedule` di `opg-core/src/policy/model.rs`.
-- [ ] T006 Implementasikan `validate_downtime` di `opg-core/src/policy/parse.rs`: `start_minute` dan `end_minute` 0 sampai 1439, dan `start_minute != end_minute`, lengkap dengan uji inline.
-- [ ] T007 Implementasikan `parse_rules_json` ketat di `opg-core/src/policy/parse.rs`: akar objek, minimal satu dari delapan kunci dikenal, tipe field benar, angka negatif atau pecahan ditolak, field hilang memakai nilai bawaan, dan kunci asing diabaikan.
-- [ ] T008 Implementasikan `PolicyEngine` di `opg-core/src/policy/mod.rs` dengan `Mutex<State>`, metode `new`, `replace_rules_json`, `clear`, dan `rules`; payload tidak valid tidak boleh mengubah snapshot.
-- [ ] T009 Ekspor UniFFI untuk semua record, enum, `PolicyError`, `parse_rules_json`, `validate_downtime`, dan `PolicyEngine` di `opg-core/src/lib.rs`.
-- [ ] T010 Lengkapi uji fondasi di modul `#[cfg(test)]` `opg-core/src/policy/parse.rs` dan `mod.rs`: payload lama valid, objek tanpa kunci dikenal ditolak, nilai negatif ditolak, tipe salah ditolak, jadwal tidak valid ditolak, dan aturan lama tetap utuh setelah penolakan.
+- [x] T004 Definisikan record dan enum kebijakan beserta `Default` di `opg-core/src/policy/model.rs`: `FamilyRules`, `CallRules`, `Capabilities`, `DowntimeSchedule`, `Weekday`, `AppDecision`, `AppAction`, `DecisionReason`, `DomainDecision`, `CallDecision`, `CallReason`, dan `EnforcementFailure`.
+- [x] T005 Definisikan `PolicyError` dengan `thiserror` dan varian `MalformedJson`, `InvalidShape`, `InvalidValue`, dan `InvalidSchedule` di `opg-core/src/policy/model.rs`.
+- [x] T006 Implementasikan `validate_downtime` di `opg-core/src/policy/parse.rs`: `start_minute` dan `end_minute` 0 sampai 1439, dan `start_minute != end_minute`, lengkap dengan uji inline.
+- [x] T007 Implementasikan `parse_rules_json` ketat di `opg-core/src/policy/parse.rs`: akar objek, minimal satu dari delapan kunci dikenal, tipe field benar, angka negatif atau pecahan ditolak, field hilang memakai nilai bawaan, dan kunci asing diabaikan.
+- [x] T008 Implementasikan `PolicyEngine` di `opg-core/src/policy/mod.rs` dengan `Mutex<State>`, metode `new`, `replace_rules_json`, `clear`, dan `rules`; payload tidak valid tidak boleh mengubah snapshot.
+- [x] T009 Ekspor UniFFI untuk semua record, enum, `PolicyError`, `parse_rules_json`, `validate_downtime`, dan `PolicyEngine` di `opg-core/src/lib.rs`.
+- [x] T010 Lengkapi uji fondasi di modul `#[cfg(test)]` `opg-core/src/policy/parse.rs` dan `mod.rs`: payload lama valid, objek tanpa kunci dikenal ditolak, nilai negatif ditolak, tipe salah ditolak, jadwal tidak valid ditolak, dan aturan lama tetap utuh setelah penolakan.
 
 **Checkpoint**: Fondasi siap. Semua user story dapat mulai.
 
@@ -58,14 +58,14 @@ Repositori multi-bagian: `opg-core/`, `android-agent/`, `desktop-dashboard/`.
 
 **Independent Test**: Beri satu set aturan dan masukan yang sama ke mesin. Bandingkan keputusan dengan perilaku Android lama pada semua kasus uji.
 
-- [ ] T011 [US1] Tulis suite paritas Rust dari kasus relevan `CallPolicyTest.kt`, `ProtocolTest.kt`, `KeywordTest.kt`, dan `EnforcementTest.kt` di modul `#[cfg(test)]` `opg-core/src/policy/matcher.rs` dan `decision.rs`; pakai stub API bila perlu dan pastikan suite gagal.
-- [ ] T012 [US1] Implementasikan ekstraksi host dan pencocokan domain dari `DomainMatcher.kt` di `opg-core/src/policy/matcher.rs` sampai uji domain lulus.
-- [ ] T013 [US1] Implementasikan pencocokan nomor panggilan dari `CallPolicy.kt` di `opg-core/src/policy/matcher.rs` sampai uji panggilan lulus.
-- [ ] T014 [US1] Implementasikan normalisasi dan pencocokan kata kunci dari `KeywordMatcher.kt` di `opg-core/src/policy/matcher.rs` sampai uji kata kunci lulus.
-- [ ] T015 [US1] Implementasikan `decide_app` untuk blokir paket dan batas waktu, serta metode `check_domain`, `should_reject_call`, dan `find_keywords` di `opg-core/src/policy/decision.rs` dan `opg-core/src/policy/mod.rs` sampai seluruh suite paritas Rust lulus.
-- [ ] T016 [US1] Tulis uji paritas JVM Android di `android-agent/app/src/test/java/org/openparentalguard/agent/PolicyParityTest.kt` terhadap binding mesin, lalu pastikan uji gagal sebelum adaptor ditulis.
-- [ ] T017 [US1] Ubah `android-agent/app/src/main/java/org/openparentalguard/agent/sync/RulesStore.kt` agar memegang `PolicyEngine` sebagai satu-satunya sumber aturan.
-- [ ] T018 [US1] Ubah `AppMonitorAccessibilityService.kt`, `CallGuardService.kt`, dan `SmsKeywordScanner.kt` agar memakai keputusan mesin; pindahkan sisa logika Device Owner ke `DeviceOwnerTier.kt`; hapus `CallPolicy.kt`, `DomainMatcher.kt`, `KeywordMatcher.kt`, dan `Enforcement.kt`; jalankan `PolicyParityTest`.
+- [x] T011 [US1] Tulis suite paritas Rust dari kasus relevan `CallPolicyTest.kt`, `ProtocolTest.kt`, `KeywordTest.kt`, dan `EnforcementTest.kt` di modul `#[cfg(test)]` `opg-core/src/policy/matcher.rs` dan `decision.rs`; pakai stub API bila perlu dan pastikan suite gagal.
+- [x] T012 [US1] Implementasikan ekstraksi host dan pencocokan domain dari `DomainMatcher.kt` di `opg-core/src/policy/matcher.rs` sampai uji domain lulus.
+- [x] T013 [US1] Implementasikan pencocokan nomor panggilan dari `CallPolicy.kt` di `opg-core/src/policy/matcher.rs` sampai uji panggilan lulus.
+- [x] T014 [US1] Implementasikan normalisasi dan pencocokan kata kunci dari `KeywordMatcher.kt` di `opg-core/src/policy/matcher.rs` sampai uji kata kunci lulus.
+- [x] T015 [US1] Implementasikan `decide_app` untuk blokir paket dan batas waktu, serta metode `check_domain`, `should_reject_call`, dan `find_keywords` di `opg-core/src/policy/decision.rs` dan `opg-core/src/policy/mod.rs` sampai seluruh suite paritas Rust lulus.
+- [x] T016 [US1] Tulis uji paritas JVM Android di `android-agent/app/src/test/java/org/openparentalguard/agent/PolicyParityTest.kt` terhadap binding mesin, lalu pastikan uji gagal sebelum adaptor ditulis.
+- [x] T017 [US1] Ubah `android-agent/app/src/main/java/org/openparentalguard/agent/sync/RulesStore.kt` agar memegang `PolicyEngine` sebagai satu-satunya sumber aturan.
+- [x] T018 [US1] Ubah `AppMonitorAccessibilityService.kt`, `CallGuardService.kt`, dan `SmsKeywordScanner.kt` agar memakai keputusan mesin; pindahkan sisa logika Device Owner ke `DeviceOwnerTier.kt`; hapus `CallPolicy.kt`, `DomainMatcher.kt`, `KeywordMatcher.kt`, dan `Enforcement.kt`; jalankan `PolicyParityTest`.
 
 **Checkpoint**: US1 selesai dan dapat divalidasi sendiri sebagai MVP.
 
@@ -77,16 +77,16 @@ Repositori multi-bagian: `opg-core/`, `android-agent/`, `desktop-dashboard/`.
 
 **Independent Test**: Tetapkan jadwal, ubah jam perangkat ke dalam dan ke luar rentang, lalu buka aplikasi. Periksa keputusan mesin dan aksi penutupan.
 
-- [ ] T019 [US2] Tulis uji downtime Rust di modul `#[cfg(test)]` `opg-core/src/policy/decision.rs` dan `mod.rs`: batas mulai dan selesai, semua kombinasi hari, lewat tengah malam, irisan, selalu-diizinkan, dan latch jam mundur (SC-005); pastikan uji gagal.
-- [ ] T020 [US2] Implementasikan pencarian jadwal downtime di `opg-core/src/policy/decision.rs`: rentang normal, rentang lewat tengah malam dengan hari mulai, `[start, end)`, dan irisan dihitung satu blokir.
-- [ ] T021 [US2] Tambahkan presedensi `always_allowed` di `decide_app` pada `opg-core/src/policy/decision.rs`; selalu-diizinkan hanya mengecualikan downtime.
-- [ ] T022 [US2] Tambahkan latch `until_elapsed_ms` ke `State` `PolicyEngine` di `opg-core/src/policy/mod.rs`; isi saat downtime aktif, hapus saat `monotonic_ms` lewat atau aturan diganti, sampai uji latch lulus.
-- [ ] T023 [US2] Tulis uji kontrak desktop di `desktop-dashboard/src-tauri/src/sync.rs` dan `lib.rs`: JSON `/rules` delapan kunci berurutan, validasi jadwal, dan simpan perintah baru; pastikan uji gagal.
-- [ ] T024 [US2] Tambah `downtime` dan `always_allowed` ke `SyncState`, pemuatan `downtime.json` dan `always-allowed.json`, serta `RulesResponse` di `desktop-dashboard/src-tauri/src/sync.rs`.
-- [ ] T025 [US2] Tambah perintah `get_downtime`, `set_downtime`, `get_always_allowed`, dan `set_always_allowed` dengan validasi `opg_core::policy` di `desktop-dashboard/src-tauri/src/lib.rs`.
-- [ ] T026 [US2] Tambah panel dashboard untuk jam, hari, status aktif, dan daftar selalu-diizinkan di `desktop-dashboard/src/main.ts` dan `desktop-dashboard/index.html`.
-- [ ] T027 [US2] Tulis uji JVM Android untuk cache lama tanpa field baru dan payload downtime baru di `android-agent/app/src/test/java/org/openparentalguard/agent/ProtocolTest.kt`; pastikan uji gagal.
-- [ ] T028 [US2] Kirim `local_minute`, `weekday`, dan `monotonic_ms` dari `AppMonitorAccessibilityService.kt` dan `DeviceOwnerTier.kt` ke mesin, lalu tangani alasan downtime pada penutupan dan penangguhan sampai uji JVM lulus.
+- [x] T019 [US2] Tulis uji downtime Rust di modul `#[cfg(test)]` `opg-core/src/policy/decision.rs` dan `mod.rs`: batas mulai dan selesai, semua kombinasi hari, lewat tengah malam, irisan, selalu-diizinkan, dan latch jam mundur (SC-005); pastikan uji gagal.
+- [x] T020 [US2] Implementasikan pencarian jadwal downtime di `opg-core/src/policy/decision.rs`: rentang normal, rentang lewat tengah malam dengan hari mulai, `[start, end)`, dan irisan dihitung satu blokir.
+- [x] T021 [US2] Tambahkan presedensi `always_allowed` di `decide_app` pada `opg-core/src/policy/decision.rs`; selalu-diizinkan hanya mengecualikan downtime.
+- [x] T022 [US2] Tambahkan latch `until_elapsed_ms` ke `State` `PolicyEngine` di `opg-core/src/policy/mod.rs`; isi saat downtime aktif, hapus saat `monotonic_ms` lewat atau aturan diganti, sampai uji latch lulus.
+- [x] T023 [US2] Tulis uji kontrak desktop di `desktop-dashboard/src-tauri/src/sync.rs` dan `lib.rs`: JSON `/rules` delapan kunci berurutan, validasi jadwal, dan simpan perintah baru; pastikan uji gagal.
+- [x] T024 [US2] Tambah `downtime` dan `always_allowed` ke `SyncState`, pemuatan `downtime.json` dan `always-allowed.json`, serta `RulesResponse` di `desktop-dashboard/src-tauri/src/sync.rs`.
+- [x] T025 [US2] Tambah perintah `get_downtime`, `set_downtime`, `get_always_allowed`, dan `set_always_allowed` dengan validasi `opg_core::policy` di `desktop-dashboard/src-tauri/src/lib.rs`.
+- [x] T026 [US2] Tambah panel dashboard untuk jam, hari, status aktif, dan daftar selalu-diizinkan di `desktop-dashboard/src/main.ts` dan `desktop-dashboard/index.html`.
+- [x] T027 [US2] Tulis uji JVM Android untuk cache lama tanpa field baru dan payload downtime baru di `android-agent/app/src/test/java/org/openparentalguard/agent/ProtocolTest.kt`; pastikan uji gagal.
+- [x] T028 [US2] Kirim `local_minute`, `weekday`, dan `monotonic_ms` dari `AppMonitorAccessibilityService.kt` dan `DeviceOwnerTier.kt` ke mesin, lalu tangani alasan downtime pada penutupan dan penangguhan sampai uji JVM lulus.
 
 **Checkpoint**: US2 selesai. Jadwal ditegakkan di mesin dan dapat ditulis dari dashboard.
 
@@ -98,9 +98,9 @@ Repositori multi-bagian: `opg-core/`, `android-agent/`, `desktop-dashboard/`.
 
 **Independent Test**: Kirim aturan baru saat aplikasi berjalan, periksa keputusan berubah tanpa restart, lalu kirim payload rusak dan periksa aturan lama bertahan.
 
-- [ ] T029 [US3] Tulis uji JVM Android di `android-agent/app/src/test/java/org/openparentalguard/agent/RulesStoreTest.kt` untuk aturan baru berlaku tanpa restart, cache lama tetap dimuat, dan payload rusak mempertahankan aturan lama (SC-003, SC-004); pastikan uji gagal.
-- [ ] T030 [US3] Ubah `SyncClient.applyRules` di `android-agent/app/src/main/java/org/openparentalguard/agent/sync/SyncClient.kt` agar memanggil `replace_rules_json`, menulis cache hanya setelah sukses, dan memanggil `clear()` pada alur `unpairedByParent`.
-- [ ] T031 [US3] Ubah `RulesStore.kt` agar memuat cache saat proses mulai lewat parser mesin; cache rusak diabaikan dengan peringatan, sampai uji `RulesStoreTest` lulus.
+- [x] T029 [US3] Tulis uji JVM Android di `android-agent/app/src/test/java/org/openparentalguard/agent/RulesStoreTest.kt` untuk aturan baru berlaku tanpa restart, cache lama tetap dimuat, dan payload rusak mempertahankan aturan lama (SC-003, SC-004); pastikan uji gagal.
+- [x] T030 [US3] Ubah `SyncClient.applyRules` di `android-agent/app/src/main/java/org/openparentalguard/agent/sync/SyncClient.kt` agar memanggil `replace_rules_json`, menulis cache hanya setelah sukses, dan memanggil `clear()` pada alur `unpairedByParent`.
+- [x] T031 [US3] Ubah `RulesStore.kt` agar memuat cache saat proses mulai lewat parser mesin; cache rusak diabaikan dengan peringatan, sampai uji `RulesStoreTest` lulus.
 
 **Checkpoint**: US3 selesai. Sinkronisasi dapat mengganti kebijakan secara atomik.
 
@@ -112,11 +112,11 @@ Repositori multi-bagian: `opg-core/`, `android-agent/`, `desktop-dashboard/`.
 
 **Independent Test**: Matikan izin atau kemampuan penegakan satu per satu. Periksa aplikasi tetap dapat dipakai dan kegagalan tercatat.
 
-- [ ] T032 [US4] Tulis uji status di `desktop-dashboard/src-tauri/src/sync.rs` (payload lama tanpa field, duplikasi dibuang, batas 50) dan uji `statusBody` di `android-agent/app/src/test/java/org/openparentalguard/agent/ProtocolTest.kt`; pastikan uji gagal.
-- [ ] T033 [P] [US4] Tambah `enforcement_failures` ke `statusBody` di `android-agent/app/src/main/java/org/openparentalguard/agent/sync/SyncProtocol.kt`, terurut menurut `code` lalu `package`.
-- [ ] T034 [US4] Tambah `EnforcementFailure`, field aditif `StatusRequest` dan `DeviceStatus`, deduplikasi `(code, package)`, dan batas 50 entri di `desktop-dashboard/src-tauri/src/sync.rs`.
-- [ ] T035 [US4] Kembalikan paket gagal dari `DeviceOwnerTier.enforce`; catat `home_failed` dan `accessibility_off` di `AppMonitorAccessibilityService.kt`; catat `rules_rejected` di `SyncClient.kt` dan tetap push status setelah aturan ditolak.
-- [ ] T036 [US4] Tampilkan daftar kegagalan penegakan dari `DeviceStatus` di `describeStatus` pada `desktop-dashboard/src/main.ts`.
+- [x] T032 [US4] Tulis uji status di `desktop-dashboard/src-tauri/src/sync.rs` (payload lama tanpa field, duplikasi dibuang, batas 50) dan uji `statusBody` di `android-agent/app/src/test/java/org/openparentalguard/agent/ProtocolTest.kt`; pastikan uji gagal.
+- [x] T033 [P] [US4] Tambah `enforcement_failures` ke `statusBody` di `android-agent/app/src/main/java/org/openparentalguard/agent/sync/SyncProtocol.kt`, terurut menurut `code` lalu `package`.
+- [x] T034 [US4] Tambah `EnforcementFailure`, field aditif `StatusRequest` dan `DeviceStatus`, deduplikasi `(code, package)`, dan batas 50 entri di `desktop-dashboard/src-tauri/src/sync.rs`.
+- [x] T035 [US4] Kembalikan paket gagal dari `DeviceOwnerTier.enforce`; catat `home_failed` dan `accessibility_off` di `AppMonitorAccessibilityService.kt`; catat `rules_rejected` di `SyncClient.kt` dan tetap push status setelah aturan ditolak.
+- [x] T036 [US4] Tampilkan daftar kegagalan penegakan dari `DeviceStatus` di `describeStatus` pada `desktop-dashboard/src/main.ts`.
 - [ ] T037 [US4] Lakukan uji manual di emulator: aksesibilitas mati, penangguhan Device Owner gagal, lalu tambah batas waktu dan buka aplikasi lagi tanpa pairing ulang.
 
 **Checkpoint**: US4 selesai. Kegagalan aman dan terlihat.
@@ -127,14 +127,14 @@ Repositori multi-bagian: `opg-core/`, `android-agent/`, `desktop-dashboard/`.
 
 **Purpose**: Binding, artefak native, gerbang penuh, dan validasi quickstart.
 
-- [ ] T038 Regenerasi binding Kotlin ke `android-agent/app/src/main/java/uniffi/opg_core/opg_core.kt` dengan `uniffi-bindgen` sesuai `opg-core/README.md`.
-- [ ] T039 Bangun `libopg_core.so` untuk `armeabi-v7a`, `arm64-v8a`, dan `x86_64`, lalu komit ke `android-agent/app/src/main/jniLibs/<abi>/`.
-- [ ] T040 Jalankan gerbang Rust penuh: fmt, clippy `-D warnings`, dan `cargo test` untuk `opg-core` dan `desktop-dashboard/src-tauri`.
-- [ ] T041 [P] Ukur SC-002 dengan uji batas waktu atau benchmark ringan pada `decide_app`; catat hasil dan metode di `quickstart.md`.
-- [ ] T042 [P] Jalankan `./gradlew :app:testDebugUnitTest` dari `android-agent/`.
-- [ ] T043 Jalankan `./gradlew :app:connectedDebugAndroidTest` pada emulator `Medium_Phone_API_37.0`.
+- [x] T038 Regenerasi binding Kotlin ke `android-agent/app/src/main/java/uniffi/opg_core/opg_core.kt` dengan `uniffi-bindgen` sesuai `opg-core/README.md`.
+- [x] T039 Bangun `libopg_core.so` untuk `armeabi-v7a`, `arm64-v8a`, dan `x86_64`, lalu komit ke `android-agent/app/src/main/jniLibs/<abi>/`.
+- [x] T040 Jalankan gerbang Rust penuh: fmt, clippy `-D warnings`, dan `cargo test` untuk `opg-core` dan `desktop-dashboard/src-tauri`.
+- [x] T041 [P] Ukur SC-002 dengan uji batas waktu atau benchmark ringan pada `decide_app`; catat hasil dan metode di `quickstart.md`.
+- [x] T042 [P] Jalankan `./gradlew :app:testDebugUnitTest` dari `android-agent/`.
+- [x] T043 Jalankan `./gradlew :app:connectedDebugAndroidTest` pada emulator `Medium_Phone_API_37.0`.
 - [ ] T044 Jalankan seluruh skenario manual di `specs/002-m2-policy-engine/quickstart.md` pada dashboard dan emulator.
-- [ ] T045 Perbarui `opg-core/README.md` untuk batas build `.so` manual dan catatan latch, lalu periksa advisory dependensi baru dengan `cargo audit`.
+- [x] T045 Perbarui `opg-core/README.md` untuk batas build `.so` manual dan catatan latch, lalu periksa advisory dependensi baru dengan `cargo audit`.
 
 ---
 

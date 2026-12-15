@@ -25,6 +25,14 @@ Hasil yang diharapkan:
 - Uji `opg-core` mencakup paritas perilaku lama (SC-001), batas downtime mulai/selesai dan lewat tengah malam pada semua kombinasi hari (SC-005), latch jam mundur, parsing ketat yang mempertahankan aturan lama (SC-004), dan presedensi blokir, batas waktu, downtime, selalu-diizinkan.
 - Uji desktop mengunci JSON `/rules` dengan delapan kunci berurutan dan penerimaan payload status lama tanpa `enforcement_failures`.
 
+## 1a. Pengukuran SC-002
+
+```bash
+cargo test --manifest-path opg-core/Cargo.toml decide_app_stays_under_five_ms -- --nocapture
+```
+
+Uji ini memanggil `decide_app` 2.000 kali dengan aturan campuran (blokir, batas waktu, downtime, selalu-diizinkan), lalu menghitung rata-rata. Hasil 2026-12-15: 743 ns per keputusan, jauh di bawah batas 5 ms. Angka bergantung mesin; ambang uji menolak regresi besar.
+
 ## 2. Binding Kotlin dan `.so`
 
 ```bash

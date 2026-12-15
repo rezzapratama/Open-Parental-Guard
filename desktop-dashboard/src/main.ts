@@ -34,6 +34,8 @@ interface DeviceStatus {
   accessibility_on?: boolean | null;
   /** Apps the Device Owner tier keeps suspended. */
   paused_packages?: string[];
+  /** What the agent could not enforce; absent from older agents. */
+  enforcement_failures?: { code: string; package: string }[];
 }
 
 // docs/device-owner.md; "accessibility" (the standard setup) and older agents' "" show nothing.
@@ -339,6 +341,11 @@ function describeStatus(status: DeviceStatus | undefined): string {
         : "⚠️ Accessibility off: app blocking, time limits and website blocking are off"
       : "",
     (status.paused_packages ?? []).length > 0 ? `⏸ paused: ${(status.paused_packages ?? []).join(", ")}` : "",
+    (status.enforcement_failures ?? []).length > 0
+      ? `⚠️ failed: ${(status.enforcement_failures ?? [])
+          .map((failure) => (failure.package ? `${failure.code} (${failure.package})` : failure.code))
+          .join(", ")}`
+      : "",
     `updated ${ageSec}s ago`,
   ]
     .filter((part) => part !== "")
@@ -484,6 +491,85 @@ async function refreshCallRules() {
   if (only) only.checked = rules.allowed_only;
   const warning = document.querySelector<HTMLElement>("#call-allowed-warning");
   if (warning) warning.hidden = !(rules.allowed_only && rules.allowed.length === 0);
+}
+
+interface DowntimeSchedule {
+  active: boolean;
+  days: string[];
+  start_minute: number;
+  end_minute: number;
+}
+
+const WEEKDAY_NAMES: Record<string, string> = {
+  mon: "Mon",
+  tue: "Tue",
+  wed: "Wed",
+  thu: "Thu",
+  fri: "Fri",
+  sat: "Sat",
+  sun: "Sun",
+};
+
+function minutesOf(value: string): number | null {
+  const match = /^(\d{2}):(\d{2})$/.exec(value);
+  if (!match) return null;
+  const hours = Number(match[1]);
+  const minutes = Number(match[2]);
+  return hours <= 23 && minutes <= 59 ? hours * 60 + minutes : null;
+}
+
+function minuteLabel(minute: number): string {
+  return `${String(Math.floor(minute / 60)).padStart(2, "0")}:${String(minute % 60).padStart(2, "0")}`;
+}
+
+async function saveDowntime(downtime: DowntimeSchedule[]) {
+  try {
+    await invoke("set_downtime", { downtime });
+  } catch (e) {
+    alert(String(e));
+  }
+  refreshDowntime();
+}
+
+async function refreshDowntime() {
+  const downtime = await invoke<DowntimeSchedule[]>("get_downtime");
+  const listEl = document.querySelector("#downtime-list");
+  if (!listEl) return;
+  listEl.replaceChildren(
+    ...downtime.map((schedule, index) => {
+      const li = document.createElement("li");
+      const removeBtn = document.createElement("button");
+      removeBtn.textContent = "Remove";
+      removeBtn.addEventListener("click", () => saveDowntime(downtime.filter((_, i) => i !== index)));
+      const days = schedule.days.map((d) => WEEKDAY_NAMES[d] ?? d).join(", ") || "No days";
+      const state = schedule.active ? "" : " (inactive)";
+      li.textContent = `${days} ${minuteLabel(schedule.start_minute)}-${minuteLabel(schedule.end_minute)}${state} `;
+      li.appendChild(removeBtn);
+      return li;
+    }),
+  );
+}
+
+async function saveAlwaysAllowed(packages: string[]) {
+  await invoke("set_always_allowed", { packages });
+  refreshAlwaysAllowed();
+}
+
+async function refreshAlwaysAllowed() {
+  const packages = await invoke<string[]>("get_always_allowed");
+  const listEl = document.querySelector("#always-allowed-list");
+  if (!listEl) return;
+  listEl.replaceChildren(
+    ...packages.map((pkg) => {
+      const li = document.createElement("li");
+      const removeBtn = document.createElement("button");
+      removeBtn.textContent = "Remove";
+      removeBtn.addEventListener("click", () => saveAlwaysAllowed(packages.filter((p) => p !== pkg)));
+      li.textContent = `${pkg} `;
+      li.appendChild(removeBtn);
+      return li;
+    }),
+  );
 }
 
 async function refreshKeywords() {
@@ -735,6 +821,8 @@ function refreshAll() {
   refreshKeywords();
   refreshKeywordAlerts();
   refreshCallRules();
+  refreshDowntime();
+  refreshAlwaysAllowed();
   refreshTimeLimits();
   refreshZones();
   refreshGeofenceEvents();
@@ -851,6 +939,41 @@ window.addEventListener("DOMContentLoaded", () => {
   document.querySelector<HTMLInputElement>("#call-allowed-only")?.addEventListener("change", async (e) => {
     const rules = await invoke<CallRules>("get_call_rules");
     await saveCallRules({ ...rules, allowed_only: (e.target as HTMLInputElement).checked });
+  });
+  document.querySelector("#downtime-add-btn")?.addEventListener("click", async () => {
+    const start = document.querySelector<HTMLInputElement>("#downtime-start");
+    const end = document.querySelector<HTMLInputElement>("#downtime-end");
+    const active = document.querySelector<HTMLInputElement>("#downtime-active");
+    const days = [...document.querySelectorAll<HTMLInputElement>("#downtime-days input:checked")].map(
+      (input) => input.value,
+    );
+    const startMinute = start?.value ? minutesOf(start.value) : null;
+    const endMinute = end?.value ? minutesOf(end.value) : null;
+    if (startMinute == null || endMinute == null) {
+      alert("Pick a start and an end time.");
+      return;
+    }
+    if (startMinute === endMinute) {
+      alert("Start and end must differ.");
+      return;
+    }
+    if (days.length === 0) {
+      alert("Pick at least one day.");
+      return;
+    }
+    const downtime = await invoke<DowntimeSchedule[]>("get_downtime");
+    await saveDowntime([
+      ...downtime,
+      { active: active?.checked ?? true, days, start_minute: startMinute, end_minute: endMinute },
+    ]);
+  });
+  document.querySelector("#always-allowed-btn")?.addEventListener("click", async () => {
+    const input = document.querySelector<HTMLInputElement>("#always-allowed-input");
+    const pkg = input?.value.trim();
+    if (!pkg) return;
+    const packages = await invoke<string[]>("get_always_allowed");
+    if (!packages.includes(pkg)) await saveAlwaysAllowed([...packages, pkg]);
+    if (input) input.value = "";
   });
   const pkgInput = document.querySelector<HTMLInputElement>("#time-limit-pkg-input");
   const minInput = document.querySelector<HTMLInputElement>("#time-limit-min-input");
