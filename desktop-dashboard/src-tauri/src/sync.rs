@@ -163,6 +163,8 @@ struct StateStore {
     records: HashMap<String, String>,
     /// Old JSON that could not be moved in, so rules may be incomplete.
     migration_failed: bool,
+    /// Rules sources whose record could not be read.
+    bad: HashSet<String>,
 }
 
 const STATE_DB: &str = "state.db";
@@ -257,6 +259,7 @@ impl StateStore {
             storage: Some(storage),
             records: HashMap::new(),
             migration_failed,
+            bad: HashSet::new(),
         };
         store.reload()?;
         Ok(store)
@@ -292,6 +295,7 @@ impl StateStore {
             storage: None,
             records: HashMap::new(),
             migration_failed: false,
+            bad: HashSet::new(),
         }
     }
 
@@ -336,6 +340,17 @@ impl StateStore {
         }
     }
 
+    /// Loads one of the eight /rules sources and tracks whether it is readable.
+    fn load_rules<T: serde::de::DeserializeOwned + Default>(&mut self, name: &str) -> T {
+        let (value, bad) = self.load(name);
+        if bad {
+            self.bad.insert(name.to_string());
+        } else {
+            self.bad.remove(name);
+        }
+        value
+    }
+
     fn save<T: Serialize>(&mut self, name: &str, value: &T) -> Result<(), String> {
         let storage = self
             .storage
@@ -362,6 +377,8 @@ impl StateStore {
                 .map_err(|e| format!("Could not save: {e}"))?;
         }
         self.records.insert(id, payload);
+        // A successful rewrite clears the unreadable mark for this source.
+        self.bad.remove(name);
         Ok(())
     }
 }
@@ -407,9 +424,6 @@ pub struct SyncState {
     pub always_allowed: Vec<String>,
     /// Encrypted records that replace the old JSON files.
     store: StateStore,
-    /// True when a record that feeds /rules exists but cannot be read. /rules then
-    /// answers 503, so the phone keeps its last rules instead of lifting every limit.
-    rules_corrupt: bool,
 }
 
 /// Saves a parent's change, and only then keeps it: what the phones are sent must
@@ -688,36 +702,25 @@ impl SyncState {
     /// Reloads every persisted field from the store, keeping live-only fields
     /// (device statuses and zone presence).
     fn load_into(&mut self) {
-        let store_open = self.store.storage.is_some();
-        let (value, bad) = self.store.load("rules.json");
-        self.blocked_packages = value;
-        self.rules_corrupt = !store_open || self.store.migration_failed || bad;
-        let (value, bad) = self.store.load("blocked-domains.json");
-        self.blocked_domains = value;
-        self.rules_corrupt |= bad;
-        let (value, bad) = self.store.load("time-limits.json");
-        self.time_limits = value;
-        self.rules_corrupt |= bad;
+        self.blocked_packages = self.store.load_rules("rules.json");
+        self.blocked_domains = self.store.load_rules("blocked-domains.json");
+        self.time_limits = self.store.load_rules("time-limits.json");
         self.weekly_usage = self.store.load("weekly-usage.json").0;
         self.zones = self.store.load("zones.json").0;
         self.geofence_events = self.store.load("geofence-events.json").0;
         self.comms = self.store.load("comms.json").0;
-        let (value, bad) = self.store.load("keywords.json");
-        self.keywords = value;
-        self.rules_corrupt |= bad;
+        self.keywords = self.store.load_rules("keywords.json");
         self.keyword_alerts = self.store.load("keyword-alerts.json").0;
-        let (value, bad) = self.store.load("call-rules.json");
-        self.call_rules = value;
-        self.rules_corrupt |= bad;
-        let (value, bad) = self.store.load("capabilities.json");
-        self.capabilities = value;
-        self.rules_corrupt |= bad;
-        let (value, bad) = self.store.load("downtime.json");
-        self.downtime = value;
-        self.rules_corrupt |= bad;
-        let (value, bad) = self.store.load("always-allowed.json");
-        self.always_allowed = value;
-        self.rules_corrupt |= bad;
+        self.call_rules = self.store.load_rules("call-rules.json");
+        self.capabilities = self.store.load_rules("capabilities.json");
+        self.downtime = self.store.load_rules("downtime.json");
+        self.always_allowed = self.store.load_rules("always-allowed.json");
+    }
+
+    /// True when a record that feeds /rules cannot be read: /rules answers 503,
+    /// so the phone keeps its last rules instead of lifting every limit.
+    fn rules_corrupt(&self) -> bool {
+        self.store.storage.is_none() || self.store.migration_failed || !self.store.bad.is_empty()
     }
 
     pub fn export_state(&self, path: String, passphrase: String) -> Result<(), String> {
@@ -898,14 +901,18 @@ struct RulesResponse {
 
 pub fn handle_rules(sync: &SharedSyncState) -> tiny_http::Response<std::io::Cursor<Vec<u8>>> {
     let guard = sync.lock().unwrap();
-    if guard.rules_corrupt {
+    if guard.rules_corrupt() {
         // Never answer with an empty rule set: the phone keeps what it already has.
         return tiny_http::Response::from_string("state_corrupt").with_status_code(503);
     }
-    tiny_http::Response::from_string(rules_json(&guard))
+    match try_rules_json(&guard) {
+        Ok(body) => tiny_http::Response::from_string(body),
+        // A half-written rule set is worse than none.
+        Err(_) => tiny_http::Response::from_string("state_unserializable").with_status_code(503),
+    }
 }
 
-fn rules_json(s: &SyncState) -> String {
+fn try_rules_json(s: &SyncState) -> Result<String, serde_json::Error> {
     serde_json::to_string(&RulesResponse {
         blocked_packages: s.blocked_packages.clone(),
         time_limits: s.time_limits.clone(),
@@ -916,7 +923,11 @@ fn rules_json(s: &SyncState) -> String {
         downtime: s.downtime.clone(),
         always_allowed: s.always_allowed.clone(),
     })
-    .unwrap_or_else(|_| "{}".to_string())
+}
+
+#[cfg(test)]
+fn rules_json(s: &SyncState) -> String {
+    try_rules_json(s).unwrap_or_else(|_| "{}".to_string())
 }
 
 #[derive(Deserialize)]
@@ -1369,15 +1380,23 @@ mod tests {
                 .unwrap();
         }
         let state = Mutex::new(load_or_init(&dir));
-        assert!(state.lock().unwrap().rules_corrupt);
+        assert!(state.lock().unwrap().rules_corrupt());
         assert_eq!(handle_rules(&state).status_code().0, 503);
+        // Saving the source again clears its unreadable mark without a restart.
+        state
+            .lock()
+            .unwrap()
+            .set_blocked_packages(vec!["com.ok".into()])
+            .unwrap();
+        assert!(!state.lock().unwrap().rules_corrupt());
+        assert_eq!(handle_rules(&state).status_code().0, 200);
     }
 
     #[test]
     fn a_missing_rules_file_is_not_corruption() {
         let (_, dir) = fresh_state("missing-rules");
         let state = Mutex::new(load_or_init(&dir));
-        assert!(!state.lock().unwrap().rules_corrupt);
+        assert!(!state.lock().unwrap().rules_corrupt());
         assert_eq!(handle_rules(&state).status_code().0, 200);
     }
 
