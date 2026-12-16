@@ -8,7 +8,7 @@
 # Pagari Saja
 
 **Kontrol orang tua (parental control) gratis, open source, tanpa server berbayar.**
-Berjalan di Android, desktop (Windows/macOS/Linux), dan nanti iOS — antarmuka utama bahasa Indonesia.
+Berjalan di Android dan desktop (Windows/macOS/Linux); agen iOS awal tersedia. Antarmuka utama bahasa Indonesia.
 
 [![Lisensi: MPL-2.0](https://img.shields.io/badge/lisensi-MPL--2.0-brightgreen.svg)](LICENSE)
 [![Core CI](https://github.com/rezzapratama/Pagari-Saja/actions/workflows/core-ci.yml/badge.svg)](../../actions/workflows/core-ci.yml)
@@ -36,7 +36,7 @@ Inti bersama (Rust)
     │  crypto E2E · pairing · transport RP0 · policy · storage
     │
     ├─ UniFFI ──────► Android (Kotlin) ──► shim native: Accessibility, VPN, DeviceOwner
-    │                 iOS (Swift) · rencana
+    │                 iOS (Swift) ──────► agen awal: pairing, aturan, evaluasi lokal
     ├─ link Rust ───► Desktop (Tauri) ───► Windows · macOS · Linux
     └─ link Rust ───► opg-cli (Rust)
 ```
@@ -44,7 +44,7 @@ Inti bersama (Rust)
 - **Inti ditulis sekali dalam Rust** (`opg-core`, `opg-net`) dan dibagikan ke semua platform. Android memakai **UniFFI**. Desktop dan CLI menaut crate Rust langsung. Logika yang sensitif (kripto, protokol) hidup di sini.
 - **Shim native tipis** hanya untuk API sistem per-OS (AccessibilityService, UsageStats, VpnService, DeviceOwner di Android).
 - **Dashboard orang tua** memakai **Tauri** (satu basis kode untuk Windows/macOS/Linux).
-- **iOS** belum ada; rencananya Swift lewat UniFFI.
+- **iOS** agen awal ada di `ios-agent/`: pairing, Keychain, tarik aturan, dan evaluasi lokal lewat UniFFI. Penegakan aplikasi menunggu entitlement Family Controls dari Apple.
 
 Detail keputusan arsitektur ada di [`docs/`](docs/) dan dokumen spesifikasi proyek.
 
@@ -59,6 +59,7 @@ Yang sudah ada:
 | Transport LAN (TCP + framing, mDNS) | inti selesai; multicast live belum diuji |
 | Dashboard desktop (Tauri) | tertaut ke `opg-core` dan `opg-net` |
 | Android agent | sedang berjalan |
+| iOS agent | agen awal: pairing, tarik aturan, evaluasi lokal; penegakan menunggu Family Controls |
 | Fitur produk (M5 lokasi/SOS, M6 filter web, ringkasan notifikasi) | dasar ada, belum lengkap |
 | CLI `opg-cli` | `info`, `pair-code`, `keygen` |
 

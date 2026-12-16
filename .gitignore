@@ -13,6 +13,16 @@ desktop-dashboard/dist/
 desktop-dashboard/out/
 desktop-dashboard/src-tauri/target/
 
+# Secrets / local config
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.jks
+*.keystore
+
 # OS
 .DS_Store
 Thumbs.db
