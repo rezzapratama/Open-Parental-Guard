@@ -13,8 +13,18 @@ import org.openparentalguard.agent.service.WebFilterService
 
 private const val PREFS_NAME = "pairing"
 private const val KEY_RELEASE_CODE = "release_code"
+// Parent-provisioned remote path. shortcut: the auth key sits in plain prefs
+// until onboarding wraps it with Keystore, upgrade with the onboarding work.
+private const val KEY_REMOTE_HOST = "remote_host"
+private const val KEY_REMOTE_AUTH_KEY = "remote_authkey"
 private const val TAG = "SyncClient"
 private const val POLL_INTERVAL_MS = 30_000L
+
+/** Hostname of the embedded node; the tailnet stores it on first join. */
+private fun remoteHostname(): String {
+    val model = android.os.Build.MODEL.lowercase().replace(Regex("[^a-z0-9]+"), "-").trim('-')
+    return "pagari-" + model.ifEmpty { "android" }
+}
 
 /**
  * Periodically pushes this device's status and pulls the blocked-app list
@@ -25,6 +35,7 @@ private const val POLL_INTERVAL_MS = 30_000L
 object SyncClient {
     @Volatile private var started = false
     private var pushes = 0 // only the sync thread touches it
+    private val remote = RemoteSupervisor() // only the sync thread touches it
 
     fun isPaired(context: Context): Boolean =
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).getString("token", null) != null
@@ -51,31 +62,67 @@ object SyncClient {
                 } catch (e: Exception) {
                     Log.w(TAG, "SMS keyword scan failed", e)
                 }
-                try {
-                    val token = prefs.getString("token", null)
-                    val host = prefs.getString("host", null)
-                    val port = prefs.getString("port", null)?.toIntOrNull()
-                    val hasReleaseCode = prefs.getString(KEY_RELEASE_CODE, null) != null
-                    val pin = prefs.getString("cert_pin", null)
-                    // Fail closed: only sync once a cert is pinned, never over an unpinned (accept-any) connection.
-                    val pinned = pin?.takeIf { TlsPinning.pinnedSyncAllowed(it) }
-                    if (token != null && pinned == null) {
-                        Log.w(TAG, "Paired before sec1 (no pinned cert) — re-pair to enable encrypted sync")
+                val token = prefs.getString("token", null)
+                val host = prefs.getString("host", null)
+                val port = prefs.getString("port", null)?.toIntOrNull()
+                val hasReleaseCode = prefs.getString(KEY_RELEASE_CODE, null) != null
+                val pin = prefs.getString("cert_pin", null)
+                // Fail closed: only sync once a cert is pinned, never over an unpinned (accept-any) connection.
+                val pinned = pin?.takeIf { TlsPinning.pinnedSyncAllowed(it) }
+                val remoteHost = prefs.getString(KEY_REMOTE_HOST, null)
+                val remoteKey = prefs.getString(KEY_REMOTE_AUTH_KEY, null)
+                // Stored node state works after onboarding discards the single-use key.
+                val remoteEnabled = !remoteHost.isNullOrBlank() &&
+                    (!remoteKey.isNullOrBlank() || RemoteNode.hasState(context))
+                if (token != null && pinned == null) {
+                    Log.w(TAG, "Paired before sec1 (no pinned cert) — re-pair to enable encrypted sync")
+                }
+                var lanOk: Boolean? = null
+                if (token != null && host != null && port != null && pinned != null) {
+                    lanOk = try {
+                        // Rules first: their answer is where an unpaired phone learns it was released.
+                        if (pullRules(host, port, token, pinned, context)) {
+                            // Before the push, so the status names what this tick's rules paused.
+                            applyDeviceOwnerPolicies(context)
+                            policiesApplied = true
+                            pushStatus(host, port, token, pinned, context, DeviceOwnerTier.tier(context, hasReleaseCode))
+                        }
+                        true
+                    } catch (e: Exception) {
+                        // LAN hiccup or dashboard offline; the remote path may cover it.
+                        // Logged, because a bug in building the push lands here too.
+                        Log.w(TAG, "LAN sync failed; retrying next tick", e)
+                        // Data could not get through: text the parent's number once per SOS.
+                        SosSender.sendSmsFallback(context)
+                        false
                     }
-                    // Rules first: their answer is where an unpaired phone learns it was released.
-                    if (token != null && host != null && port != null && pinned != null &&
-                        pullRules(host, port, token, pinned, context)) {
-                        // Before the push, so the status names what this tick's rules paused.
-                        applyDeviceOwnerPolicies(context)
-                        policiesApplied = true
-                        pushStatus(host, port, token, pinned, context, DeviceOwnerTier.tier(context, hasReleaseCode))
+                }
+                if (lanOk == true) remote.lanSucceeded() else if (lanOk == false) remote.lanFailed()
+
+                // The node is a fallback, not the default: it starts after repeated LAN
+                // failure or urgent work, and sleeps after idle. Starting joins the
+                // tailnet and blocks for seconds; acceptable on the sync thread.
+                val urgent =
+                    SosSender.pending(context).isNotEmpty() || KeywordAlerts.pending(context).isNotEmpty()
+                when (remote.tick(remoteEnabled, urgent, RemoteNode.status() != "off")) {
+                    RemoteSupervisor.Action.START ->
+                        remote.onStartResult(RemoteNode.start(context, remoteKey.orEmpty(), remoteHostname()))
+                    RemoteSupervisor.Action.STOP -> RemoteNode.stop()
+                    RemoteSupervisor.Action.NONE -> {}
+                }
+                // LAN was just tried, so retry over the tailnet in the same tick.
+                if (lanOk == false && remote.isUp && remoteHost != null &&
+                    token != null && port != null && pinned != null) {
+                    try {
+                        if (pullRules(remoteHost, port, token, pinned, context)) {
+                            applyDeviceOwnerPolicies(context)
+                            policiesApplied = true
+                            pushStatus(remoteHost, port, token, pinned, context, DeviceOwnerTier.tier(context, hasReleaseCode))
+                        }
+                        remote.remoteTrafficOk()
+                    } catch (e: Exception) {
+                        Log.w(TAG, "Remote sync failed", e)
                     }
-                } catch (e: Exception) {
-                    // LAN hiccup or dashboard offline; just retry next tick. Logged, because
-                    // a bug in building the push lands here too and is invisible otherwise.
-                    Log.w(TAG, "Sync failed; retrying next tick", e)
-                    // Data could not get through: text the parent's number once per SOS.
-                    SosSender.sendSmsFallback(context)
                 }
                 // Also with the dashboard unreachable: limits still run out and Accessibility can still go off.
                 if (!policiesApplied) applyDeviceOwnerPolicies(context)
@@ -214,6 +261,8 @@ object SyncClient {
     /** Gives the phone back: no Device Owner tier, no rules, no pairing, no alerts left for a future dashboard. */
     private fun unpairedByParent(context: Context) {
         DeviceOwnerTier.release(context)
+        RemoteNode.clear(context)
+        remote.reset()
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit().clear().apply()
         RulesStore.wipe(context)
         RulesStore.clear()

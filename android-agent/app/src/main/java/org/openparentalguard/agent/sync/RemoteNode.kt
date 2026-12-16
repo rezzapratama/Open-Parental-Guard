@@ -18,6 +18,9 @@ object RemoteNode {
 
     fun stateDir(context: Context): File = File(context.noBackupFilesDir, "remote-node")
 
+    /** True once a join stored node state; the auth key is then not needed. */
+    fun hasState(context: Context): Boolean = stateDir(context).list()?.isNotEmpty() == true
+
     /** Brings the node up. The auth key is passed to tsnet and never logged. */
     @Synchronized
     fun start(context: Context, authKey: String, hostname: String, controlUrl: String = ""): Boolean {
