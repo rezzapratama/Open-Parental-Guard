@@ -114,7 +114,7 @@ pub struct ModelInfo {
 }
 
 /// Kesalahan kontrak deteksi.
-#[derive(Debug, thiserror::Error, PartialEq, Eq)]
+#[derive(Debug, thiserror::Error, uniffi::Error, PartialEq, Eq)]
 pub enum DetectError {
     #[error("skor tidak valid")]
     InvalidScore,
@@ -261,6 +261,24 @@ pub fn merge_detections(
             })
         })
         .collect()
+}
+
+/// Versi UniFFI dari [`classify_images`]: nilai dimiliki pemanggil Kotlin/Swift.
+#[uniffi::export]
+pub fn classify_image_scores(
+    scores: ImageScores,
+    thresholds: DetectThresholds,
+) -> Result<Vec<ImageFinding>, DetectError> {
+    classify_images(&scores, &thresholds)
+}
+
+/// Versi UniFFI dari [`merge_detections`].
+#[uniffi::export]
+pub fn merge_detection_events(
+    keywords: Vec<KeywordMatch>,
+    findings: Vec<ImageFinding>,
+) -> Vec<DetectionEvent> {
+    merge_detections(&keywords, &findings)
 }
 
 #[cfg(test)]
