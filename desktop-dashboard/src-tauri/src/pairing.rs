@@ -595,6 +595,29 @@ mod tests {
         })
     }
 
+    /// Live end-to-end harness: runs the real pairing server with code
+    /// 000000 and whatever remote path the environment provides, so an
+    /// emulator can pair against it. The auth key comes from
+    /// OPG_TEST_AUTH_KEY and is never printed.
+    #[test]
+    #[ignore = "live: runs the pairing server until killed"]
+    fn live_remote_pairing_server() {
+        let name = "live-remote";
+        let dir = pairing_dir(name);
+        let s = std::sync::Arc::new(state(name, Vec::new()));
+        s.lock()
+            .unwrap()
+            .save_remote_config(&RemoteConfig {
+                host: std::env::var("OPG_TEST_REMOTE_HOST").unwrap_or_default(),
+                auth_key: std::env::var("OPG_TEST_AUTH_KEY").unwrap_or_default(),
+            })
+            .unwrap();
+        let cert = crate::cert::load_or_generate(&dir.join("c.pem"), &dir.join("k.pem"));
+        let sync = std::sync::Arc::new(std::sync::Mutex::new(crate::sync::load_or_init(&dir)));
+        println!("LIVE PAIRING READY code=000000 port={PAIRING_PORT}");
+        run_server(s, sync, cert, |_| {});
+    }
+
     #[test]
     fn gen_code_is_six_digits() {
         let c = gen_code();
