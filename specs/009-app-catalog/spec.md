@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-16
 
-**Status**: Draft
+**Status**: In progress; validasi emulator tertunda
 
 **Input**: User description: "Klasifikasi domain ke aplikasi dan kategori, lalu blokir aplikasi atau kategori dari dashboard Pagari Saja."
 

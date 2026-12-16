@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-16
 
-**Status**: Draft
+**Status**: Implemented; validasi perangkat tertunda
 
 **Input**: User description: "M6: filter web lokal lewat VpnService tanpa root plus riwayat domain, mengikuti rencana fitur Pagari Saja."
 

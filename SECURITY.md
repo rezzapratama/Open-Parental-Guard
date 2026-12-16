@@ -9,7 +9,7 @@ Pagari Saja adalah aplikasi kontrol orang tua: ia memegang data yang sangat sens
 Lapor secara privat lewat salah satu:
 
 1. **GitHub Private Vulnerability Reporting** (disarankan): buka tab **Security → Report a vulnerability** di repo ini.
-2. Bila tidak tersedia: email maintainer di **[TAMBAHKAN: email keamanan maintainer]** dengan subjek `[KEAMANAN] ...`.
+2. Bila tidak tersedia: buka issue singkat **tanpa detail celah** untuk meminta kontak privat.
 
 Sertakan, sebisanya:
 
@@ -42,6 +42,16 @@ Di luar lingkup (umumnya): serangan yang butuh akses fisik penuh + root/unlock p
 - Kodenya **open source**, jadi keamanan **tidak** boleh bergantung pada kerahasiaan kode. Fokus proteksi: konfigurasi/PIN, integritas proses/layanan sesuai kemampuan OS, dan transparansi data.
 - **Local-first & E2E**: data tinggal di perangkat pengguna; kunci dibuat saat pairing dan tidak pernah keluar dari perangkat.
 - **Tanpa server developer**, jadi tidak ada basis data terpusat untuk dibobol.
+
+## Advisory dependensi yang diketahui
+
+Kami memantau advisory RustSec dan Dependabot. Status per 2026-12-17:
+
+- **`curve25519-dalek` 4.1.3 (RUSTSEC-2026-0620).** Bug aritmetika backend AVX-512. Untuk versi 4.x, bug hanya aktif pada build Rust nightly di CPU x86_64 dengan AVX-512. Build rilis kami memakai Rust stable dan target arm64, jadi backend rentan tidak dipilih. Perbaikan penuh menunggu `spake2` 0.5 stabil.
+- **`rustls` 0.21 / `rustls-webpki` 0.101 di dashboard (lewat `tiny_http` vendored).** Beberapa advisory TLS. Sertifikat dashboard tetap di-pin saat pairing. Upgrade menunggu penggantian `tiny_http`.
+- **Crate unmaintained** seperti `bincode`, `paste`, `basic-toml`, `chrono`, dan beberapa crate `zbus` di dashboard. Tidak ada upgrade tersedia; risikonya dicatat.
+
+Kami meninjau bagian ini saat `spake2` 0.5 stabil atau `tiny_http` diganti.
 
 ## Versi yang didukung
 

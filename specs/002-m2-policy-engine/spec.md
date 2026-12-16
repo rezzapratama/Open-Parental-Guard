@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-15
 
-**Status**: Draft
+**Status**: Implemented; validasi perangkat tertunda
 
 **Input**: User description: "M2 policy engine dan enforcement Android untuk Pagari Saja"
 

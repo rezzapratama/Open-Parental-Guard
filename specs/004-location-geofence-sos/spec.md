@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-16
 
-**Status**: Draft
+**Status**: Implemented; validasi perangkat tertunda
 
 **Input**: User description: "M5: lokasi anak dengan izin eksplisit, geofence, dan SOS dengan cadangan SMS, mengikuti rencana fitur Pagari Saja."
 

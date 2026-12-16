@@ -2,7 +2,7 @@
 
 **Feature Branch**: `006-notification-metadata`
 **Created**: 2026-12-16
-**Status**: Draft
+**Status**: Implemented; validasi perangkat tertunda
 **Input**: User description: "M7: metadata notifikasi (jumlah/mute), metadata panggilan/SMS, dan blacklist. Tanpa isi pesan."
 
 ## User Scenarios & Testing
