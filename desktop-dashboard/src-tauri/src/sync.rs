@@ -2506,7 +2506,7 @@ mod tests {
             ]
         );
         assert_eq!(c.contacts, vec![mom]); // an empty list (not granted) keeps them
-                                           // Persisted, and gone once the device is unpaired.
+        // Persisted, and gone once the device is unpaired.
         assert_eq!(load_or_init(&dir).comms, s.comms);
         s.forget_device_logs("t");
         assert!(load_or_init(&dir).comms.is_empty());
@@ -2696,9 +2696,10 @@ mod tests {
         let (mut s, dir) = fresh_state("limit-bounds");
         s.set_time_limits(HashMap::from([("com.x".to_string(), 1440)]))
             .unwrap();
-        assert!(s
-            .set_time_limits(HashMap::from([("com.x".to_string(), 1441)]))
-            .is_err());
+        assert!(
+            s.set_time_limits(HashMap::from([("com.x".to_string(), 1441)]))
+                .is_err()
+        );
         assert_eq!(load_or_init(&dir).time_limits["com.x"], 1440); // the refused one never saved
         let _ = fs::remove_dir_all(&dir);
     }
@@ -2707,9 +2708,10 @@ mod tests {
     fn a_change_that_cannot_be_saved_never_reaches_the_phone() {
         let (mut s, dir) = fresh_state("unsaved-changes");
         s.store.storage = None; // a store that cannot write, like a full or dead disk
-        assert!(s
-            .set_time_limits(HashMap::from([("com.x".to_string(), 30)]))
-            .is_err());
+        assert!(
+            s.set_time_limits(HashMap::from([("com.x".to_string(), 30)]))
+                .is_err()
+        );
         assert!(s.set_blocked_packages(vec!["com.y".into()]).is_err());
         assert!(s.set_capability("comms", true).is_err());
         let rules = rules_json(&s);
