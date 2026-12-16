@@ -4,8 +4,8 @@ use std::fs;
 use std::io::Read;
 use std::net::UdpSocket;
 use std::path::PathBuf;
-use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::Mutex;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 pub const PAIRING_PORT: u16 = 48219;
@@ -31,10 +31,21 @@ struct Lockout {
     locked_until: u64,
 }
 
+/// Parent-configured remote path, read from `remote.json` beside the pairing
+/// state. The dashboard's tailnet address plus a single-use auth key.
+#[derive(Deserialize, Default)]
+struct RemoteConfig {
+    #[serde(default)]
+    host: String,
+    #[serde(default)]
+    auth_key: String,
+}
+
 pub struct PairingState {
     pub code: String,
     pub devices: Vec<PairedDevice>,
     pub devices_file: PathBuf,
+    remote_file: PathBuf,
     /// Unpaired devices' token -> release code, kept so a phone that was away when the
     /// parent unpaired it is still released whenever it next asks.
     released: HashMap<String, String>,
@@ -150,6 +161,7 @@ pub fn load_or_init_state(devices_file: PathBuf) -> PairingState {
     PairingState {
         code: gen_code(),
         devices,
+        remote_file: devices_file.with_file_name("remote.json"),
         devices_file,
         released,
         released_file,
@@ -176,6 +188,18 @@ struct PairResponse {
     token: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     release_code: Option<String>,
+    /// Remote path, only when the parent configured one in remote.json.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    remote_host: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    remote_authkey: Option<String>,
+}
+
+fn read_remote_config(path: &std::path::Path) -> RemoteConfig {
+    fs::read_to_string(path)
+        .ok()
+        .and_then(|text| serde_json::from_str(&text).ok())
+        .unwrap_or_default()
 }
 
 /// True if `token` belongs to a currently paired device.
@@ -345,6 +369,8 @@ fn handle_pair(
             status: "locked_try_later",
             token: None,
             release_code: None,
+            remote_host: None,
+            remote_authkey: None,
         }
     } else {
         match parsed {
@@ -362,10 +388,13 @@ fn handle_pair(
                 guard.save_lockout();
                 guard.code = gen_code(); // rotate: the used code no longer works
                 guard.save();
+                let remote = read_remote_config(&guard.remote_file);
                 PairResponse {
                     status: "paired",
                     token: Some(token),
                     release_code: Some(release_code),
+                    remote_host: Some(remote.host).filter(|h| !h.trim().is_empty()),
+                    remote_authkey: Some(remote.auth_key).filter(|k| !k.trim().is_empty()),
                 }
             }
             _ => {
@@ -379,6 +408,8 @@ fn handle_pair(
                     status: "invalid_code",
                     token: None,
                     release_code: None,
+                    remote_host: None,
+                    remote_authkey: None,
                 }
             }
         }
@@ -536,6 +567,7 @@ mod tests {
         Mutex::new(PairingState {
             code: "000000".into(),
             devices,
+            remote_file: dir.join("remote.json"),
             devices_file: dir.join("paired-devices.json"),
             released: HashMap::new(),
             released_file: dir.join("released-devices.json"),
@@ -572,21 +604,49 @@ mod tests {
             status: "paired",
             token: Some("abc".into()),
             release_code: Some("f00d".into()),
+            remote_host: None,
+            remote_authkey: None,
         })
         .unwrap();
         assert_eq!(
             json,
             r#"{"status":"paired","token":"abc","release_code":"f00d"}"#
         );
+        let with_remote = PairResponse {
+            status: "paired",
+            token: Some("t".into()),
+            release_code: None,
+            remote_host: Some("100.64.0.5".into()),
+            remote_authkey: Some("tskey-auth-x".into()),
+        };
+        assert_eq!(
+            serde_json::to_string(&with_remote).unwrap(),
+            r#"{"status":"paired","token":"t","remote_host":"100.64.0.5","remote_authkey":"tskey-auth-x"}"#
+        );
         let failed = PairResponse {
             status: "invalid_code",
             token: None,
             release_code: None,
+            remote_host: None,
+            remote_authkey: None,
         };
         assert_eq!(
             serde_json::to_string(&failed).unwrap(),
             r#"{"status":"invalid_code","token":null}"#
         );
+    }
+
+    #[test]
+    fn remote_config_reads_its_file_and_tolerates_garbage() {
+        let dir = pairing_dir("remote-config");
+        let path = dir.join("remote.json");
+        assert!(read_remote_config(&path).host.is_empty());
+        fs::write(&path, r#"{"host":"100.64.0.5","auth_key":"tskey-auth-x"}"#).unwrap();
+        let config = read_remote_config(&path);
+        assert_eq!(config.host, "100.64.0.5");
+        assert_eq!(config.auth_key, "tskey-auth-x");
+        fs::write(&path, "not json").unwrap();
+        assert!(read_remote_config(&path).host.is_empty());
     }
 
     #[test]

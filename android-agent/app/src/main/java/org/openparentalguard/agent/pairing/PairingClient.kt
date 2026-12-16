@@ -6,8 +6,19 @@ import java.io.OutputStreamWriter
 import java.net.HttpURLConnection
 import java.net.URL
 
-/** [releaseCode]: the secret that lets this dashboard, and only it, end the Device Owner tier (DeviceOwnerTier). */
-data class PairingResult(val success: Boolean, val token: String?, val message: String, val releaseCode: String? = null, val certPin: String? = null)
+/**
+ * [releaseCode]: the secret that lets this dashboard, and only it, end the Device Owner tier (DeviceOwnerTier).
+ * [remoteHost] and [remoteAuthKey]: the optional tailnet path, when the parent configured one.
+ */
+data class PairingResult(
+    val success: Boolean,
+    val token: String?,
+    val message: String,
+    val releaseCode: String? = null,
+    val certPin: String? = null,
+    val remoteHost: String? = null,
+    val remoteAuthKey: String? = null,
+)
 
 /**
  * Talks to desktop-dashboard's pairing HTTP server over the LAN.

@@ -20,6 +20,7 @@ import org.openparentalguard.agent.pairing.PairingClient
 import org.openparentalguard.agent.pairing.PairingProtocol
 import org.openparentalguard.agent.service.SyncForegroundService
 import org.openparentalguard.agent.service.WebFilterService
+import org.openparentalguard.agent.sync.RemoteKeyStore
 import org.openparentalguard.agent.sync.SosSender
 
 private const val PREFS_NAME = "pairing"
@@ -80,6 +81,12 @@ class MainActivity : Activity() {
                             .putString("release_code", result.releaseCode)
                             .putString("cert_pin", result.certPin)
                             .apply()
+                        // The dashboard is authoritative for the remote path: drop
+                        // the old one, then take what this pairing brought.
+                        RemoteKeyStore.clear(this@MainActivity)
+                        prefs.edit().remove("remote_host").apply()
+                        result.remoteHost?.let { prefs.edit().putString("remote_host", it).apply() }
+                        result.remoteAuthKey?.let { RemoteKeyStore.save(this@MainActivity, it) }
                         statusView.text = "Paired with $host"
                     } else {
                         Toast.makeText(this@MainActivity, "Pairing failed: ${result.message}", Toast.LENGTH_LONG).show()
