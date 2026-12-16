@@ -20,7 +20,7 @@
 ## Phase 2: Foundational (blocking)
 
 - [x] T002 [P] Definisikan `FilterSubscription`, `ImportReport`, `SkippedCounts`, `ImportSample`, dan error di `opg-core/src/webfilter/filterlist.rs` dengan uji unit.
-- [ ] T003 [P] Pastikan `DomainMatcher` dari 009 lulus uji 200.000 entri. Catat waktu dan memori di `specs/010-filter-import/research.md`.
+- [x] T003 [P] Pastikan `DomainMatcher` dari 009 lulus uji 200.000 entri. Catat waktu dan memori di `specs/010-filter-import/research.md`.
 - [ ] T004 Implementasikan parser baris: komentar, BOM, CRLF, hosts, `||domain^`, dan domain polos di `opg-core/src/webfilter/filterlist.rs`.
 - [ ] T005 Implementasikan klasifikasi aturan ditolak ke alasan yang ada di `contracts/filter-import.md`, termasuk `@@` sebagai `exception`, dengan uji unit per alasan.
 - [ ] T006 Implementasikan batas berkas, baris, dan jumlah domain di `opg-core/src/webfilter/filterlist.rs` dengan uji batas.

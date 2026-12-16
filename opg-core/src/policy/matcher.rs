@@ -420,4 +420,34 @@ mod tests {
     fn empty_blocked_domain_never_matches() {
         assert!(!check_domain("example.com", &words(&["", "  "])).blocked);
     }
+
+    /// Benchmark manual: `cargo test --release -p opg-core matcher_scales_to_200k -- --ignored --nocapture`
+    #[test]
+    #[ignore = "benchmark manual"]
+    fn matcher_scales_to_200k_entries() {
+        let blocked: Vec<String> = (0..200_000)
+            .map(|i| format!("site{i}.example.com"))
+            .collect();
+
+        let started = std::time::Instant::now();
+        let matcher = DomainMatcher::new(&blocked);
+        let build = started.elapsed();
+
+        let host = "deep.sub.site199999.example.com";
+        let lookups = 10_000;
+        let started = std::time::Instant::now();
+        for _ in 0..lookups {
+            assert!(matcher.matches(host).is_some());
+        }
+        let lookup = started.elapsed();
+
+        let table_bytes = matcher.domains.capacity() * std::mem::size_of::<String>();
+        let string_bytes: usize = matcher.domains.iter().map(String::capacity).sum();
+        println!(
+            "entries={} build={build:?} {lookups}_lookup={lookup:?} per_lookup={:?} table_bytes={table_bytes} string_bytes={string_bytes} estimated_total={}",
+            matcher.domains.len(),
+            lookup / lookups,
+            table_bytes + string_bytes
+        );
+    }
 }

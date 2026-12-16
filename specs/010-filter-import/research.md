@@ -49,6 +49,18 @@ Impor berkas oleh pengguna dianggap penggunaan data pengguna, bukan distribusi o
 
 - False positive dari daftar iklan. Mitigasi: pratinjau, nonaktif per langganan, dan blokir manual terpisah.
 - Ukuran payload. Mitigasi: batas, pengukuran, laporan ukuran di UI.
-- Daftar basi. Mitigasi: metadata `imported_at`, `hash`, dan impor ulang manual.
+- Daftar basi. Mitigasi: metadata `imported_at_ms`, `hash`, dan impor ulang manual.
 - Sintaks yang dilewati diam-diam. Mitigasi: laporan hitungan per alasan.
 - Pengecualian yang hilang membuat situs rusak. Mitigasi: laporan `exception` yang terlihat. Jangan diam-diam membuka akses.
+
+## Hasil pengukuran (2026-12-17)
+
+Lingkungan: macOS arm64, Rust 1.100.1, profil `--release`, mesin pengembang.
+Uji: `matcher_scales_to_200k_entries` di `opg-core/src/policy/matcher.rs`.
+
+- Bangun `DomainMatcher` dari 200.000 domain: **31,8-33,5 ms**.
+- 10.000 lookup pada host bersarang: **1,14-1,26 ms**, sekitar **114-126 ns per lookup**. Target SC-004 di bawah 1 ms per domain. Lulus dengan margin besar.
+- Memori matcher: tabel `HashSet` 5.505.024 byte, string domain 4.288.890 byte, total sekitar **9,8 MB**.
+- RSS proses uji penuh 33,9 MB; angka itu termasuk runtime tes, bukan hanya matcher.
+
+Catatan: angka ini untuk 200.000 domain, bukan batas langganan 250.000 atau total efektif 300.000. Ulangi bila batas dinaikkan.
