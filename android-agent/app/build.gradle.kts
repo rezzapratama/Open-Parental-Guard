@@ -42,6 +42,10 @@ dependencies {
     // agar `testDebugUnitTest` bisa memuat libopg_core host.
     implementation("net.java.dev.jna:jna:5.14.0@aar")
 
+    // Node Tailscale dalam proses (tsnet lewat gomobile). Memakai TUN palsu,
+    // jadi tidak mengambil slot VpnService yang dipakai filter web.
+    implementation(files("libs/tsnetshim.aar"))
+
     testImplementation("junit:junit:4.13.2")
     testImplementation("net.java.dev.jna:jna:5.14.0")
     // Real org.json on the unit-test classpath; android.jar's is a stub that throws.
