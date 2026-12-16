@@ -95,3 +95,22 @@ user-facing ones:
   microphone and screen capture still need a device.
 - The tailnet ACL is still manual admin work.
 - T045 (manual dashboard scenario) still needs a human.
+
+## F. Spec remediation (2026-12-17)
+
+- Renumbered the two drafts to avoid a collision with existing origin
+  branches: `007-app-catalog` → `009-app-catalog`, `008-filter-import` →
+  `010-filter-import`. All internal references and `memory/status.md` follow.
+- 009 fixes: import rejects an ID that duplicates the built-in catalog
+  (`spec.md`, contract); data-model now names `app-selection.json` and
+  `custom-apps.json`; T023 updates `docs/` only, because the constitution
+  keeps `memory/` out of PRs.
+- 010 fixes: `imported_at_ms` everywhere; `accepted_block` counts every
+  valid line while `blocked` stays unique; subscription JSON gets schema
+  `version` 1; serialization drops empty `samples` and zero `skipped`;
+  contract pins `hash` to `sha256:<hex>`; name and source-label limits added.
+- 010 T001-T002 done: `filterlist` module with subscription types, schema
+  version, serde omission of empty fields, and unit tests.
+- Still open: 009 tasks T013 (manual emulator), T023, T024; 010 T003 onward.
+- Committed as `909b840` together with the catalog and filterlist code.
+  Unrelated rustfmt and lockfile changes stayed out of that commit.
