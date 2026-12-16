@@ -56,6 +56,25 @@ pub struct SkippedCounts {
     pub other: u32,
 }
 
+impl SkippedCounts {
+    /// Catat satu baris yang dilewati ke penghitung alasannya.
+    pub fn record(&mut self, reason: SkipReason) {
+        let counter = match reason {
+            SkipReason::Exception => &mut self.exception,
+            SkipReason::Cosmetic => &mut self.cosmetic,
+            SkipReason::Regex => &mut self.regex,
+            SkipReason::Wildcard => &mut self.wildcard,
+            SkipReason::Options => &mut self.options,
+            SkipReason::Path => &mut self.path,
+            SkipReason::IpRule => &mut self.ip_rule,
+            SkipReason::InvalidDomain => &mut self.invalid_domain,
+            SkipReason::TooLong => &mut self.too_long,
+            SkipReason::Other => &mut self.other,
+        };
+        *counter = counter.saturating_add(1);
+    }
+}
+
 /// Contoh baris yang dilewati, maksimal 20 per laporan.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ImportSample {
@@ -262,6 +281,28 @@ mod tests {
             ("||example.com", SkipReason::Other),
         ] {
             assert_eq!(parse_line(line), LineOutcome::Skip(reason), "{line:?}");
+        }
+    }
+
+    #[test]
+    fn every_skip_reason_lands_in_its_counter() {
+        type Counter = fn(&SkippedCounts) -> u32;
+        let cases: [(SkipReason, Counter); 10] = [
+            (SkipReason::Exception, |c| c.exception),
+            (SkipReason::Cosmetic, |c| c.cosmetic),
+            (SkipReason::Regex, |c| c.regex),
+            (SkipReason::Wildcard, |c| c.wildcard),
+            (SkipReason::Options, |c| c.options),
+            (SkipReason::Path, |c| c.path),
+            (SkipReason::IpRule, |c| c.ip_rule),
+            (SkipReason::InvalidDomain, |c| c.invalid_domain),
+            (SkipReason::TooLong, |c| c.too_long),
+            (SkipReason::Other, |c| c.other),
+        ];
+        for (reason, field) in cases {
+            let mut counts = SkippedCounts::default();
+            counts.record(reason);
+            assert_eq!(field(&counts), 1, "{reason:?}");
         }
     }
 
