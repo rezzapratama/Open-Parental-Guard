@@ -17,6 +17,21 @@ What's here:
 - UI (`index.html` / `src/main.ts`): shows the pairing code/address, paired
   devices with live status, a blocked-apps editor, and per-device unpair (asks to confirm first).
 
+## Remote path (optional)
+
+The phone can reach the dashboard over a tailnet when the LAN is away. Put
+`remote.json` in the dashboard data folder before pairing:
+
+```json
+{"host": "<dashboard tailnet address>", "auth_key": "<single-use Tailscale auth key>"}
+```
+
+The pairing response then carries both. The phone wraps the key with the
+Android Keystore and discards it after the first join; node state
+authenticates from then on. Keep the tailnet ACL narrow: allow only port 48219
+between the phone and the dashboard nodes. Without the file, pairing is
+LAN-only and unchanged.
+
 ## Dashboard passphrase
 
 The dashboard asks for a passphrase (at least 6 characters) every time it
