@@ -13,9 +13,10 @@ import org.openparentalguard.agent.service.WebFilterService
 
 private const val PREFS_NAME = "pairing"
 private const val KEY_RELEASE_CODE = "release_code"
-// Parent-provisioned remote path. shortcut: the auth key sits in plain prefs
-// until onboarding wraps it with Keystore, upgrade with the onboarding work.
+// Parent-provisioned remote path. The host stays in prefs; the auth key lives
+// wrapped in RemoteKeyStore and is discarded after the first join.
 private const val KEY_REMOTE_HOST = "remote_host"
+// Legacy plain value, migrated into RemoteKeyStore on the next tick.
 private const val KEY_REMOTE_AUTH_KEY = "remote_authkey"
 private const val TAG = "SyncClient"
 private const val POLL_INTERVAL_MS = 30_000L
@@ -70,10 +71,14 @@ object SyncClient {
                 // Fail closed: only sync once a cert is pinned, never over an unpinned (accept-any) connection.
                 val pinned = pin?.takeIf { TlsPinning.pinnedSyncAllowed(it) }
                 val remoteHost = prefs.getString(KEY_REMOTE_HOST, null)
-                val remoteKey = prefs.getString(KEY_REMOTE_AUTH_KEY, null)
+                prefs.getString(KEY_REMOTE_AUTH_KEY, null)?.let {
+                    RemoteKeyStore.save(context, it)
+                    prefs.edit().remove(KEY_REMOTE_AUTH_KEY).apply()
+                }
+                val remoteKey = RemoteKeyStore.load(context)
                 // Stored node state works after onboarding discards the single-use key.
                 val remoteEnabled = !remoteHost.isNullOrBlank() &&
-                    (!remoteKey.isNullOrBlank() || RemoteNode.hasState(context))
+                    (remoteKey != null || RemoteNode.hasState(context))
                 if (token != null && pinned == null) {
                     Log.w(TAG, "Paired before sec1 (no pinned cert) — re-pair to enable encrypted sync")
                 }
@@ -106,8 +111,12 @@ object SyncClient {
                     SosSender.pending(context).isNotEmpty() || KeywordAlerts.pending(context).isNotEmpty()
                 val online = NetworkState.isOnline(context)
                 when (remote.tick(remoteEnabled, urgent, online, RemoteNode.status() != "off")) {
-                    RemoteSupervisor.Action.START ->
-                        remote.onStartResult(RemoteNode.start(context, remoteKey.orEmpty(), remoteHostname()))
+                    RemoteSupervisor.Action.START -> {
+                        val started = RemoteNode.start(context, remoteKey.orEmpty(), remoteHostname())
+                        remote.onStartResult(started)
+                        // The key is single use; stored state now authenticates the node.
+                        if (started) RemoteKeyStore.discardKey(context)
+                    }
                     RemoteSupervisor.Action.STOP -> RemoteNode.stop()
                     RemoteSupervisor.Action.NONE -> {}
                 }
@@ -263,6 +272,7 @@ object SyncClient {
     private fun unpairedByParent(context: Context) {
         DeviceOwnerTier.release(context)
         RemoteNode.clear(context)
+        RemoteKeyStore.clear(context)
         remote.reset()
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit().clear().apply()
         RulesStore.wipe(context)
