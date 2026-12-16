@@ -27,6 +27,12 @@ class ProtocolTest {
 
     @Test
     fun pairingSuccess() {
+        val remote = PairingProtocol.parseResponse(
+            """{"status":"paired","token":"t","remote_host":"100.64.0.5","remote_authkey":"tskey-auth-x"}""",
+        )
+        assertEquals("100.64.0.5", remote.remoteHost)
+        assertEquals("tskey-auth-x", remote.remoteAuthKey)
+        assertNull(PairingProtocol.parseResponse("""{"status":"paired","token":"t"}""").remoteHost)
         val r = PairingProtocol.parseResponse("""{"status":"paired","token":"abc123"}""")
         assertTrue(r.success)
         assertEquals("abc123", r.token)

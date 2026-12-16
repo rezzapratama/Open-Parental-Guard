@@ -28,7 +28,9 @@ object PairingProtocol {
         val token = if (obj.isNull("token")) null else obj.optString("token").ifEmpty { null }
         val status = obj.optString("status").ifEmpty { "error" }
         val releaseCode = if (obj.isNull("release_code")) null else obj.optString("release_code").ifEmpty { null }
-        PairingResult(status == "paired" && token != null, token, status, releaseCode)
+        val remoteHost = if (obj.isNull("remote_host")) null else obj.optString("remote_host").ifEmpty { null }
+        val remoteAuthKey = if (obj.isNull("remote_authkey")) null else obj.optString("remote_authkey").ifEmpty { null }
+        PairingResult(status == "paired" && token != null, token, status, releaseCode, remoteHost = remoteHost, remoteAuthKey = remoteAuthKey)
     } catch (e: JSONException) {
         PairingResult(false, null, "error")
     }
