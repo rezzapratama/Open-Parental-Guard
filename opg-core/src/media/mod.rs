@@ -174,6 +174,60 @@ impl MediaCapture {
     }
 }
 
+/// Header satu capture, dikirim sebagai frame pertama sebelum potongan data.
+/// Dipakai jalur wire; tidak melewati UniFFI.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct MediaCaptureHeader {
+    pub request_id: String,
+    pub kind: MediaKind,
+    pub mime: String,
+    pub captured_at_ms: u64,
+    pub total_bytes: u64,
+}
+
+impl MediaCaptureHeader {
+    /// Bentuk header dari capture lengkap.
+    pub fn of(capture: &MediaCapture) -> Self {
+        Self {
+            request_id: capture.request_id.clone(),
+            kind: capture.kind,
+            mime: capture.mime.clone(),
+            captured_at_ms: capture.captured_at_ms,
+            total_bytes: capture.data.len() as u64,
+        }
+    }
+
+    /// Periksa id, MIME, isi tidak kosong, dan ukuran terhadap kebijakan jenis.
+    pub fn validate(&self) -> Result<(), MediaError> {
+        if !valid_id(&self.request_id) {
+            return Err(MediaError::InvalidId);
+        }
+        if !self.kind.allowed_mimes().contains(&self.mime.as_str()) {
+            return Err(MediaError::UnsupportedMime);
+        }
+        if self.total_bytes == 0 {
+            return Err(MediaError::Empty);
+        }
+        if self.total_bytes > MediaLimits::for_kind(self.kind).max_bytes {
+            return Err(MediaError::TooLarge);
+        }
+        Ok(())
+    }
+
+    /// Bentuk wire: JSON pendek. String MIME dibatasi daftar jenis.
+    pub fn encode(&self) -> Result<Vec<u8>, MediaError> {
+        self.validate()?;
+        serde_json::to_vec(self).map_err(|_| MediaError::InvalidChunk)
+    }
+
+    /// Baca header dan tolak bentuk yang tidak lolos kebijakan.
+    pub fn decode(bytes: &[u8]) -> Result<Self, MediaError> {
+        let header: Self = serde_json::from_slice(bytes).map_err(|_| MediaError::InvalidChunk)?;
+        header.validate()?;
+        Ok(header)
+    }
+}
+
 /// Satu potongan data media. `seq` mulai dari nol; `last` menandai akhir.
 #[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
 pub struct MediaChunk {
