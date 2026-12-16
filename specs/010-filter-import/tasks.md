@@ -24,8 +24,8 @@
 - [x] T004 Implementasikan parser baris: komentar, BOM, CRLF, hosts, `||domain^`, dan domain polos di `opg-core/src/webfilter/filterlist.rs`.
 - [x] T005 Implementasikan klasifikasi aturan ditolak ke alasan yang ada di `contracts/filter-import.md`, termasuk `@@` sebagai `exception`, dengan uji unit per alasan.
 - [x] T006 Implementasikan batas berkas, baris, dan jumlah domain di `opg-core/src/webfilter/filterlist.rs` dengan uji batas.
-- [ ] T007 Implementasikan `hash` isi berkas dan deteksi duplikat di `opg-core/src/webfilter/filterlist.rs`.
-- [ ] T008 Jalankan `cargo test` dan `cargo clippy` di `opg-core`.
+- [x] T007 Implementasikan `hash` isi berkas dan deteksi duplikat di `opg-core/src/webfilter/filterlist.rs`.
+- [x] T008 Jalankan `cargo test` dan `cargo clippy` di `opg-core`.
 
 ## Phase 3: User Story 1 - Impor dan blokir (P1) MVP
 

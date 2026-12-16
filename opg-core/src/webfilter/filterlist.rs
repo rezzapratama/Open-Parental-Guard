@@ -5,6 +5,7 @@
 use std::collections::HashSet;
 
 use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
 
 /// Versi skema berkas `filter-<id>.json`.
 pub const SCHEMA_VERSION: u32 = 1;
@@ -286,6 +287,28 @@ fn sample_text(raw: &str) -> String {
     text
 }
 
+/// Hash isi berkas dengan format yang dipakai kontrak: `sha256:<hex>`.
+pub fn content_hash(input: &[u8]) -> String {
+    let digest = Sha256::digest(input);
+    let mut hash = String::with_capacity("sha256:".len() + digest.len() * 2);
+    hash.push_str("sha256:");
+    for byte in digest {
+        use std::fmt::Write;
+        let _ = write!(hash, "{byte:02x}");
+    }
+    hash
+}
+
+/// Langganan yang sudah memakai hash ini, bila ada.
+pub fn find_by_hash<'a>(
+    subscriptions: &'a [FilterSubscription],
+    hash: &str,
+) -> Option<&'a FilterSubscription> {
+    subscriptions
+        .iter()
+        .find(|subscription| subscription.hash == hash)
+}
+
 /// Tolak daftar yang melewati batas domain per langganan.
 fn check_domain_count(count: usize) -> Result<(), FilterListError> {
     if count > MAX_DOMAINS_PER_SUBSCRIPTION {
@@ -487,6 +510,26 @@ mod tests {
             check_domain_count(MAX_DOMAINS_PER_SUBSCRIPTION + 1),
             Err(FilterListError::TooManyDomains)
         );
+    }
+
+    #[test]
+    fn content_hash_is_stable_and_prefixed() {
+        let hash = content_hash(b"example.com\n");
+        assert_eq!(hash, content_hash(b"example.com\n"));
+        assert!(hash.starts_with("sha256:"));
+        assert_eq!(hash.len(), "sha256:".len() + 64);
+        assert_ne!(hash, content_hash(b"example.org\n"));
+    }
+
+    #[test]
+    fn duplicate_hash_finds_the_existing_subscription() {
+        let subscription = FilterSubscription {
+            hash: content_hash(b"x"),
+            ..sample_subscription()
+        };
+        let found = find_by_hash(std::slice::from_ref(&subscription), &subscription.hash);
+        assert_eq!(found.map(|s| s.id.as_str()), Some(subscription.id.as_str()));
+        assert!(find_by_hash(&[subscription], &content_hash(b"y")).is_none());
     }
 
     #[test]
