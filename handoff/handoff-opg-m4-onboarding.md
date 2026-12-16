@@ -2,8 +2,10 @@
 
 ## Status
 
-Done for the backend path. A parent configures `remote.json` on the
-dashboard; the next pairing hands the remote path to the phone.
+Done, including the dashboard form. A parent saves the dashboard's tailnet
+address and a single-use auth key in the pairing card; the next pairing hands
+the remote path to the phone. The same values can still be put in
+`remote.json` directly.
 
 ## What landed
 
@@ -15,6 +17,10 @@ dashboard; the next pairing hands the remote path to the phone.
   - Tests: wire format with and without the fields, file read with garbage
     tolerance.
 - Dashboard README documents `remote.json` and the narrow ACL advice.
+- Dashboard UI: `get_pairing_info` now also returns `remote_host` and
+  `remote_has_key` (never the key); `set_remote_config` saves or clears the
+  path, and an empty key keeps the stored one. Pairing card has host and key
+  inputs plus Save.
 - Agent:
   - `PairingResult` carries `remoteHost` and `remoteAuthKey`.
   - `PairingProtocol.parseResponse` reads both optional fields.
@@ -30,9 +36,10 @@ dashboard; the next pairing hands the remote path to the phone.
 
 ## Limits
 
-- No dashboard UI for `remote.json` yet; the parent edits the file.
 - The phone only receives the remote path at pairing time. Changing it
   needs a re-pair.
+- The auth key is write-only from the UI: blank keeps the saved one, and an
+  empty host clears the whole path.
 - The tailnet ACL is still manual Tailscale admin work.
 - No emulator run of the full pairing with remote fields; the parsers are
   tested on both sides against the same wire shape.
@@ -40,5 +47,4 @@ dashboard; the next pairing hands the remote path to the phone.
 
 ## Next
 
-1. Dashboard UI for the remote path instead of the file.
-2. Physical-device battery and failover measurement.
+1. Physical-device battery and failover measurement.

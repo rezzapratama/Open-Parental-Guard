@@ -23,16 +23,44 @@ struct PairingInfo {
     code: String,
     lan_ip: String,
     port: u16,
+    remote_host: String,
+    remote_has_key: bool,
 }
 
 #[tauri::command]
 fn get_pairing_info(state: tauri::State<Arc<SharedPairingState>>) -> PairingInfo {
     let guard = state.lock().unwrap();
+    let remote = guard.remote_config();
     PairingInfo {
         code: guard.code.clone(),
         lan_ip: pairing::local_lan_ip(),
         port: pairing::PAIRING_PORT,
+        remote_host: remote.host,
+        remote_has_key: !remote.auth_key.is_empty(),
     }
+}
+
+/// Saves the optional tailnet path the next pairing hands to the phone. An
+/// empty host clears it; an empty key keeps the stored one (it is write-only
+/// from the UI).
+#[tauri::command]
+fn set_remote_config(
+    host: String,
+    auth_key: String,
+    state: tauri::State<Arc<SharedPairingState>>,
+) -> Result<(), String> {
+    let guard = state.lock().unwrap();
+    let host = host.trim();
+    if host.is_empty() {
+        return guard.clear_remote_config();
+    }
+    let mut config = guard.remote_config();
+    config.host = host.to_string();
+    let key = auth_key.trim();
+    if !key.is_empty() {
+        config.auth_key = key.to_string();
+    }
+    guard.save_remote_config(&config)
 }
 
 #[tauri::command]
@@ -413,6 +441,7 @@ fn commands<R: tauri::Runtime>(invoke: tauri::ipc::Invoke<R>) -> bool {
         lock_dashboard,
         change_passphrase,
         get_pairing_info,
+        set_remote_config,
         list_paired_devices,
         get_blocked_apps,
         set_blocked_apps,
@@ -462,9 +491,9 @@ fn commands<R: tauri::Runtime>(invoke: tauri::ipc::Invoke<R>) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use serde_json::{Value, json};
+    use serde_json::{json, Value};
     use tauri::test::{
-        INVOKE_KEY, MockRuntime, get_ipc_response, mock_builder, mock_context, noop_assets,
+        get_ipc_response, mock_builder, mock_context, noop_assets, MockRuntime, INVOKE_KEY,
     };
 
     fn call(
@@ -509,14 +538,12 @@ mod tests {
         assert_eq!(call(&webview, "list_paired_devices", json!({})), locked);
         assert_eq!(call(&webview, "get_pairing_info", json!({})), locked);
         assert!(call(&webview, "lock_status", json!({})).is_ok());
-        assert!(
-            call(
-                &webview,
-                "create_passphrase",
-                json!({ "passphrase": "correct horse" })
-            )
-            .is_ok()
-        );
+        assert!(call(
+            &webview,
+            "create_passphrase",
+            json!({ "passphrase": "correct horse" })
+        )
+        .is_ok());
         assert_eq!(
             call(&webview, "list_paired_devices", json!({})),
             Ok(json!([]))
@@ -524,23 +551,19 @@ mod tests {
 
         assert!(call(&webview, "lock_dashboard", json!({})).is_ok());
         assert_eq!(call(&webview, "list_paired_devices", json!({})), locked);
-        assert!(
-            call(
-                &webview,
-                "unlock_dashboard",
-                json!({ "passphrase": "wrong one" })
-            )
-            .is_err()
-        );
+        assert!(call(
+            &webview,
+            "unlock_dashboard",
+            json!({ "passphrase": "wrong one" })
+        )
+        .is_err());
         assert_eq!(call(&webview, "list_paired_devices", json!({})), locked);
-        assert!(
-            call(
-                &webview,
-                "unlock_dashboard",
-                json!({ "passphrase": "correct horse" })
-            )
-            .is_ok()
-        );
+        assert!(call(
+            &webview,
+            "unlock_dashboard",
+            json!({ "passphrase": "correct horse" })
+        )
+        .is_ok());
         assert_eq!(
             call(&webview, "list_paired_devices", json!({})),
             Ok(json!([]))
