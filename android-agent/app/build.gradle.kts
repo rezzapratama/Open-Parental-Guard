@@ -37,6 +37,9 @@ dependencies {
     implementation("androidx.core:core-ktx:1.13.1")
     implementation("androidx.appcompat:appcompat:1.7.0")
 
+    // Runtime model gambar (M9). Hanya skor yang keluar dari classifier.
+    implementation("com.google.ai.edge.litert:litert:1.4.2")
+
     // UniFFI (binding opg-core) memakai JNA. @aar membawa jnidispatch Android untuk
     // perangkat; jar polos pada classpath unit test membawa jnidispatch host (macOS/Linux)
     // agar `testDebugUnitTest` bisa memuat libopg_core host.
