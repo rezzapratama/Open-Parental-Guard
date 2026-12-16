@@ -83,6 +83,102 @@ fn is_zero(value: &u32) -> bool {
     *value == 0
 }
 
+/// Panjang maksimum satu baris, dalam karakter.
+pub const MAX_LINE_CHARS: usize = 4_096;
+
+/// Alasan baris tidak dipakai.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SkipReason {
+    Exception,
+    Cosmetic,
+    Regex,
+    Wildcard,
+    Options,
+    Path,
+    IpRule,
+    InvalidDomain,
+    TooLong,
+    Other,
+}
+
+/// Hasil parsing satu baris berkas filter.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum LineOutcome {
+    Block(String),
+    Skip(SkipReason),
+    Comment,
+}
+
+/// Parse satu baris subset filter domain.
+///
+/// BOM dibuang, spasi dan CRLF diabaikan. Bentuk yang tidak didukung
+/// dikembalikan dengan alasannya, bukan dibuang diam-diam.
+pub fn parse_line(raw: &str) -> LineOutcome {
+    let line = raw.trim_start_matches('\u{feff}').trim();
+    if line.is_empty() || line.starts_with('!') || line.starts_with('#') {
+        return LineOutcome::Comment;
+    }
+    if line.chars().count() > MAX_LINE_CHARS {
+        return LineOutcome::Skip(SkipReason::TooLong);
+    }
+    if line.starts_with("@@") {
+        return LineOutcome::Skip(SkipReason::Exception);
+    }
+    if ["##", "#@#", "#$#", "#%#"]
+        .iter()
+        .any(|marker| line.contains(marker))
+    {
+        return LineOutcome::Skip(SkipReason::Cosmetic);
+    }
+    if line.starts_with('/') {
+        return LineOutcome::Skip(SkipReason::Regex);
+    }
+    if line.contains('*') {
+        return LineOutcome::Skip(SkipReason::Wildcard);
+    }
+    if line.contains('$') {
+        return LineOutcome::Skip(SkipReason::Options);
+    }
+
+    let candidate = if let Some(rest) = line.strip_prefix("||") {
+        let Some(domain) = rest.strip_suffix('^') else {
+            return LineOutcome::Skip(SkipReason::Other);
+        };
+        domain
+    } else if let Some(domain) = hosts_domain(line) {
+        domain
+    } else {
+        line
+    };
+
+    if candidate.contains('/') {
+        return LineOutcome::Skip(SkipReason::Path);
+    }
+    if candidate.parse::<std::net::IpAddr>().is_ok() {
+        return LineOutcome::Skip(SkipReason::IpRule);
+    }
+    // normalize_domain memotong ?#@ dan port; tolak di sini agar tidak diam-diam.
+    if candidate.contains(['#', '?', '@', ':']) {
+        return LineOutcome::Skip(SkipReason::Other);
+    }
+
+    match crate::webfilter::domain::normalize_domain(candidate) {
+        Some(domain) => LineOutcome::Block(domain),
+        None => LineOutcome::Skip(SkipReason::InvalidDomain),
+    }
+}
+
+/// Domain dari baris hosts (`0.0.0.0`, `127.0.0.1`, `::`), tanpa komentar inline.
+fn hosts_domain(line: &str) -> Option<&str> {
+    let first = line.split_whitespace().next()?;
+    if !matches!(first, "0.0.0.0" | "127.0.0.1" | "::") {
+        return None;
+    }
+    let rest = line[first.len()..].trim_start();
+    let domain = rest.split('#').next().unwrap_or_default().trim();
+    (!domain.is_empty()).then_some(domain)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -119,6 +215,70 @@ mod tests {
         let json = serde_json::to_string(&original).expect("serialize");
         let parsed: FilterSubscription = serde_json::from_str(&json).expect("deserialize");
         assert_eq!(parsed, original);
+    }
+
+    #[test]
+    fn accepted_forms_block_the_same_domain() {
+        for line in [
+            "||example.com^",
+            "0.0.0.0 example.com",
+            "127.0.0.1 example.com",
+            ":: example.com",
+            "example.com",
+            "  EXAMPLE.com.  ",
+            "\u{feff}||example.com^\r\n",
+            "127.0.0.1 example.com # tracker",
+        ] {
+            assert_eq!(
+                parse_line(line),
+                LineOutcome::Block("example.com".into()),
+                "{line:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn comments_and_empty_lines_are_ignored() {
+        for line in ["", "   ", "\r\n", "! komentar", "# komentar", "\u{feff}! x"] {
+            assert_eq!(parse_line(line), LineOutcome::Comment, "{line:?}");
+        }
+    }
+
+    #[test]
+    fn unsupported_forms_report_a_reason() {
+        for (line, reason) in [
+            ("@@||example.com^", SkipReason::Exception),
+            ("example.com##.ad", SkipReason::Cosmetic),
+            (r"/^ads\./", SkipReason::Regex),
+            ("||*.example.com^", SkipReason::Wildcard),
+            ("||ads.com^$third-party", SkipReason::Options),
+            ("||example.com/ads^", SkipReason::Path),
+            ("||192.0.2.1^", SkipReason::IpRule),
+            ("192.0.2.1", SkipReason::IpRule),
+            ("||exa mple.com^", SkipReason::InvalidDomain),
+            ("||éxample.com^", SkipReason::InvalidDomain),
+            ("example.com?x", SkipReason::Other),
+            ("0.0.0.0", SkipReason::IpRule),
+            ("||example.com", SkipReason::Other),
+        ] {
+            assert_eq!(parse_line(line), LineOutcome::Skip(reason), "{line:?}");
+        }
+    }
+
+    #[test]
+    fn line_limit_is_checked_in_characters() {
+        assert_eq!(
+            parse_line(&"a".repeat(MAX_LINE_CHARS + 1)),
+            LineOutcome::Skip(SkipReason::TooLong)
+        );
+        assert_eq!(
+            parse_line(&"a".repeat(MAX_LINE_CHARS)),
+            LineOutcome::Skip(SkipReason::InvalidDomain)
+        );
+        assert_eq!(
+            parse_line(&format!("! {}", "a".repeat(MAX_LINE_CHARS))),
+            LineOutcome::Comment
+        );
     }
 
     #[test]
