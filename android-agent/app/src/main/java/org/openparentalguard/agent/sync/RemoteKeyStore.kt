@@ -27,7 +27,9 @@ object RemoteKeyStore {
     fun save(context: Context, authKey: String): Boolean = try {
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
         cipher.init(Cipher.ENCRYPT_MODE, secretKey())
-        file(context).writeBytes(cipher.iv + cipher.doFinal(authKey.toByteArray(Charsets.UTF_8)))
+        val target = file(context)
+        target.parentFile?.mkdirs()
+        target.writeBytes(cipher.iv + cipher.doFinal(authKey.toByteArray(Charsets.UTF_8)))
         true
     } catch (e: Exception) {
         Log.w(TAG, "could not store the auth key: ${e.message}")
