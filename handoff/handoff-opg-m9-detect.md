@@ -12,9 +12,17 @@ Parent's decisions: NSFW first, then violence and self-harm.
 
 Evaluation on 592 NSFW images and 78 safe images (cats and mountains):
 AUC 0.998; at threshold 0.40 recall 98.1%, false positive 0%, precision
-1.000. Class 0 is NSFW (96.6% of NSFW images scored it highest). The safe set
-is narrow, so the false-positive rate on people, swimwear, art or medical
-images is still unknown. The evaluation dataset was deleted afterward.
+1.000. Class 0 is NSFW (96.6% of NSFW images scored it highest). The evaluation
+dataset was deleted afterward.
+
+A broader safe set followed: 224 images from Wikimedia Commons (portraits,
+swimwear, breastfeeding, paintings, radiography, children playing). Scores
+stay low for most categories, but breastfeeding overlaps the NSFW range
+(median 0.384, max 0.703). At 0.40 the overall false-positive rate is 8.5%
+(breastfeeding 45.5%, swimwear 6.5%, children 5.6%, others 0%); at 0.50 it is
+4.0%; at 0.35 it is 15.2%. Recall on the NSFW set is 98.1% at 0.40 and 96.6%
+at 0.50. No threshold separates the two sets perfectly. Recommendation: 0.40
+for review (notify the parent) and 0.55-0.60 for flag.
 
 ## What landed
 
@@ -44,9 +52,10 @@ images is still unknown. The evaluation dataset was deleted afterward.
 
 - The classifier is an isolated building block: nothing calls it yet from
   capture or sync. Camera, screen capture, and OS indicators need a device.
-- Thresholds in `opg-core` are still defaults (review 0.5, flag 0.8). For this
-  model the measured sweet spot is about 0.40; map it when wiring the score.
-- The safe evaluation set was narrow and the NSFW dataset license was unclear.
+- Thresholds in `opg-core` are still defaults (review 0.5, flag 0.8). Measurements
+  suggest review 0.40 and flag 0.55-0.60; map them when wiring the score.
+- The NSFW dataset license was unclear, and the safe set came from a few
+  Wikimedia categories, not from real family photos.
 - Tailscale ACL is documented in `docs/tailscale-acl.md`; applying it needs
   an admin.
 
@@ -54,6 +63,4 @@ images is still unknown. The evaluation dataset was deleted afterward.
 
 1. Wire `ImageClassifier` into a capture path and feed `nsfwScore` to
    `classify_images` and `merge_detections`.
-2. Test false positives on a broader safe set (people, swimwear, art,
-   medical) and tune the threshold.
-3. Measure battery and latency on a physical device.
+2. Measure battery and latency on a physical device.
