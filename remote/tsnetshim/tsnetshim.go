@@ -32,6 +32,21 @@ var (
 	next  int64
 )
 
+// assumeNetworkUpEnv is read by tailscale's ipnlocal before it pauses the
+// control client; the static netmon snapshot cannot see interfaces in the
+// app sandbox.
+const assumeNetworkUpEnv = "TS_ASSUME_NETWORK_UP_FOR_TEST"
+
+// SetNetworkUp tells tsnet whether Android has a network right now. Call it
+// before Start. It only affects the initial control connection.
+func SetNetworkUp(up bool) {
+	value := "0"
+	if up {
+		value = "1"
+	}
+	os.Setenv(assumeNetworkUpEnv, value)
+}
+
 // Start brings a node up and returns its handle. dir holds the node state;
 // authKey is consumed by tsnet and never logged. controlURL may be empty for
 // the Tailscale default or set to a Headscale server.
@@ -50,10 +65,12 @@ func Start(dir, authKey, hostname, controlURL string) (int64, error) {
 		return 0, fmt.Errorf("temp dir env: %w", err)
 	}
 	// The Android sandbox hides interfaces from Go, so the static netmon state
-	// looks offline and the control client stays paused. Assume up for this
-	// spike; Java-side network state is not wired in yet.
-	if err := os.Setenv("TS_ASSUME_NETWORK_UP_FOR_TEST", "1"); err != nil {
-		return 0, fmt.Errorf("network env: %w", err)
+	// looks offline and the control client stays paused. Java sets the real
+	// value from ConnectivityManager; default to up for tests and CLI use.
+	if os.Getenv(assumeNetworkUpEnv) == "" {
+		if err := os.Setenv(assumeNetworkUpEnv, "1"); err != nil {
+			return 0, fmt.Errorf("network env: %w", err)
+		}
 	}
 	srv := &tsnetpatch.Server{
 		Dir:        dir,

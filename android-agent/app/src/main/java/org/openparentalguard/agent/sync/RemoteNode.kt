@@ -28,6 +28,7 @@ object RemoteNode {
         val dir = stateDir(context)
         dir.mkdirs()
         return try {
+            Tsnetshim.setNetworkUp(NetworkState.isOnline(context))
             handle = Tsnetshim.start(dir.absolutePath, authKey, hostname, controlUrl)
             Log.i(TAG, "tailnet node up")
             true

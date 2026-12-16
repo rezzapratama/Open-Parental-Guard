@@ -42,15 +42,23 @@ class RemoteSupervisor(
     /**
      * One decision per sync tick. [nodeRunning] reconciles with the real node
      * (it may have died outside this machine). [urgent] is SOS or queued
-     * alerts; it starts the node at once, whatever the LAN state.
+     * alerts; it starts the node at once, whatever the LAN state. [online] is
+     * Android connectivity: no transport can work offline, so the node stops.
      */
-    fun tick(enabled: Boolean, urgent: Boolean, nodeRunning: Boolean): Action {
+    fun tick(enabled: Boolean, urgent: Boolean, online: Boolean, nodeRunning: Boolean): Action {
         val now = nowMs()
         isUp = nodeRunning
         if (!enabled) {
             val wasUp = isUp
             reset()
             return if (wasUp) Action.STOP else Action.NONE
+        }
+        if (!online) {
+            if (nodeRunning) {
+                isUp = false
+                return Action.STOP
+            }
+            return Action.NONE
         }
         val need = urgent || lanFailures >= lanFailureThreshold
         if (need) lastNeedAt = now
