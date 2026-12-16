@@ -69,9 +69,29 @@ user-facing ones:
 - Dashboard UI: `tsc` and `vite build` clean.
 - Emulator: live pairing test passed.
 
+## F. Later work without a device (M9 detection, media wire, pairing)
+
+- M9 model: Marqo NSFW 384 (Apache-2.0), run by LiteRT 1.4.2 after the
+  asset hash matches. The instrumented test passes on the emulator (#26).
+- Broad safe-set evaluation on 224 Wikimedia images (portraits, swimwear,
+  breastfeeding, paintings, radiography, children playing): false positive
+  8.5% at 0.40, 4.0% at 0.50, 15.2% at 0.35. Breastfeeding is the main
+  source (median 0.384, max 0.703). Chosen split: 0.40 review, 0.55 flag
+  (#30).
+- `ImageDetection` maps one model score into `ImageScores` and calls the
+  shared Rust policy through new UniFFI exports. The Kotlin binding and
+  the three ABI libraries are regenerated from the same core. 116 JVM tests
+  pass (#31).
+- Pairing brute-force lockout is per source address, persisted, and capped
+  at 64 entries (#28).
+- Media capture wire contract in Rust: a header frame plus the existing data
+  chunks; the receiver checks request id, kind and total size (#29).
+
 ## Limits
 
 - Battery, APK size, RAM and real failover are unmeasured until a device
   exists.
+- The Android capture path does not call the classifier yet; camera,
+  microphone and screen capture still need a device.
 - The tailnet ACL is still manual admin work.
 - T045 (manual dashboard scenario) still needs a human.
