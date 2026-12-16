@@ -4,8 +4,8 @@ use std::fs;
 use std::io::Read;
 use std::net::UdpSocket;
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Mutex;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 pub const PAIRING_PORT: u16 = 48219;
@@ -24,11 +24,65 @@ pub struct PairedDevice {
     pub release_code: String,
 }
 
-/// Brute-force lockout counters, persisted so restarting the dashboard can't reset them (rel4).
+/// Brute-force lockout counters per source address, persisted so restarting the
+/// dashboard can't reset them (rel4). Per source, so one noisy peer cannot lock
+/// out the real phone.
 #[derive(Serialize, Deserialize, Default)]
 struct Lockout {
+    #[serde(default)]
+    sources: HashMap<String, Attempts>,
+}
+
+#[derive(Serialize, Deserialize, Default, Clone)]
+struct Attempts {
     failed_attempts: u32,
     locked_until: u64,
+    last_seen: u64,
+}
+
+/// Bound the persisted map so many source addresses cannot grow it without limit.
+const MAX_TRACKED_SOURCES: usize = 64;
+
+impl Lockout {
+    fn is_locked(&self, source: &str, now: u64) -> bool {
+        self.sources
+            .get(source)
+            .is_some_and(|a| now < a.locked_until)
+    }
+
+    fn record_failure(&mut self, source: &str, now: u64) {
+        let attempt = self.sources.entry(source.to_string()).or_default();
+        attempt.failed_attempts += 1;
+        attempt.last_seen = now;
+        if attempt.failed_attempts >= MAX_FAILED_ATTEMPTS {
+            attempt.locked_until = now + LOCKOUT_SECS;
+            attempt.failed_attempts = 0;
+        }
+        self.prune(now);
+    }
+
+    fn clear(&mut self, source: &str) {
+        self.sources.remove(source);
+    }
+
+    /// Drop expired entries, then the least recently seen, so the map stays bounded.
+    fn prune(&mut self, now: u64) {
+        self.sources
+            .retain(|_, a| a.locked_until > now || a.failed_attempts > 0);
+        while self.sources.len() > MAX_TRACKED_SOURCES {
+            let oldest = self
+                .sources
+                .iter()
+                .min_by_key(|(_, a)| a.last_seen)
+                .map(|(k, _)| k.clone());
+            match oldest {
+                Some(k) => {
+                    self.sources.remove(&k);
+                }
+                None => break,
+            }
+        }
+    }
 }
 
 /// Parent-configured remote path, read from `remote.json` beside the pairing
@@ -50,8 +104,7 @@ pub struct PairingState {
     /// parent unpaired it is still released whenever it next asks.
     released: HashMap<String, String>,
     released_file: PathBuf,
-    failed_attempts: u32,
-    locked_until: u64,
+    lockout: Lockout,
     lockout_file: PathBuf,
 }
 
@@ -62,11 +115,7 @@ impl PairingState {
 
     /// rel4: persist the lockout so quitting the dashboard doesn't clear a brute-force block.
     fn save_lockout(&self) {
-        let l = Lockout {
-            failed_attempts: self.failed_attempts,
-            locked_until: self.locked_until,
-        };
-        let _ = crate::persist::save_json_compact(&self.lockout_file, &l);
+        let _ = crate::persist::save_json_compact(&self.lockout_file, &self.lockout);
     }
 
     /// Revokes a device's token. A paired device's token otherwise never
@@ -165,8 +214,7 @@ pub fn load_or_init_state(devices_file: PathBuf) -> PairingState {
         devices_file,
         released,
         released_file,
-        failed_attempts: lockout.failed_attempts,
-        locked_until: lockout.locked_until,
+        lockout,
         lockout_file,
     }
 }
@@ -308,6 +356,10 @@ fn handle_request(
     sync: &crate::sync::SharedSyncState,
     alert: &dyn Fn(&str),
 ) {
+    let source = request
+        .remote_addr()
+        .map(|a| a.ip().to_string())
+        .unwrap_or_else(|| "unknown".to_string());
     // A body must state its length (the agent's always does): a chunked one could stream its
     // framing forever before the 1 MiB read limit sees a byte of it.
     if request
@@ -327,7 +379,7 @@ fn handle_request(
         return;
     }
     let (url, method) = (request.url().to_string(), request.method().clone());
-    let (response, alerts) = route(&method, &url, request.as_reader(), pairing, sync);
+    let (response, alerts) = route(&method, &url, request.as_reader(), pairing, sync, &source);
     let _ = request.respond(response);
     // After responding, so showing an alert never delays the device's sync.
     alerts.iter().for_each(|a| alert(a));
@@ -342,13 +394,14 @@ fn route(
     body: &mut dyn Read,
     pairing: &std::sync::Arc<SharedPairingState>,
     sync: &crate::sync::SharedSyncState,
+    source: &str,
 ) -> (Reply, Vec<String>) {
     let mut alerts = Vec::new();
     let response = if url == "/ping" {
         tiny_http::Response::from_string("ok")
     } else if url == "/pair" && *method == tiny_http::Method::Post {
         match read_body(body, MAX_BODY) {
-            Ok(body) => handle_pair(pairing, &body),
+            Ok(body) => handle_pair(pairing, &body, source),
             Err(code) => tiny_http::Response::from_string("bad_request").with_status_code(code),
         }
     } else if url.starts_with("/rules") && *method == tiny_http::Method::Get {
@@ -378,11 +431,13 @@ fn route(
 fn handle_pair(
     state: &std::sync::Arc<SharedPairingState>,
     body: &str,
+    source: &str,
 ) -> tiny_http::Response<std::io::Cursor<Vec<u8>>> {
     let parsed: Result<PairRequest, _> = serde_json::from_str(body);
+    let now = now_secs();
     let mut guard = state.lock().unwrap();
 
-    let reply = if now_secs() < guard.locked_until {
+    let reply = if guard.lockout.is_locked(source, now) {
         PairResponse {
             status: "locked_try_later",
             token: None,
@@ -401,8 +456,7 @@ fn handle_pair(
                     paired_at: now_secs(),
                     release_code: release_code.clone(),
                 });
-                guard.failed_attempts = 0;
-                guard.locked_until = 0;
+                guard.lockout.clear(source);
                 guard.save_lockout();
                 guard.code = gen_code(); // rotate: the used code no longer works
                 guard.save();
@@ -416,11 +470,7 @@ fn handle_pair(
                 }
             }
             _ => {
-                guard.failed_attempts += 1;
-                if guard.failed_attempts >= MAX_FAILED_ATTEMPTS {
-                    guard.locked_until = now_secs() + LOCKOUT_SECS;
-                    guard.failed_attempts = 0;
-                }
+                guard.lockout.record_failure(source, now);
                 guard.save_lockout();
                 PairResponse {
                     status: "invalid_code",
@@ -458,9 +508,46 @@ mod tests {
         let sync = crate::sync::SharedSyncState::new(crate::sync::load_or_init(&dir));
         for url in ["/pair", "/status"] {
             let mut too_big = std::io::repeat(b' ').take(MAX_BODY + 1);
-            let (reply, _) = route(&tiny_http::Method::Post, url, &mut too_big, &pairing, &sync);
+            let (reply, _) = route(
+                &tiny_http::Method::Post,
+                url,
+                &mut too_big,
+                &pairing,
+                &sync,
+                "127.0.0.1",
+            );
             assert_eq!(reply.status_code().0, 413, "{url}");
         }
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_lockout_belongs_to_one_source_address() {
+        let dir = pairing_dir("pairing-per-source");
+        let pairing = std::sync::Arc::new(Mutex::new(load_or_init_state(
+            dir.join("paired-devices.json"),
+        )));
+        let code = pairing.lock().unwrap().code.clone();
+        let wrong = format!(
+            r#"{{"code":"{}"}}"#,
+            if code == "000000" { "111111" } else { "000000" }
+        );
+        for _ in 0..MAX_FAILED_ATTEMPTS {
+            let _ = handle_pair(&pairing, &wrong, "10.0.0.1");
+        }
+        {
+            let guard = pairing.lock().unwrap();
+            let now = now_secs();
+            assert!(guard.lockout.is_locked("10.0.0.1", now));
+            assert!(!guard.lockout.is_locked("10.0.0.2", now));
+        }
+        // The other source can still pair while the noisy one stays locked.
+        let good = format!(r#"{{"code":"{code}"}}"#);
+        let _ = handle_pair(&pairing, &good, "10.0.0.2");
+        let guard = pairing.lock().unwrap();
+        assert_eq!(guard.devices.len(), 1);
+        assert!(guard.lockout.is_locked("10.0.0.1", now_secs()));
+        drop(guard);
         let _ = fs::remove_dir_all(&dir);
     }
 
@@ -589,8 +676,7 @@ mod tests {
             devices_file: dir.join("paired-devices.json"),
             released: HashMap::new(),
             released_file: dir.join("released-devices.json"),
-            failed_attempts: 0,
-            locked_until: 0,
+            lockout: Lockout::default(),
             lockout_file: dir.join("pairing-lockout.json"),
         })
     }
@@ -793,8 +879,11 @@ mod tests {
         let code = s.lock().unwrap().code.clone();
         let body = format!(r#"{{"code":"{code}","device_name":"Pixel"}}"#);
         let mut reply = String::new();
-        std::io::Read::read_to_string(&mut handle_pair(&s, &body).into_reader(), &mut reply)
-            .unwrap();
+        std::io::Read::read_to_string(
+            &mut handle_pair(&s, &body, "127.0.0.1").into_reader(),
+            &mut reply,
+        )
+        .unwrap();
         let reply: serde_json::Value = serde_json::from_str(&reply).unwrap();
         let sent = reply["release_code"].as_str().unwrap();
         assert_eq!(sent.len(), 32);
@@ -817,13 +906,13 @@ mod tests {
         let s = std::sync::Arc::new(Mutex::new(load_or_init_state(f.clone())));
         s.lock().unwrap().code = "123456".into(); // real code; the attempts below never match it
         for _ in 0..MAX_FAILED_ATTEMPTS {
-            handle_pair(&s, r#"{"code":"000000"}"#);
+            handle_pair(&s, r#"{"code":"000000"}"#, "127.0.0.1");
         }
-        assert!(s.lock().unwrap().locked_until > now_secs());
+        assert!(s.lock().unwrap().lockout.is_locked("127.0.0.1", now_secs()));
         // Restart: a fresh state built from the same files must still be locked.
         let reloaded = load_or_init_state(f);
         assert!(
-            reloaded.locked_until > now_secs(),
+            reloaded.lockout.is_locked("127.0.0.1", now_secs()),
             "lockout reset on restart"
         );
         let _ = fs::remove_dir_all(&dir);
@@ -835,11 +924,10 @@ mod tests {
         let f = dir.join("paired-devices.json");
         let s = std::sync::Arc::new(Mutex::new(load_or_init_state(f.clone())));
         let code = s.lock().unwrap().code.clone();
-        handle_pair(&s, r#"{"code":"nope"}"#); // one wrong guess, persisted as 1
-        handle_pair(&s, &format!(r#"{{"code":"{code}"}}"#)); // success resets it
+        handle_pair(&s, r#"{"code":"nope"}"#, "127.0.0.1"); // one wrong guess, persisted
+        handle_pair(&s, &format!(r#"{{"code":"{code}"}}"#), "127.0.0.1"); // success clears it
         let reloaded = load_or_init_state(f);
-        assert_eq!(reloaded.failed_attempts, 0);
-        assert_eq!(reloaded.locked_until, 0);
+        assert!(reloaded.lockout.sources.is_empty());
         let _ = fs::remove_dir_all(&dir);
     }
 }
