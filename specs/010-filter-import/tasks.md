@@ -38,7 +38,7 @@
 - [x] T012 [US1] Ubah `RulesResponse` di `desktop-dashboard/src-tauri/src/sync.rs` memakai hasil efektif terurut dan unik.
 - [x] T013 [US1] Tambah uji Rust di `desktop-dashboard/src-tauri/src/sync.rs`: gabung, dedupe, langganan nonaktif, dan baris `@@` tidak membuka domain.
 - [x] T014 [US1] Tambah form impor dan daftar langganan di `desktop-dashboard/index.html` dan `desktop-dashboard/src/main.ts`.
-- [ ] T015 [US1] Uji manual emulator: impor, aktifkan, buka domain, nonaktifkan, buka lagi.
+- [x] T015 [US1] Uji manual emulator: impor, aktifkan, buka domain, nonaktifkan, buka lagi.
 
 ## Phase 4: User Story 2 - Laporan tanpa pelemahan (P2)
 

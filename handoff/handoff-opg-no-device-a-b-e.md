@@ -127,4 +127,9 @@ user-facing ones:
 - Benchmarks: 206k AdGuard rules parse in 65-71 ms, 137-199 ns per lookup,
   4.8 MB blocked payload; the 200k matcher test stays ignored by default.
 - Verified: opg-core 208 tests, dashboard 100 tests, clippy, `tsc`/`vite`,
-  and Android JVM unit tests. Only T015 (manual emulator) remains blocked.
+  and Android JVM unit tests.
+- T015 manual emulator test passed on 2026-12-17 with AVD `opg_root_api36`.
+  The agent paired over LAN and the VPN web filter was active. With
+  `||example.org^` enabled, Chrome showed `DNS_PROBE_FINISHED_NXDOMAIN`;
+  after disabling it, the page loaded. The test subscriptions were removed
+  afterwards and the manual `example.com` block was restored.
