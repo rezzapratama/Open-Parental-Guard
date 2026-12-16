@@ -102,7 +102,7 @@
 - [x] T024 Pindai rahasia di `docs/branding/pagari-saja/`
 - [x] T025 Commit aset final sebagai `85df3f3`
 - [x] T026 Bersihkan file non-final dan buat cadangan `pagari-saja-backup-2026-12-15.tar.gz`
-- [ ] T027 Push commit `85df3f3`
+- [ ] T027 Push branch/PR berisi aset web (jangan pakai hash tetap)
 - [ ] T028 Unggah aset web ke root situs
 - [ ] T029 Jalankan `quickstart.md` di lingkungan nyata
 

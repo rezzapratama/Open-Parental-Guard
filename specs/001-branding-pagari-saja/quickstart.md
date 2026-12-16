@@ -28,7 +28,7 @@
 ## Verifikasi ulang
 
 ```bash
-python3 /Users/mac/.config/opencode/skills/logo-design/scripts/svg_audit.py docs/branding/pagari-saja/color/pagari-saja-symbol-taman.svg
+python3 scripts/svg_audit.py docs/branding/pagari-saja/color/pagari-saja-symbol-taman.svg
 ```
 
 Gunakan audit SVG dari skill `logo-design` bila simbol diubah.
