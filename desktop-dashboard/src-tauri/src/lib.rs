@@ -8,13 +8,14 @@ mod sync;
 use lock::{DashboardLock, LockStatus};
 use opg_core::policy::model::DowntimeSchedule;
 use opg_core::webfilter::catalog::{AppCatalogEntry, AppSelection};
+use opg_core::webfilter::filterlist::FilterSubscription;
 use pairing::{PairedDevice, SharedPairingState};
 use serde::Serialize;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use sync::{
-    CallRules, Capabilities, Comms, DeviceStatus, DomainEntry, GeofenceEvent, KeywordAlert,
-    NotificationEntry, SharedSyncState, SosAlert, WeeklyUsage, Zone,
+    CallRules, Capabilities, Comms, DeviceStatus, DomainEntry, FilterPreview, GeofenceEvent,
+    KeywordAlert, NotificationEntry, SharedSyncState, SosAlert, WeeklyUsage, Zone,
 };
 use tauri::Manager;
 use tauri_plugin_notification::NotificationExt;
@@ -146,6 +147,52 @@ fn set_blocked_domains(
     state: tauri::State<Arc<SharedSyncState>>,
 ) -> Result<(), String> {
     state.lock().unwrap().set_blocked_domains(domains)
+}
+
+#[tauri::command]
+fn preview_filter_import(
+    path: String,
+    state: tauri::State<Arc<SharedSyncState>>,
+) -> Result<FilterPreview, String> {
+    state.lock().unwrap().preview_filter_import(&path)
+}
+
+#[tauri::command]
+fn apply_filter_import(
+    path: String,
+    name: String,
+    replace: bool,
+    state: tauri::State<Arc<SharedSyncState>>,
+) -> Result<FilterSubscription, String> {
+    state
+        .lock()
+        .unwrap()
+        .apply_filter_import(&path, &name, replace)
+}
+
+#[tauri::command]
+fn list_filter_subscriptions(state: tauri::State<Arc<SharedSyncState>>) -> Vec<FilterSubscription> {
+    state.lock().unwrap().filter_subscriptions.clone()
+}
+
+#[tauri::command]
+fn set_filter_subscription_enabled(
+    id: String,
+    enabled: bool,
+    state: tauri::State<Arc<SharedSyncState>>,
+) -> Result<(), String> {
+    state
+        .lock()
+        .unwrap()
+        .set_filter_subscription_enabled(&id, enabled)
+}
+
+#[tauri::command]
+fn delete_filter_subscription(
+    id: String,
+    state: tauri::State<Arc<SharedSyncState>>,
+) -> Result<(), String> {
+    state.lock().unwrap().delete_filter_subscription(&id)
 }
 
 #[tauri::command]
@@ -509,6 +556,11 @@ fn commands<R: tauri::Runtime>(invoke: tauri::ipc::Invoke<R>) -> bool {
         set_app_selection,
         export_app_catalog,
         import_app_catalog,
+        preview_filter_import,
+        apply_filter_import,
+        list_filter_subscriptions,
+        set_filter_subscription_enabled,
+        delete_filter_subscription,
         get_keywords,
         set_keywords,
         get_keyword_alerts,

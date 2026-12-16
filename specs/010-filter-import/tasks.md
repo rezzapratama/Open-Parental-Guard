@@ -32,11 +32,11 @@
 **Goal**: Berkas diterima, disimpan, dan domainnya masuk `/rules`.
 **Independent Test**: Impor `||example.com^`, aktifkan, periksa payload dan emulator.
 
-- [ ] T009 [US1] Implementasikan penyimpanan atomik `filter-<id>.json` dan pemuatan semua langganan di `desktop-dashboard/src-tauri/src/lib.rs`.
-- [ ] T010 [US1] Tambah perintah `preview_filter_import` dan `apply_filter_import` di `desktop-dashboard/src-tauri/src/lib.rs`.
-- [ ] T011 [US1] Tambah komputasi `EffectiveDomainSet` di `desktop-dashboard/src-tauri/src/sync.rs`: gabung manual, katalog, dan langganan aktif.
-- [ ] T012 [US1] Ubah `RulesResponse` di `desktop-dashboard/src-tauri/src/sync.rs` memakai hasil efektif terurut dan unik.
-- [ ] T013 [US1] Tambah uji Rust di `desktop-dashboard/src-tauri/src/sync.rs`: gabung, dedupe, langganan nonaktif, dan baris `@@` tidak membuka domain.
+- [x] T009 [US1] Implementasikan penyimpanan atomik `filter-<id>.json` dan pemuatan semua langganan di `desktop-dashboard/src-tauri/src/lib.rs`.
+- [x] T010 [US1] Tambah perintah `preview_filter_import` dan `apply_filter_import` di `desktop-dashboard/src-tauri/src/lib.rs`.
+- [x] T011 [US1] Tambah komputasi `EffectiveDomainSet` di `desktop-dashboard/src-tauri/src/sync.rs`: gabung manual, katalog, dan langganan aktif.
+- [x] T012 [US1] Ubah `RulesResponse` di `desktop-dashboard/src-tauri/src/sync.rs` memakai hasil efektif terurut dan unik.
+- [x] T013 [US1] Tambah uji Rust di `desktop-dashboard/src-tauri/src/sync.rs`: gabung, dedupe, langganan nonaktif, dan baris `@@` tidak membuka domain.
 - [ ] T014 [US1] Tambah form impor dan daftar langganan di `desktop-dashboard/index.html` dan `desktop-dashboard/src/main.ts`.
 - [ ] T015 [US1] Uji manual emulator: impor, aktifkan, buka domain, nonaktifkan, buka lagi.
 

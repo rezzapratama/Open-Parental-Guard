@@ -38,7 +38,7 @@ pub struct SkippedCounts {
 pub struct ImportSample {
     pub line: u32,
     pub reason: String,
-    pub text: String,
+    pub excerpt: String,
 }
 ```
 

@@ -1,6 +1,7 @@
 use crate::pairing::SharedPairingState;
 use opg_core::policy::model::{DowntimeSchedule, EnforcementFailure};
 use opg_core::webfilter::catalog::{AppCatalog, AppCatalogEntry, AppSelection};
+use opg_core::webfilter::filterlist::{self, FilterSubscription, ImportReport};
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
 use std::fs;
@@ -479,12 +480,124 @@ impl StateStore {
         self.bad.remove(name);
         Ok(())
     }
+
+    /// Reads one stored source without marking it bad; `None` means missing or
+    /// unreadable.
+    fn load_opt<T: serde::de::DeserializeOwned>(&self, name: &str) -> Option<T> {
+        let payload = self.records.get(&self.id_for(name))?;
+        let value = serde_json::from_str::<serde_json::Value>(payload).ok()?;
+        serde_json::from_value(value.get("opg_state_v1")?.clone()).ok()
+    }
+
+    /// Names of chunk records for one filter subscription.
+    fn filter_chunk_names(&self, id: &str) -> Vec<String> {
+        let prefix = format!("filter-{id}.d");
+        let mut names: Vec<String> = self
+            .records
+            .keys()
+            .filter_map(|record| record.strip_prefix(STATE_PREFIX))
+            .filter(|name| name.starts_with(&prefix))
+            .map(str::to_string)
+            .collect();
+        names.sort();
+        names
+    }
+
+    /// Names of stored filter subscriptions, sorted.
+    fn filter_names(&self) -> Vec<String> {
+        let mut names: Vec<String> = self
+            .records
+            .keys()
+            .filter_map(|id| id.strip_prefix(STATE_PREFIX))
+            .filter(|name| {
+                name.starts_with("filter-") && name.ends_with(".json") && !name.contains(".d")
+            })
+            .map(str::to_string)
+            .collect();
+        names.sort();
+        names
+    }
+
+    /// Deletes one stored source and its in-memory copy.
+    fn delete(&mut self, name: &str) -> Result<(), String> {
+        let id = self.id_for(name);
+        if let Some(storage) = &self.storage {
+            storage.delete(id.clone()).map_err(|e| e.to_string())?;
+        }
+        self.records.remove(&id);
+        self.bad.remove(name);
+        Ok(())
+    }
 }
 
 impl Default for StateStore {
     fn default() -> Self {
         Self::disabled()
     }
+}
+
+/// Ringkasan pratinjau impor filter.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct FilterPreview {
+    pub hash: String,
+    pub size: usize,
+    pub blocked: usize,
+    pub duplicate_of: Option<String>,
+    pub report: ImportReport,
+}
+
+/// Metadata langganan; domain disimpan terpisah per potongan agar tiap
+/// record tetap di bawah batas 64 KiB penyimpanan.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+struct FilterMeta {
+    id: String,
+    version: u32,
+    name: String,
+    source_label: String,
+    imported_at_ms: u64,
+    hash: String,
+    enabled: bool,
+    report: ImportReport,
+    generation: u64,
+    chunks: u32,
+}
+
+impl FilterMeta {
+    fn into_subscription(self, blocked: Vec<String>) -> FilterSubscription {
+        FilterSubscription {
+            id: self.id,
+            version: self.version,
+            name: self.name,
+            source_label: self.source_label,
+            imported_at_ms: self.imported_at_ms,
+            hash: self.hash,
+            enabled: self.enabled,
+            blocked,
+            report: self.report,
+        }
+    }
+}
+
+/// Domain per potongan. Domain maksimal 253 karakter, jadi 200 domain
+/// tetap di bawah 64 KiB payload.
+const FILTER_CHUNK_DOMAINS: usize = 200;
+
+fn filter_meta_name(id: &str) -> String {
+    format!("filter-{id}.json")
+}
+
+fn filter_chunk_name(id: &str, generation: u64, index: u32) -> String {
+    format!("filter-{id}.d{generation}.{index}.json")
+}
+
+/// ID berikutnya untuk langganan filter, mis. `flt_03`.
+fn next_filter_id(subscriptions: &[FilterSubscription]) -> String {
+    let last = subscriptions
+        .iter()
+        .filter_map(|s| s.id.strip_prefix("flt_")?.parse::<u32>().ok())
+        .max()
+        .unwrap_or(0);
+    format!("flt_{:02}", last + 1)
 }
 
 #[derive(Default)]
@@ -496,6 +609,8 @@ pub struct SyncState {
     pub custom_apps: Vec<AppCatalogEntry>,
     /// Aplikasi dan kategori yang dipilih untuk diblokir.
     pub app_selection: AppSelection,
+    /// Berkas filter yang diimpor, satu record per langganan.
+    pub filter_subscriptions: Vec<FilterSubscription>,
     /// Package -> allowed minutes of foreground use per day.
     pub time_limits: HashMap<String, u64>,
     /// Last-known status per device, keyed by pairing token. Not persisted:
@@ -615,6 +730,199 @@ impl SyncState {
         let mut entries = self.custom_apps.clone();
         entries.retain(|e| e.id != id);
         self.set_custom_apps(entries)
+    }
+
+    /// Domain efektif: blokir manual, katalog terpilih, dan langganan aktif.
+    /// Hasil terurut dan unik; tidak ada langganan yang dapat menghapus domain.
+    pub fn effective_domains(&self) -> Result<Vec<String>, String> {
+        let mut domains = self.blocked_domains.clone();
+        domains.extend(self.catalog()?.expand(&self.app_selection));
+        for subscription in &self.filter_subscriptions {
+            if subscription.enabled {
+                domains.extend(subscription.blocked.iter().cloned());
+            }
+        }
+        domains.sort();
+        domains.dedup();
+        if domains.len() > filterlist::MAX_EFFECTIVE_DOMAINS {
+            return Err("too many effective domains".into());
+        }
+        Ok(domains)
+    }
+
+    /// Muat metadata dan potongan domain. Record rusak ditandai dan dilewati.
+    fn load_filters(&mut self) {
+        for name in self.store.filter_names() {
+            let Some(meta) = self.store.load_opt::<FilterMeta>(&name) else {
+                self.store.bad.insert(name);
+                continue;
+            };
+            let mut blocked = Vec::new();
+            let mut complete = true;
+            for index in 0..meta.chunks {
+                let chunk = filter_chunk_name(&meta.id, meta.generation, index);
+                match self.store.load_opt::<Vec<String>>(&chunk) {
+                    Some(domains) => blocked.extend(domains),
+                    None => {
+                        complete = false;
+                        break;
+                    }
+                }
+            }
+            if !complete {
+                self.store.bad.insert(name);
+                continue;
+            }
+            self.filter_subscriptions
+                .push(meta.into_subscription(blocked));
+        }
+    }
+
+    /// Tulis potongan generasi baru, lalu metadata, lalu hapus generasi lama.
+    fn save_filter(&mut self, subscription: &FilterSubscription) -> Result<(), String> {
+        let meta_name = filter_meta_name(&subscription.id);
+        let generation = self
+            .store
+            .load_opt::<FilterMeta>(&meta_name)
+            .map(|meta| meta.generation + 1)
+            .unwrap_or(1);
+        let chunks: Vec<&[String]> = subscription.blocked.chunks(FILTER_CHUNK_DOMAINS).collect();
+        for (index, chunk) in chunks.iter().enumerate() {
+            let index = u32::try_from(index).map_err(|_| "too many filter chunks")?;
+            self.store.save(
+                &filter_chunk_name(&subscription.id, generation, index),
+                chunk,
+            )?;
+        }
+        self.store.save(
+            &meta_name,
+            &FilterMeta {
+                id: subscription.id.clone(),
+                version: subscription.version,
+                name: subscription.name.clone(),
+                source_label: subscription.source_label.clone(),
+                imported_at_ms: subscription.imported_at_ms,
+                hash: subscription.hash.clone(),
+                enabled: subscription.enabled,
+                report: subscription.report.clone(),
+                generation,
+                chunks: u32::try_from(chunks.len()).map_err(|_| "too many filter chunks")?,
+            },
+        )?;
+        let current = format!("filter-{}.d{generation}.", subscription.id);
+        for name in self.store.filter_chunk_names(&subscription.id) {
+            if !name.starts_with(&current) {
+                self.store.delete(&name)?;
+            }
+        }
+        Ok(())
+    }
+
+    /// Hapus metadata dan semua potongannya.
+    fn delete_filter(&mut self, id: &str) -> Result<(), String> {
+        for name in self.store.filter_chunk_names(id) {
+            self.store.delete(&name)?;
+        }
+        self.store.delete(&filter_meta_name(id))
+    }
+
+    /// Ringkasan berkas filter tanpa menyimpan apa pun.
+    pub fn preview_filter_import(&self, path: &str) -> Result<FilterPreview, String> {
+        let input = fs::read(path).map_err(|e| format!("could not read filter file: {e}"))?;
+        let parsed = filterlist::parse_filter(&input).map_err(|e| e.to_string())?;
+        let hash = filterlist::content_hash(&input);
+        Ok(FilterPreview {
+            duplicate_of: filterlist::find_by_hash(&self.filter_subscriptions, &hash)
+                .map(|s| s.id.clone()),
+            hash,
+            size: input.len(),
+            blocked: parsed.blocked.len(),
+            report: parsed.report,
+        })
+    }
+
+    /// Simpan hasil impor. Hash yang sama ditolak kecuali `replace`.
+    pub fn apply_filter_import(
+        &mut self,
+        path: &str,
+        name: &str,
+        replace: bool,
+    ) -> Result<FilterSubscription, String> {
+        let name = name.trim();
+        if name.is_empty() || name.chars().count() > 64 {
+            return Err("filter name must be 1-64 characters".into());
+        }
+        let input = fs::read(path).map_err(|e| format!("could not read filter file: {e}"))?;
+        let parsed = filterlist::parse_filter(&input).map_err(|e| e.to_string())?;
+        let hash = filterlist::content_hash(&input);
+        let existing = filterlist::find_by_hash(&self.filter_subscriptions, &hash);
+
+        let (id, enabled) = match existing {
+            Some(subscription) if !replace => {
+                return Err(format!(
+                    "this filter is already imported as {}",
+                    subscription.id
+                ));
+            }
+            Some(subscription) => (subscription.id.clone(), subscription.enabled),
+            None => {
+                if self.filter_subscriptions.len() >= filterlist::MAX_SUBSCRIPTIONS {
+                    return Err("at most 8 filter subscriptions".into());
+                }
+                (next_filter_id(&self.filter_subscriptions), true)
+            }
+        };
+
+        let source_label = Path::new(path)
+            .file_name()
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_else(|| path.to_string());
+        let subscription = FilterSubscription {
+            id: id.clone(),
+            version: filterlist::SCHEMA_VERSION,
+            name: name.to_string(),
+            source_label,
+            imported_at_ms: now_ms(),
+            hash,
+            enabled,
+            blocked: parsed.blocked,
+            report: parsed.report,
+        };
+        self.save_filter(&subscription)?;
+        self.filter_subscriptions.retain(|s| s.id != id);
+        self.filter_subscriptions.push(subscription.clone());
+        self.filter_subscriptions.sort_by(|a, b| a.id.cmp(&b.id));
+        Ok(subscription)
+    }
+
+    /// Aktifkan atau nonaktifkan satu langganan.
+    pub fn set_filter_subscription_enabled(
+        &mut self,
+        id: &str,
+        enabled: bool,
+    ) -> Result<(), String> {
+        let mut subscription = self
+            .filter_subscriptions
+            .iter()
+            .find(|s| s.id == id)
+            .cloned()
+            .ok_or("filter subscription not found")?;
+        subscription.enabled = enabled;
+        self.save_filter(&subscription)?;
+        if let Some(slot) = self.filter_subscriptions.iter_mut().find(|s| s.id == id) {
+            *slot = subscription;
+        }
+        Ok(())
+    }
+
+    /// Hapus satu langganan. Tidak ada langganan dengan ID itu berarti sukses.
+    pub fn delete_filter_subscription(&mut self, id: &str) -> Result<(), String> {
+        if !self.filter_subscriptions.iter().any(|s| s.id == id) {
+            return Ok(());
+        }
+        self.delete_filter(id)?;
+        self.filter_subscriptions.retain(|s| s.id != id);
+        Ok(())
     }
 
     pub fn export_app_catalog(&self) -> Result<String, String> {
@@ -1225,6 +1533,7 @@ impl SyncState {
         self.blocked_domains = self.store.load_rules("blocked-domains.json");
         self.custom_apps = self.store.load_rules("custom-apps.json");
         self.app_selection = self.store.load_rules("app-selection.json");
+        self.load_filters();
         self.time_limits = self.store.load_rules("time-limits.json");
         self.weekly_usage = self.store.load("weekly-usage.json").0;
         self.zones = self.store.load("zones.json").0;
@@ -1456,10 +1765,7 @@ pub fn handle_rules(sync: &SharedSyncState) -> tiny_http::Response<std::io::Curs
 }
 
 fn try_rules_json(s: &SyncState) -> Result<String, String> {
-    let mut blocked_domains = s.blocked_domains.clone();
-    blocked_domains.extend(s.catalog()?.expand(&s.app_selection));
-    blocked_domains.sort();
-    blocked_domains.dedup();
+    let blocked_domains = s.effective_domains()?;
     serde_json::to_string(&RulesResponse {
         blocked_packages: s.blocked_packages.clone(),
         time_limits: s.time_limits.clone(),
@@ -1775,6 +2081,78 @@ mod tests {
         assert!(opg_core::policy::parse::parse_rules_json(&rules).is_ok());
         s.set_blocked_domains(vec!["tiktok.com".into()]).unwrap();
         assert_eq!(rules_json(&s).matches("\"tiktok.com\"").count(), 1);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn filter_subscriptions_persist_and_delete_is_idempotent() {
+        let (mut s, dir) = fresh_state("filter-subscriptions");
+        let path = dir.join("list.txt");
+        fs::write(&path, "||ads.example^\n@@||allow.example^\n").unwrap();
+        let path = path.to_str().unwrap();
+        let sub = s.apply_filter_import(path, "Daftar", false).unwrap();
+        assert_eq!(sub.report.skipped.exception, 1);
+        assert!(s.apply_filter_import(path, "Daftar", false).is_err());
+        let replaced = s.apply_filter_import(path, "Daftar baru", true).unwrap();
+        assert_eq!(replaced.id, sub.id);
+        let mut reloaded = load_or_init(&dir);
+        assert_eq!(reloaded.filter_subscriptions.len(), 1);
+        reloaded.delete_filter_subscription(&sub.id).unwrap();
+        reloaded.delete_filter_subscription(&sub.id).unwrap();
+        assert!(reloaded.filter_subscriptions.is_empty());
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn effective_domains_merge_only_active_subscriptions() {
+        let (mut s, dir) = fresh_state("effective-domains");
+        s.set_blocked_domains(vec!["manual.example".into()])
+            .unwrap();
+        let path = dir.join("a.txt");
+        fs::write(&path, "||ads.example^\n||manual.example^\n").unwrap();
+        let sub = s
+            .apply_filter_import(path.to_str().unwrap(), "A", false)
+            .unwrap();
+        let domains = s.effective_domains().unwrap();
+        assert_eq!(domains.iter().filter(|d| *d == "manual.example").count(), 1);
+        assert!(domains.contains(&"ads.example".to_string()));
+        s.set_filter_subscription_enabled(&sub.id, false).unwrap();
+        assert!(
+            !s.effective_domains()
+                .unwrap()
+                .contains(&"ads.example".to_string())
+        );
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn exception_lines_never_open_domains() {
+        let (mut s, dir) = fresh_state("filter-exception");
+        let path = dir.join("only-exception.txt");
+        fs::write(&path, "@@||allow.example^\n").unwrap();
+        let sub = s
+            .apply_filter_import(path.to_str().unwrap(), "Pengecualian", false)
+            .unwrap();
+        assert!(sub.blocked.is_empty());
+        assert!(
+            !s.effective_domains()
+                .unwrap()
+                .contains(&"allow.example".to_string())
+        );
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn one_corrupt_filter_record_leaves_the_others() {
+        let (mut s, dir) = fresh_state("filter-corrupt");
+        let path = dir.join("good.txt");
+        fs::write(&path, "||good.example^\n").unwrap();
+        s.apply_filter_import(path.to_str().unwrap(), "Bagus", false)
+            .unwrap();
+        s.store.save("filter-bad.json", &"bukan langganan").unwrap();
+        let reloaded = load_or_init(&dir);
+        assert_eq!(reloaded.filter_subscriptions.len(), 1);
+        assert_eq!(reloaded.filter_subscriptions[0].name, "Bagus");
         let _ = fs::remove_dir_all(&dir);
     }
 

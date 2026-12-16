@@ -83,7 +83,7 @@ impl SkippedCounts {
 pub struct ImportSample {
     pub line: u32,
     pub reason: String,
-    pub text: String,
+    pub excerpt: String,
 }
 
 /// Kesalahan impor atau penyimpanan langganan.
@@ -118,6 +118,12 @@ pub const MAX_DOMAINS_PER_SUBSCRIPTION: usize = 250_000;
 
 /// Contoh baris maksimum per laporan.
 pub const MAX_SAMPLES: usize = 20;
+
+/// Langganan filter maksimum.
+pub const MAX_SUBSCRIPTIONS: usize = 8;
+
+/// Domain efektif maksimum setelah gabungan.
+pub const MAX_EFFECTIVE_DOMAINS: usize = 300_000;
 
 /// Alasan baris tidak dipakai.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -267,7 +273,7 @@ pub fn parse_filter(input: &[u8]) -> Result<ParsedFilter, FilterListError> {
                     parsed.report.samples.push(ImportSample {
                         line: u32::try_from(index + 1).unwrap_or(u32::MAX),
                         reason: reason.as_str().to_string(),
-                        text: sample_text(raw),
+                        excerpt: sample_text(raw),
                     });
                 }
             }
@@ -341,7 +347,7 @@ mod tests {
                 samples: vec![ImportSample {
                     line: 2,
                     reason: "exception".into(),
-                    text: "@@||example.com^".into(),
+                    excerpt: "@@||example.com^".into(),
                 }],
             },
         }
@@ -486,7 +492,7 @@ mod tests {
         let parsed = parse_filter(input.as_bytes()).expect("parse");
         assert_eq!(parsed.report.skipped.exception, 25);
         assert_eq!(parsed.report.samples.len(), MAX_SAMPLES);
-        assert!(parsed.report.samples[0].text.chars().count() <= 201);
+        assert!(parsed.report.samples[0].excerpt.chars().count() <= 201);
     }
 
     #[test]
