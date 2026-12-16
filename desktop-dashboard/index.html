@@ -187,7 +187,17 @@
       <ul id="geofence-events-list"></ul>
 
       <h2>Web history</h2>
+      <p><button id="domain-history-clear">Clear all web history</button></p>
       <ul id="domain-history-list"></ul>
+
+      <h2>Backup</h2>
+      <p>
+        <input id="backup-path" placeholder="file path (e.g. ~/pagari-backup.opg)" size="36" aria-label="Backup file path" />
+        <input id="backup-passphrase" type="password" placeholder="backup passphrase" autocomplete="off" aria-label="Backup passphrase" />
+        <button id="backup-export">Export</button>
+        <button id="backup-import">Import</button>
+        <span id="backup-status"></span>
+      </p>
 
       <h2>Notifications</h2>
       <ul id="notification-list"></ul>
