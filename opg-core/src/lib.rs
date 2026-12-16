@@ -8,6 +8,7 @@ uniffi::setup_scaffolding!();
 mod crypto;
 pub mod events;
 pub mod location;
+pub mod media;
 mod pairing;
 pub mod policy;
 mod session;
