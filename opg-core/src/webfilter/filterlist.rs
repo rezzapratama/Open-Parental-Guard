@@ -2,6 +2,8 @@
 //!
 //! Parser, batas, dan kompilasi domain efektif ditambahkan pada task berikutnya.
 
+use std::collections::HashSet;
+
 use serde::{Deserialize, Serialize};
 
 /// Versi skema berkas `filter-<id>.json`.
@@ -96,6 +98,8 @@ pub enum FilterListError {
     TooManySubscriptions,
     #[error("versi langganan tidak dikenal")]
     InvalidVersion,
+    #[error("berkas filter bukan UTF-8 valid")]
+    InvalidEncoding,
 }
 
 fn is_zero(value: &u32) -> bool {
@@ -104,6 +108,15 @@ fn is_zero(value: &u32) -> bool {
 
 /// Panjang maksimum satu baris, dalam karakter.
 pub const MAX_LINE_CHARS: usize = 4_096;
+
+/// Ukuran maksimum satu berkas filter.
+pub const MAX_FILE_BYTES: usize = 8 * 1024 * 1024;
+
+/// Domain blokir maksimum per langganan.
+pub const MAX_DOMAINS_PER_SUBSCRIPTION: usize = 250_000;
+
+/// Contoh baris maksimum per laporan.
+pub const MAX_SAMPLES: usize = 20;
 
 /// Alasan baris tidak dipakai.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -118,6 +131,24 @@ pub enum SkipReason {
     InvalidDomain,
     TooLong,
     Other,
+}
+
+impl SkipReason {
+    /// Nama alasan yang dipakai di laporan.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            SkipReason::Exception => "exception",
+            SkipReason::Cosmetic => "cosmetic",
+            SkipReason::Regex => "regex",
+            SkipReason::Wildcard => "wildcard",
+            SkipReason::Options => "options",
+            SkipReason::Path => "path",
+            SkipReason::IpRule => "ip_rule",
+            SkipReason::InvalidDomain => "invalid_domain",
+            SkipReason::TooLong => "too_long",
+            SkipReason::Other => "other",
+        }
+    }
 }
 
 /// Hasil parsing satu baris berkas filter.
@@ -196,6 +227,71 @@ fn hosts_domain(line: &str) -> Option<&str> {
     let rest = line[first.len()..].trim_start();
     let domain = rest.split('#').next().unwrap_or_default().trim();
     (!domain.is_empty()).then_some(domain)
+}
+
+/// Hasil parsing satu berkas filter sebelum disimpan.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct ParsedFilter {
+    /// Domain unik dalam urutan kemunculan pertama.
+    pub blocked: Vec<String>,
+    pub report: ImportReport,
+}
+
+/// Parse seluruh berkas filter dan tegakkan batas ukuran serta jumlah domain.
+///
+/// Baris yang tidak didukung dihitung dan dicontohkan di laporan. Berkas yang
+/// melewati batas ditolak penuh, tanpa hasil sebagian.
+pub fn parse_filter(input: &[u8]) -> Result<ParsedFilter, FilterListError> {
+    if input.len() > MAX_FILE_BYTES {
+        return Err(FilterListError::TooLarge);
+    }
+    let text = std::str::from_utf8(input).map_err(|_| FilterListError::InvalidEncoding)?;
+
+    let mut parsed = ParsedFilter::default();
+    let mut seen = HashSet::new();
+    for (index, raw) in text.lines().enumerate() {
+        match parse_line(raw) {
+            LineOutcome::Comment => {}
+            LineOutcome::Block(domain) => {
+                parsed.report.total_lines = parsed.report.total_lines.saturating_add(1);
+                parsed.report.accepted_block = parsed.report.accepted_block.saturating_add(1);
+                if seen.insert(domain.clone()) {
+                    parsed.blocked.push(domain);
+                }
+            }
+            LineOutcome::Skip(reason) => {
+                parsed.report.total_lines = parsed.report.total_lines.saturating_add(1);
+                parsed.report.skipped.record(reason);
+                if parsed.report.samples.len() < MAX_SAMPLES {
+                    parsed.report.samples.push(ImportSample {
+                        line: u32::try_from(index + 1).unwrap_or(u32::MAX),
+                        reason: reason.as_str().to_string(),
+                        text: sample_text(raw),
+                    });
+                }
+            }
+        }
+    }
+    check_domain_count(parsed.blocked.len())?;
+    Ok(parsed)
+}
+
+/// Potong contoh baris agar laporan tidak membawa seluruh berkas.
+fn sample_text(raw: &str) -> String {
+    const MAX_SAMPLE_CHARS: usize = 200;
+    let mut text: String = raw.chars().take(MAX_SAMPLE_CHARS).collect();
+    if text.len() < raw.len() {
+        text.push('…');
+    }
+    text
+}
+
+/// Tolak daftar yang melewati batas domain per langganan.
+fn check_domain_count(count: usize) -> Result<(), FilterListError> {
+    if count > MAX_DOMAINS_PER_SUBSCRIPTION {
+        return Err(FilterListError::TooManyDomains);
+    }
+    Ok(())
 }
 
 #[cfg(test)]
@@ -319,6 +415,77 @@ mod tests {
         assert_eq!(
             parse_line(&format!("! {}", "a".repeat(MAX_LINE_CHARS))),
             LineOutcome::Comment
+        );
+    }
+
+    #[test]
+    fn parses_a_file_and_accounts_for_every_line() {
+        let input = b"! komentar\n||example.com^\n0.0.0.0 example.com\n@@||allow.com^\n||ads.com^$third-party\nexample.org\n";
+        let parsed = parse_filter(input).expect("parse");
+        assert_eq!(parsed.blocked, ["example.com", "example.org"]);
+        assert_eq!(parsed.report.total_lines, 5);
+        assert_eq!(parsed.report.accepted_block, 3);
+        assert_eq!(parsed.report.skipped.exception, 1);
+        assert_eq!(parsed.report.skipped.options, 1);
+        let skipped = parsed.report.skipped.exception
+            + parsed.report.skipped.cosmetic
+            + parsed.report.skipped.regex
+            + parsed.report.skipped.wildcard
+            + parsed.report.skipped.options
+            + parsed.report.skipped.path
+            + parsed.report.skipped.ip_rule
+            + parsed.report.skipped.invalid_domain
+            + parsed.report.skipped.too_long
+            + parsed.report.skipped.other;
+        assert_eq!(
+            parsed.report.total_lines,
+            parsed.report.accepted_block + skipped
+        );
+        assert_eq!(parsed.report.samples.len(), 2);
+        assert_eq!(parsed.report.samples[0].line, 4);
+        assert_eq!(parsed.report.samples[0].reason, "exception");
+    }
+
+    #[test]
+    fn duplicate_domains_are_stored_once_but_every_line_counts() {
+        let parsed = parse_filter(b"example.com\n||example.com^\n").expect("parse");
+        assert_eq!(parsed.blocked, ["example.com"]);
+        assert_eq!(parsed.report.accepted_block, 2);
+    }
+
+    #[test]
+    fn samples_are_capped_and_shortened() {
+        let mut input = String::new();
+        for _ in 0..25 {
+            input.push_str("@@||example.com^\n");
+        }
+        input.push_str(&format!("{}\n", "a".repeat(300)));
+        let parsed = parse_filter(input.as_bytes()).expect("parse");
+        assert_eq!(parsed.report.skipped.exception, 25);
+        assert_eq!(parsed.report.samples.len(), MAX_SAMPLES);
+        assert!(parsed.report.samples[0].text.chars().count() <= 201);
+    }
+
+    #[test]
+    fn file_limits_are_enforced() {
+        assert!(matches!(
+            parse_filter(&vec![b'a'; MAX_FILE_BYTES + 1]),
+            Err(FilterListError::TooLarge)
+        ));
+        let at_limit = parse_filter(&vec![b'a'; MAX_FILE_BYTES]).expect("batas tepat diterima");
+        assert_eq!(at_limit.report.skipped.too_long, 1);
+        assert!(matches!(
+            parse_filter(&[0xff]),
+            Err(FilterListError::InvalidEncoding)
+        ));
+    }
+
+    #[test]
+    fn domain_count_boundary() {
+        assert_eq!(check_domain_count(MAX_DOMAINS_PER_SUBSCRIPTION), Ok(()));
+        assert_eq!(
+            check_domain_count(MAX_DOMAINS_PER_SUBSCRIPTION + 1),
+            Err(FilterListError::TooManyDomains)
         );
     }
 
