@@ -79,6 +79,32 @@ impl Default for DetectThresholds {
     }
 }
 
+/// Kata kunci yang cocok, dipetakan ke kategori oleh kebijakan.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct KeywordMatch {
+    pub word: String,
+    pub category: ImageCategory,
+}
+
+/// Satu kejadian setelah bukti kata kunci dan gambar digabung.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, uniffi::Record)]
+pub struct DetectionEvent {
+    pub category: ImageCategory,
+    pub verdict: ImageVerdict,
+    pub score: Option<f32>,
+    pub keywords: Vec<String>,
+}
+
+impl DetectionEvent {
+    pub fn has_image(&self) -> bool {
+        self.score.is_some()
+    }
+
+    pub fn has_keyword(&self) -> bool {
+        !self.keywords.is_empty()
+    }
+}
+
 /// Provenance model yang dipakai shim, supaya laporan bisa menyebut asalnya.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq, uniffi::Record)]
 pub struct ModelInfo {
@@ -197,6 +223,46 @@ pub fn classify_images(
         .collect()
 }
 
+/// Gabungkan bukti per kategori, satu kejadian per kategori.
+///
+/// Kategori dengan verdict `Clear` dan tanpa kata kunci tidak dikembalikan.
+/// Kata kunci yang cocok menaikkan verdict ke `Flag`: kata itu sudah dipilih
+/// orang tua. Kata kunci kosong atau ganda diabaikan.
+pub fn merge_detections(
+    keywords: &[KeywordMatch],
+    findings: &[ImageFinding],
+) -> Vec<DetectionEvent> {
+    ImageCategory::ALL
+        .into_iter()
+        .filter_map(|category| {
+            let image = findings.iter().find(|f| f.category == category);
+            let mut words: Vec<String> = Vec::new();
+            for hit in keywords.iter().filter(|k| k.category == category) {
+                let word = hit.word.trim();
+                if !word.is_empty() && !words.iter().any(|w| w == word) {
+                    words.push(word.to_string());
+                }
+            }
+            let has_keyword = !words.is_empty();
+            let verdict = match image.map(|f| f.verdict) {
+                Some(ImageVerdict::Flag) => ImageVerdict::Flag,
+                _ if has_keyword => ImageVerdict::Flag,
+                Some(verdict) => verdict,
+                None => ImageVerdict::Clear,
+            };
+            if verdict == ImageVerdict::Clear {
+                return None;
+            }
+            Some(DetectionEvent {
+                category,
+                verdict,
+                score: image.map(|f| f.score),
+                keywords: words,
+            })
+        })
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -291,5 +357,93 @@ mod tests {
         assert_eq!(info.validate(), Err(DetectError::InvalidModel));
         info.name = "x\n".into();
         assert_eq!(info.validate(), Err(DetectError::InvalidModel));
+    }
+
+    fn finding(category: ImageCategory, score: f32) -> ImageFinding {
+        ImageFinding {
+            category,
+            score,
+            verdict: verdict_for(score, &DetectThresholds::default()).unwrap(),
+        }
+    }
+
+    fn keyword(word: &str, category: ImageCategory) -> KeywordMatch {
+        KeywordMatch {
+            word: word.into(),
+            category,
+        }
+    }
+
+    #[test]
+    fn tanpa_bukti_tidak_ada_kejadian() {
+        assert!(merge_detections(&[], &[]).is_empty());
+        let clear = ImageScores {
+            nsfw: 0.1,
+            violence: 0.1,
+            self_harm: 0.1,
+        };
+        let findings = classify_images(&clear, &DetectThresholds::default()).unwrap();
+        assert!(merge_detections(&[], &findings).is_empty());
+    }
+
+    #[test]
+    fn gambar_saja_melewati_yang_clear() {
+        let findings = vec![
+            finding(ImageCategory::Nsfw, 0.9),
+            finding(ImageCategory::Violence, 0.1),
+        ];
+        let events = merge_detections(&[], &findings);
+        assert_eq!(events.len(), 1);
+        assert_eq!(events[0].category, ImageCategory::Nsfw);
+        assert_eq!(events[0].verdict, ImageVerdict::Flag);
+        assert_eq!(events[0].score, Some(0.9));
+        assert!(events[0].has_image() && !events[0].has_keyword());
+    }
+
+    #[test]
+    fn kata_kunci_saja_menjadi_flag() {
+        let events = merge_detections(&[keyword("judi", ImageCategory::Nsfw)], &[]);
+        assert_eq!(events.len(), 1);
+        assert_eq!(events[0].verdict, ImageVerdict::Flag);
+        assert_eq!(events[0].score, None);
+        assert!(events[0].has_keyword() && !events[0].has_image());
+    }
+
+    #[test]
+    fn gabungan_menaikkan_review_ke_flag_dan_menghapus_duplikat() {
+        let findings = vec![finding(ImageCategory::Nsfw, 0.6)];
+        assert_eq!(findings[0].verdict, ImageVerdict::Review);
+        let words = [
+            keyword("judi", ImageCategory::Nsfw),
+            keyword("judi", ImageCategory::Nsfw),
+            keyword("  ", ImageCategory::Nsfw),
+        ];
+        let events = merge_detections(&words, &findings);
+        assert_eq!(events.len(), 1);
+        assert_eq!(events[0].verdict, ImageVerdict::Flag);
+        assert_eq!(events[0].keywords, vec!["judi".to_string()]);
+        assert_eq!(events[0].score, Some(0.6));
+        assert!(events[0].has_keyword() && events[0].has_image());
+    }
+
+    #[test]
+    fn urutan_kategori_tetap_dan_kata_kunci_terpisah() {
+        let words = [
+            keyword("darah", ImageCategory::Violence),
+            keyword("judi", ImageCategory::Nsfw),
+        ];
+        let events = merge_detections(&words, &[finding(ImageCategory::SelfHarm, 0.55)]);
+        let categories: Vec<_> = events.iter().map(|e| e.category).collect();
+        assert_eq!(
+            categories,
+            vec![
+                ImageCategory::Nsfw,
+                ImageCategory::Violence,
+                ImageCategory::SelfHarm
+            ]
+        );
+        assert_eq!(events[0].keywords, vec!["judi".to_string()]);
+        assert_eq!(events[1].keywords, vec!["darah".to_string()]);
+        assert_eq!(events[2].verdict, ImageVerdict::Review);
     }
 }
