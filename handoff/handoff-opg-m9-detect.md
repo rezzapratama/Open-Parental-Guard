@@ -2,7 +2,7 @@
 
 ## Status
 
-Connected and smoke-tested on the emulator. Model choice: Marqo NSFW 384
+Merged in #26 (`490fef6`). Connected and smoke-tested on the emulator. Model choice: Marqo NSFW 384
 (`marqo-nsfw-384.tflite`, Apache-2.0, 22.6 MB, SHA-256
 `16f4ff3d07f23b9f8a335e0dc813d329a63b4ff3c9b3e255fae4afc15be0620b`).
 LiteRT 1.4.2 is the Android runtime; newer releases need a newer Kotlin than
@@ -36,6 +36,9 @@ images is still unknown. The evaluation dataset was deleted afterward.
 - `opg-core`: 10 detect tests pass; clippy clean; the new file passes rustfmt.
 - Android: `ModelAssetTest` passes on the JVM (known SHA-256 values, exact
   lowercase match only).
+- Android: `testDebugUnitTest`, `assembleDebug` and `assembleDebugAndroidTest`
+  pass; `ImageClassifierTest` passes on the emulator (neutral image scores
+  below 0.5).
 
 ## Limits
 
