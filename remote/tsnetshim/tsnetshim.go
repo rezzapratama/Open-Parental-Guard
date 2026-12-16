@@ -9,17 +9,20 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log"
 	"net/http"
+	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"time"
 
-	"tailscale.com/tsnet"
+	"pagari/tsnetshim/internal/tsnetpatch"
 )
 
 // Node is one running tsnet instance.
 type Node struct {
-	srv  *tsnet.Server
+	srv  *tsnetpatch.Server
 	http *http.Client
 }
 
@@ -33,19 +36,46 @@ var (
 // authKey is consumed by tsnet and never logged. controlURL may be empty for
 // the Tailscale default or set to a Headscale server.
 func Start(dir, authKey, hostname, controlURL string) (int64, error) {
-	if strings.TrimSpace(dir) == "" || strings.TrimSpace(authKey) == "" {
-		return 0, errors.New("dir and auth key are required")
+	if strings.TrimSpace(dir) == "" {
+		return 0, errors.New("dir is required")
 	}
-	srv := &tsnet.Server{
+	// Android has no writable /tmp, and logpolicy falls back to os.MkdirTemp
+	// when HOME and the working directory are unusable. Point TMPDIR at the
+	// app-private state dir first.
+	tmp := filepath.Join(dir, "tmp")
+	if err := os.MkdirAll(tmp, 0o700); err != nil {
+		return 0, fmt.Errorf("temp dir: %w", err)
+	}
+	if err := os.Setenv("TMPDIR", tmp); err != nil {
+		return 0, fmt.Errorf("temp dir env: %w", err)
+	}
+	// The Android sandbox hides interfaces from Go, so the static netmon state
+	// looks offline and the control client stays paused. Assume up for this
+	// spike; Java-side network state is not wired in yet.
+	if err := os.Setenv("TS_ASSUME_NETWORK_UP_FOR_TEST", "1"); err != nil {
+		return 0, fmt.Errorf("network env: %w", err)
+	}
+	srv := &tsnetpatch.Server{
 		Dir:        dir,
 		AuthKey:    authKey,
 		Hostname:   hostname,
 		ControlURL: controlURL,
-		Logf:       func(string, ...any) {},
+		Logf: func(format string, a ...any) {
+			msg := fmt.Sprintf(format, a...)
+			if strings.Contains(msg, "tskey-") {
+				return
+			}
+			log.Printf("%s", msg)
+		},
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
 	defer cancel()
 	if _, err := srv.Up(ctx); err != nil {
+		if lc, lerr := srv.LocalClient(); lerr == nil {
+			if st, serr := lc.Status(ctx); serr == nil {
+				log.Printf("tailnet state %s authURL=%t addrs=%d", st.BackendState, st.AuthURL != "", len(st.TailscaleIPs))
+			}
+		}
 		srv.Close()
 		return 0, fmt.Errorf("tailnet did not come up: %w", err)
 	}
@@ -85,6 +115,25 @@ func Status(handle int64) string {
 	}
 	addrs := fmt.Sprint(st.TailscaleIPs)
 	return fmt.Sprintf("%s %s", st.BackendState, addrs)
+}
+
+// Probe opens and closes one TCP connection through the tailnet. It proves
+// the dashboard address is reachable without trusting its self-signed TLS.
+func Probe(handle int64, address string) (string, error) {
+	mu.Lock()
+	node := nodes[handle]
+	mu.Unlock()
+	if node == nil {
+		return "", errors.New("unknown node")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	conn, err := node.srv.Dial(ctx, "tcp", address)
+	if err != nil {
+		return "", err
+	}
+	defer conn.Close()
+	return conn.RemoteAddr().String(), nil
 }
 
 // Get fetches url through the tailnet and returns the body.
