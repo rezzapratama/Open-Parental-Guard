@@ -6,6 +6,7 @@
 uniffi::setup_scaffolding!();
 
 mod crypto;
+pub mod detect;
 pub mod events;
 pub mod location;
 pub mod media;
