@@ -930,6 +930,35 @@ async function refreshDomainHistory() {
   );
 }
 
+async function clearDomainHistory() {
+  if (!confirm("Clear the web history of every paired phone?")) return;
+  const devices = await invoke<PairedDevice[]>("list_paired_devices");
+  for (const d of devices) await invoke("clear_domain_history", { token: d.token });
+  await refreshDomainHistory();
+}
+
+async function runBackup(importing: boolean) {
+  const path = document.querySelector<HTMLInputElement>("#backup-path")?.value ?? "";
+  const passphrase = document.querySelector<HTMLInputElement>("#backup-passphrase")?.value ?? "";
+  const status = document.querySelector("#backup-status");
+  if (!path.trim() || !passphrase) {
+    if (status) status.textContent = "path and passphrase are required";
+    return;
+  }
+  try {
+    if (importing) {
+      const report = await invoke("import_state", { path, passphrase });
+      if (status) status.textContent = `imported: ${JSON.stringify(report)}`;
+      await refreshAll();
+    } else {
+      await invoke("export_state", { path, passphrase });
+      if (status) status.textContent = "exported";
+    }
+  } catch (e) {
+    if (status) status.textContent = `failed: ${e}`;
+  }
+}
+
 async function refreshWeeklyReport() {
   await renderPerDevice("#weekly-report", (d) =>
     invoke<WeeklyUsage>("get_weekly_report", { token: d.token }).then((weekly) =>
@@ -1028,6 +1057,9 @@ window.addEventListener("DOMContentLoaded", () => {
   for (const name of ACTIVITY_EVENTS) document.addEventListener(name, resetIdleTimer, { passive: true });
   document.querySelector("#refresh-btn")?.addEventListener("click", refreshAll);
   document.querySelector("#remote-save")?.addEventListener("click", saveRemoteConfig);
+  document.querySelector("#domain-history-clear")?.addEventListener("click", clearDomainHistory);
+  document.querySelector("#backup-export")?.addEventListener("click", () => runBackup(false));
+  document.querySelector("#backup-import")?.addEventListener("click", () => runBackup(true));
   // Location, geofence events and keyword alerts change with every device sync; keep them live.
   setInterval(() => {
     if (!dashboardShown()) return;
