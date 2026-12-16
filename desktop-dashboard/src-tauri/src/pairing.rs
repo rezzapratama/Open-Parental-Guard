@@ -33,12 +33,12 @@ struct Lockout {
 
 /// Parent-configured remote path, read from `remote.json` beside the pairing
 /// state. The dashboard's tailnet address plus a single-use auth key.
-#[derive(Deserialize, Default)]
-struct RemoteConfig {
+#[derive(Serialize, Deserialize, Default)]
+pub struct RemoteConfig {
     #[serde(default)]
-    host: String,
+    pub host: String,
     #[serde(default)]
-    auth_key: String,
+    pub auth_key: String,
 }
 
 pub struct PairingState {
@@ -193,6 +193,24 @@ struct PairResponse {
     remote_host: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     remote_authkey: Option<String>,
+}
+
+impl PairingState {
+    pub fn remote_config(&self) -> RemoteConfig {
+        read_remote_config(&self.remote_file)
+    }
+
+    pub fn save_remote_config(&self, config: &RemoteConfig) -> Result<(), String> {
+        crate::persist::save_json(&self.remote_file, config)
+    }
+
+    pub fn clear_remote_config(&self) -> Result<(), String> {
+        match fs::remove_file(&self.remote_file) {
+            Ok(()) => Ok(()),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
+            Err(e) => Err(e.to_string()),
+        }
+    }
 }
 
 fn read_remote_config(path: &std::path::Path) -> RemoteConfig {
@@ -647,6 +665,24 @@ mod tests {
         assert_eq!(config.auth_key, "tskey-auth-x");
         fs::write(&path, "not json").unwrap();
         assert!(read_remote_config(&path).host.is_empty());
+    }
+
+    #[test]
+    fn remote_config_round_trips_and_clears() {
+        let state = state("remote-roundtrip", Vec::new());
+        let guard = state.lock().unwrap();
+        assert!(guard.remote_config().host.is_empty());
+        guard
+            .save_remote_config(&RemoteConfig {
+                host: "100.64.0.5".into(),
+                auth_key: "tskey-auth-x".into(),
+            })
+            .unwrap();
+        assert_eq!(guard.remote_config().host, "100.64.0.5");
+        assert_eq!(guard.remote_config().auth_key, "tskey-auth-x");
+        guard.clear_remote_config().unwrap();
+        assert!(guard.remote_config().host.is_empty());
+        guard.clear_remote_config().unwrap(); // already gone is fine
     }
 
     #[test]

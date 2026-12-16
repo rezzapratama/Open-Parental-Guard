@@ -5,6 +5,8 @@ interface PairingInfo {
   code: string;
   lan_ip: string;
   port: number;
+  remote_host: string;
+  remote_has_key: boolean;
 }
 
 interface PairedDevice {
@@ -128,6 +130,28 @@ async function refreshPairingInfo() {
   const addrEl = document.querySelector("#pairing-address");
   if (codeEl) codeEl.textContent = info.code;
   if (addrEl) addrEl.textContent = `${info.lan_ip}:${info.port}`;
+  const hostEl = document.querySelector<HTMLInputElement>("#remote-host");
+  const keyEl = document.querySelector<HTMLInputElement>("#remote-key");
+  const statusEl = document.querySelector("#remote-status");
+  if (hostEl) hostEl.value = info.remote_host;
+  // The key is write-only: the dashboard never sends it back.
+  if (keyEl) keyEl.placeholder = info.remote_has_key ? "saved (blank keeps it)" : "auth key";
+  if (statusEl) statusEl.textContent = info.remote_has_key ? "key saved" : "";
+}
+
+async function saveRemoteConfig() {
+  const host = document.querySelector<HTMLInputElement>("#remote-host")?.value ?? "";
+  const authKey = document.querySelector<HTMLInputElement>("#remote-key")?.value ?? "";
+  const statusEl = document.querySelector("#remote-status");
+  try {
+    await invoke("set_remote_config", { host, authKey });
+    const keyEl = document.querySelector<HTMLInputElement>("#remote-key");
+    if (keyEl) keyEl.value = "";
+    await refreshPairingInfo();
+    if (statusEl) statusEl.textContent = host.trim() ? "saved" : "cleared";
+  } catch (e) {
+    if (statusEl) statusEl.textContent = `save failed: ${e}`;
+  }
 }
 
 const MS_PER_MINUTE = 60_000;
@@ -1003,6 +1027,7 @@ window.addEventListener("DOMContentLoaded", () => {
   byId("passphrase-change-btn").addEventListener("click", changePassphrase);
   for (const name of ACTIVITY_EVENTS) document.addEventListener(name, resetIdleTimer, { passive: true });
   document.querySelector("#refresh-btn")?.addEventListener("click", refreshAll);
+  document.querySelector("#remote-save")?.addEventListener("click", saveRemoteConfig);
   // Location, geofence events and keyword alerts change with every device sync; keep them live.
   setInterval(() => {
     if (!dashboardShown()) return;
