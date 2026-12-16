@@ -7,6 +7,7 @@ mod sync;
 
 use lock::{DashboardLock, LockStatus};
 use opg_core::policy::model::DowntimeSchedule;
+use opg_core::webfilter::catalog::{AppCatalogEntry, AppSelection};
 use pairing::{PairedDevice, SharedPairingState};
 use serde::Serialize;
 use std::collections::HashMap;
@@ -84,6 +85,59 @@ fn set_blocked_apps(
 #[tauri::command]
 fn get_blocked_domains(state: tauri::State<Arc<SharedSyncState>>) -> Vec<String> {
     state.lock().unwrap().blocked_domains.clone()
+}
+
+#[tauri::command]
+fn list_apps(state: tauri::State<Arc<SharedSyncState>>) -> Result<Vec<AppCatalogEntry>, String> {
+    state
+        .lock()
+        .unwrap()
+        .catalog()
+        .map(|catalog| catalog.entries().to_vec())
+}
+
+#[tauri::command]
+fn list_custom_apps(state: tauri::State<Arc<SharedSyncState>>) -> Vec<AppCatalogEntry> {
+    state.lock().unwrap().custom_apps.clone()
+}
+
+#[tauri::command]
+fn save_custom_app(
+    entry: AppCatalogEntry,
+    state: tauri::State<Arc<SharedSyncState>>,
+) -> Result<(), String> {
+    state.lock().unwrap().save_custom_app(entry)
+}
+
+#[tauri::command]
+fn delete_custom_app(id: String, state: tauri::State<Arc<SharedSyncState>>) -> Result<(), String> {
+    state.lock().unwrap().delete_custom_app(id)
+}
+
+#[tauri::command]
+fn get_app_selection(state: tauri::State<Arc<SharedSyncState>>) -> AppSelection {
+    state.lock().unwrap().app_selection.clone()
+}
+
+#[tauri::command]
+fn set_app_selection(
+    selection: AppSelection,
+    state: tauri::State<Arc<SharedSyncState>>,
+) -> Result<(), String> {
+    state.lock().unwrap().set_app_selection(selection)
+}
+
+#[tauri::command]
+fn export_app_catalog(state: tauri::State<Arc<SharedSyncState>>) -> Result<String, String> {
+    state.lock().unwrap().export_app_catalog()
+}
+
+#[tauri::command]
+fn import_app_catalog(
+    json: String,
+    state: tauri::State<Arc<SharedSyncState>>,
+) -> Result<usize, String> {
+    state.lock().unwrap().import_app_catalog(&json)
 }
 
 #[tauri::command]
@@ -447,6 +501,14 @@ fn commands<R: tauri::Runtime>(invoke: tauri::ipc::Invoke<R>) -> bool {
         set_blocked_apps,
         get_blocked_domains,
         set_blocked_domains,
+        list_apps,
+        list_custom_apps,
+        save_custom_app,
+        delete_custom_app,
+        get_app_selection,
+        set_app_selection,
+        export_app_catalog,
+        import_app_catalog,
         get_keywords,
         set_keywords,
         get_keyword_alerts,

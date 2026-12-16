@@ -4,6 +4,7 @@
 //! JVM, dan dashboard.
 
 use crate::policy::model::{CallDecision, CallReason, CallRules, DomainDecision};
+use std::collections::HashSet;
 use unicode_normalization::char::is_combining_mark;
 use unicode_normalization::UnicodeNormalization;
 use unicode_script::{Script, UnicodeScript};
@@ -34,31 +35,73 @@ pub fn extract_host(text: &str) -> String {
     s.strip_prefix("www.").unwrap_or(&s).to_string()
 }
 
+/// Himpunan domain terkompilasi untuk pencocokan cepat.
+///
+/// Satu host diperiksa terhadap dirinya dan setiap sufiks label. Biaya
+/// O(jumlah label), bukan O(jumlah domain).
+#[derive(Clone, Debug, Default)]
+pub struct DomainMatcher {
+    domains: HashSet<String>,
+}
+
+impl DomainMatcher {
+    pub fn new(blocked: &[String]) -> Self {
+        let domains = blocked
+            .iter()
+            .filter_map(|raw| {
+                let normalized = raw.trim().to_lowercase();
+                let domain = normalized
+                    .trim_end_matches('.')
+                    .strip_prefix("www.")
+                    .unwrap_or(normalized.trim_end_matches('.'));
+                (!domain.is_empty()).then(|| domain.to_string())
+            })
+            .collect();
+        Self { domains }
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.domains.is_empty()
+    }
+
+    /// Kembalikan domain terpanjang yang cocok dengan host.
+    pub fn matches(&self, host: &str) -> Option<String> {
+        let host = host.trim().trim_end_matches('.').to_lowercase();
+        let host = host.strip_prefix("www.").unwrap_or(&host);
+        if host.is_empty() {
+            return None;
+        }
+        let mut start = 0;
+        loop {
+            let candidate = &host[start..];
+            if self.domains.contains(candidate) {
+                return Some(candidate.to_string());
+            }
+            let pos = host[start..].find('.')?;
+            start += pos + 1;
+        }
+    }
+
+    /// Keputusan domain lengkap untuk satu teks URL bar.
+    pub fn check_domain(&self, text: &str) -> DomainDecision {
+        let host = extract_host(text);
+        let matched_domain = self.matches(&host);
+        DomainDecision {
+            blocked: matched_domain.is_some(),
+            host,
+            matched_domain,
+        }
+    }
+}
+
 /// Cocokkan host dengan daftar domain. Kembalikan domain yang cocok.
 pub fn match_blocked_domain(host: &str, blocked: &[String]) -> Option<String> {
-    if host.is_empty() {
-        return None;
-    }
-    blocked.iter().find_map(|raw| {
-        let normalized = raw.trim().to_lowercase();
-        let domain = normalized.strip_prefix("www.").unwrap_or(&normalized);
-        if !domain.is_empty() && (host == domain || host.ends_with(&format!(".{domain}"))) {
-            Some(domain.to_string())
-        } else {
-            None
-        }
-    })
+    DomainMatcher::new(blocked).matches(host)
 }
 
 /// Keputusan domain lengkap untuk satu teks URL bar.
 pub fn check_domain(text: &str, blocked: &[String]) -> DomainDecision {
-    let host = extract_host(text);
-    let matched_domain = match_blocked_domain(&host, blocked);
-    DomainDecision {
-        blocked: matched_domain.is_some(),
-        host,
-        matched_domain,
-    }
+    DomainMatcher::new(blocked).check_domain(text)
 }
 
 fn digits(number: &str) -> String {

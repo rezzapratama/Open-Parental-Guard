@@ -1,0 +1,161 @@
+{
+  "version": 1,
+  "entries": [
+    {
+      "id": "tiktok",
+      "name": "TikTok",
+      "category": "social",
+      "domains": ["tiktok.com", "tiktokcdn.com", "tiktokv.com"]
+    },
+    {
+      "id": "youtube",
+      "name": "YouTube",
+      "category": "video",
+      "domains": ["youtube.com", "youtu.be", "ytimg.com"]
+    },
+    {
+      "id": "instagram",
+      "name": "Instagram",
+      "category": "social",
+      "domains": ["instagram.com", "cdninstagram.com", "ig.me"]
+    },
+    {
+      "id": "facebook",
+      "name": "Facebook",
+      "category": "social",
+      "domains": ["facebook.com", "fbcdn.net", "fb.me"]
+    },
+    {
+      "id": "x-twitter",
+      "name": "X (Twitter)",
+      "category": "social",
+      "domains": ["x.com", "twitter.com", "twimg.com", "t.co"]
+    },
+    {
+      "id": "reddit",
+      "name": "Reddit",
+      "category": "social",
+      "domains": ["reddit.com", "redd.it"]
+    },
+    {
+      "id": "pinterest",
+      "name": "Pinterest",
+      "category": "social",
+      "domains": ["pinterest.com", "pinimg.com"]
+    },
+    {
+      "id": "snapchat",
+      "name": "Snapchat",
+      "category": "social",
+      "domains": ["snapchat.com", "sc-cdn.net"]
+    },
+    {
+      "id": "whatsapp",
+      "name": "WhatsApp",
+      "category": "messaging",
+      "domains": ["whatsapp.com", "whatsapp.net", "wa.me"]
+    },
+    {
+      "id": "telegram",
+      "name": "Telegram",
+      "category": "messaging",
+      "domains": ["telegram.org", "t.me", "telegram.me"]
+    },
+    {
+      "id": "discord",
+      "name": "Discord",
+      "category": "messaging",
+      "domains": ["discord.com", "discord.gg", "discordapp.com"]
+    },
+    {
+      "id": "netflix",
+      "name": "Netflix",
+      "category": "video",
+      "domains": ["netflix.com", "nflxvideo.net", "nflximg.net"]
+    },
+    {
+      "id": "twitch",
+      "name": "Twitch",
+      "category": "video",
+      "domains": ["twitch.tv", "ttvnw.net"]
+    },
+    {
+      "id": "spotify",
+      "name": "Spotify",
+      "category": "other",
+      "domains": ["spotify.com", "scdn.co"]
+    },
+    {
+      "id": "roblox",
+      "name": "Roblox",
+      "category": "games",
+      "domains": ["roblox.com", "rbxcdn.com"]
+    },
+    {
+      "id": "minecraft",
+      "name": "Minecraft",
+      "category": "games",
+      "domains": ["minecraft.net", "mojang.com"]
+    },
+    {
+      "id": "mobile-legends",
+      "name": "Mobile Legends",
+      "category": "games",
+      "domains": ["mobilelegends.com", "moonton.com"]
+    },
+    {
+      "id": "pubg-mobile",
+      "name": "PUBG Mobile",
+      "category": "games",
+      "domains": ["pubgmobile.com"]
+    },
+    {
+      "id": "genshin-impact",
+      "name": "Genshin Impact",
+      "category": "games",
+      "domains": ["genshin.hoyoverse.com"]
+    },
+    {
+      "id": "among-us",
+      "name": "Among Us",
+      "category": "games",
+      "domains": ["innersloth.com"]
+    },
+    {
+      "id": "candy-crush",
+      "name": "Candy Crush",
+      "category": "games",
+      "domains": ["candycrush.com"]
+    },
+    {
+      "id": "khan-academy",
+      "name": "Khan Academy",
+      "category": "education",
+      "domains": ["khanacademy.org"]
+    },
+    {
+      "id": "duolingo",
+      "name": "Duolingo",
+      "category": "education",
+      "domains": ["duolingo.com"]
+    },
+    {
+      "id": "ruangguru",
+      "name": "Ruangguru",
+      "category": "education",
+      "domains": ["ruangguru.com"]
+    },
+    {
+      "id": "wikipedia",
+      "name": "Wikipedia",
+      "category": "education",
+      "domains": ["wikipedia.org", "wikimedia.org"]
+    },
+    {
+      "id": "zoom",
+      "name": "Zoom",
+      "category": "education",
+      "domains": ["zoom.us"]
+    }
+  ]
+}

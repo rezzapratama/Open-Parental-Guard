@@ -75,6 +75,18 @@ interface DomainEntry {
   time: number;
 }
 
+interface AppCatalogEntry {
+  id: string;
+  name: string;
+  category: string;
+  domains: string[];
+}
+
+interface AppSelection {
+  blocked_apps: string[];
+  blocked_categories: string[];
+}
+
 interface NotificationEntry {
   package: string;
   count: number;
@@ -543,6 +555,123 @@ async function refreshBlockedDomains() {
   );
 }
 
+const APP_CATEGORIES = ["social", "video", "games", "messaging", "education", "other"] as const;
+
+function appIndex(apps: AppCatalogEntry[]): Map<string, AppCatalogEntry> {
+  const index = new Map<string, AppCatalogEntry>();
+  for (const app of apps) {
+    for (const domain of app.domains) {
+      const existing = index.get(domain);
+      if (!existing || app.id < existing.id) index.set(domain, app);
+    }
+  }
+  return index;
+}
+
+function appForDomain(
+  domain: string,
+  index: Map<string, AppCatalogEntry>,
+): AppCatalogEntry | undefined {
+  const host = domain.trim().toLowerCase().replace(/\.$/, "");
+  if (!host) return undefined;
+  let start = 0;
+  while (start < host.length) {
+    const hit = index.get(host.slice(start));
+    if (hit) return hit;
+    const dot = host.indexOf(".", start);
+    if (dot < 0) return undefined;
+    start = dot + 1;
+  }
+  return undefined;
+}
+
+function setAppStatus(text: string) {
+  const el = document.querySelector("#app-catalog-status");
+  if (el) el.textContent = text;
+}
+
+async function saveAppSelection(selection: AppSelection) {
+  try {
+    await invoke("set_app_selection", { selection });
+  } catch (e) {
+    setAppStatus(String(e));
+  }
+  await refreshAppCatalog();
+}
+
+async function refreshAppCatalog() {
+  const [apps, custom, selection] = await Promise.all([
+    invoke<AppCatalogEntry[]>("list_apps"),
+    invoke<AppCatalogEntry[]>("list_custom_apps"),
+    invoke<AppSelection>("get_app_selection"),
+  ]);
+  const customIds = new Set(custom.map((app) => app.id));
+  const known = new Set(apps.map((app) => app.id));
+  const unknown = selection.blocked_apps.filter((id) => !known.has(id));
+
+  const categoryEl = document.querySelector("#app-category-toggles");
+  if (categoryEl) {
+    categoryEl.replaceChildren(
+      ...APP_CATEGORIES.map((category) => {
+        const label = document.createElement("label");
+        const box = document.createElement("input");
+        box.type = "checkbox";
+        box.checked = selection.blocked_categories.includes(category);
+        box.addEventListener("change", () => {
+          const categories = new Set(selection.blocked_categories);
+          if (box.checked) categories.add(category);
+          else categories.delete(category);
+          void saveAppSelection({ ...selection, blocked_categories: [...categories] });
+        });
+        label.append(box, ` ${category}`);
+        return label;
+      }),
+    );
+  }
+
+  const select = document.querySelector<HTMLSelectElement>("#custom-app-category");
+  if (select && select.options.length === 0) {
+    select.append(...APP_CATEGORIES.map((category) => new Option(category, category)));
+  }
+
+  const listEl = document.querySelector("#app-catalog-list");
+  if (listEl) {
+    listEl.replaceChildren(
+      ...apps.map((app) => {
+        const li = document.createElement("li");
+        const label = document.createElement("label");
+        const box = document.createElement("input");
+        box.type = "checkbox";
+        box.checked = selection.blocked_apps.includes(app.id);
+        box.addEventListener("change", () => {
+          const ids = new Set(selection.blocked_apps);
+          if (box.checked) ids.add(app.id);
+          else ids.delete(app.id);
+          void saveAppSelection({ ...selection, blocked_apps: [...ids] });
+        });
+        label.append(box, ` ${app.name} (${app.category})`);
+        li.append(label, " ", document.createTextNode(app.domains.join(", ")));
+        if (customIds.has(app.id)) {
+          const remove = document.createElement("button");
+          remove.textContent = "Remove";
+          remove.addEventListener("click", async () => {
+            try {
+              await invoke("delete_custom_app", { id: app.id });
+              await refreshAppCatalog();
+            } catch (e) {
+              setAppStatus(String(e));
+            }
+          });
+          li.append(" ", remove);
+        }
+        return li;
+      }),
+    );
+  }
+
+  setAppStatus(unknown.length ? `Unknown app ids: ${unknown.join(", ")}` : "");
+}
+
 interface CallRules {
   blocked: string[];
   allowed: string[];
@@ -905,18 +1034,22 @@ async function refreshNotifications() {
 }
 
 async function refreshDomainHistory() {
-  const [entries, devices] = await Promise.all([
+  const [entries, devices, apps] = await Promise.all([
     invoke<DomainEntry[]>("list_domain_history"),
     invoke<PairedDevice[]>("list_paired_devices"),
+    invoke<AppCatalogEntry[]>("list_apps"),
   ]);
   const listEl = document.querySelector("#domain-history-list");
   if (!listEl) return;
   const names = new Map(devices.map((d) => [d.token, d.device_name]));
+  const appByDomain = appIndex(apps);
   listEl.replaceChildren(
     ...entries.slice(0, 100).map((entry) => {
       const li = document.createElement("li");
       const when = new Date(entry.time).toLocaleString();
-      li.textContent = `${when} — ${names.get(entry.token) ?? "unpaired device"} — ${entry.domain} ×${entry.count} `;
+      const app = appForDomain(entry.domain, appByDomain);
+      const appLabel = app ? ` [${app.name}]` : "";
+      li.textContent = `${when} — ${names.get(entry.token) ?? "unpaired device"} — ${entry.domain}${appLabel} ×${entry.count} `;
       const deleteBtn = document.createElement("button");
       deleteBtn.textContent = "Delete";
       deleteBtn.addEventListener("click", async () => {
@@ -1022,6 +1155,7 @@ function refreshAll() {
   refreshCapabilities();
   refreshBlockedApps();
   refreshBlockedDomains();
+  refreshAppCatalog();
   refreshKeywords();
   refreshKeywordAlerts();
   refreshCallRules();
@@ -1131,6 +1265,56 @@ window.addEventListener("DOMContentLoaded", () => {
     }
     input.value = "";
     refreshBlockedDomains();
+  });
+  document.querySelector("#custom-app-save-btn")?.addEventListener("click", async () => {
+    const idInput = document.querySelector<HTMLInputElement>("#custom-app-id");
+    const nameInput = document.querySelector<HTMLInputElement>("#custom-app-name");
+    const categoryInput = document.querySelector<HTMLSelectElement>("#custom-app-category");
+    const domainsInput = document.querySelector<HTMLInputElement>("#custom-app-domains");
+    if (!idInput || !nameInput || !categoryInput || !domainsInput) return;
+    const domains = domainsInput.value
+      .split(/[,\n]/)
+      .map((d) => d.trim())
+      .filter(Boolean);
+    try {
+      await invoke("save_custom_app", {
+        entry: {
+          id: idInput.value.trim(),
+          name: nameInput.value.trim(),
+          category: categoryInput.value,
+          domains,
+        },
+      });
+    } catch (e) {
+      setAppStatus(String(e));
+      return;
+    }
+    idInput.value = "";
+    nameInput.value = "";
+    domainsInput.value = "";
+    setAppStatus("App saved.");
+    await refreshAppCatalog();
+  });
+  document.querySelector("#app-catalog-export-btn")?.addEventListener("click", async () => {
+    const area = document.querySelector<HTMLTextAreaElement>("#app-catalog-json");
+    if (!area) return;
+    try {
+      area.value = await invoke<string>("export_app_catalog");
+      setAppStatus("Catalog exported.");
+    } catch (e) {
+      setAppStatus(String(e));
+    }
+  });
+  document.querySelector("#app-catalog-import-btn")?.addEventListener("click", async () => {
+    const area = document.querySelector<HTMLTextAreaElement>("#app-catalog-json");
+    if (!area || !area.value.trim()) return;
+    try {
+      const count = await invoke<number>("import_app_catalog", { json: area.value });
+      setAppStatus(`Imported ${count} app(s).`);
+      await refreshAppCatalog();
+    } catch (e) {
+      setAppStatus(String(e));
+    }
   });
   document.querySelector("#keyword-add-btn")?.addEventListener("click", async () => {
     const input = document.querySelector<HTMLInputElement>("#keyword-input");

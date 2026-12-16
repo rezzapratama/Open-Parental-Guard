@@ -98,6 +98,32 @@
       </p>
       <ul id="blocked-domains-list"></ul>
 
+      <h2>App catalog</h2>
+      <p>
+        Block a whole app or category. Its domains are added to the phone's blocked list when rules
+        sync. A custom app stays only in this dashboard until you export it.
+      </p>
+      <div id="app-category-toggles"></div>
+      <ul id="app-catalog-list"></ul>
+      <p>
+        <input id="custom-app-id" placeholder="id (e.g. my-app)" />
+        <input id="custom-app-name" placeholder="Name" />
+        <select id="custom-app-category" aria-label="App category"></select>
+        <input id="custom-app-domains" placeholder="example.com, cdn.example.com" size="32" />
+        <button id="custom-app-save-btn">Save app</button>
+      </p>
+      <p>
+        <button id="app-catalog-export-btn">Export catalog</button>
+        <button id="app-catalog-import-btn">Import catalog</button>
+      </p>
+      <textarea
+        id="app-catalog-json"
+        rows="5"
+        cols="80"
+        placeholder="Catalog JSON for export or import"
+      ></textarea>
+      <p id="app-catalog-status" role="status"></p>
+
       <h2>Keyword alerts</h2>
       <p>
         Get an alert when one of these words or phrases is typed, shown on screen or in an SMS on the

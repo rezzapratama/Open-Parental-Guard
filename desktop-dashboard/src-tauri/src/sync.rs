@@ -1,5 +1,6 @@
 use crate::pairing::SharedPairingState;
 use opg_core::policy::model::{DowntimeSchedule, EnforcementFailure};
+use opg_core::webfilter::catalog::{AppCatalog, AppCatalogEntry, AppSelection};
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
 use std::fs;
@@ -491,6 +492,10 @@ pub struct SyncState {
     pub blocked_packages: Vec<String>,
     /// Domains (and their subdomains) to block in-browser.
     pub blocked_domains: Vec<String>,
+    /// Aplikasi kustom yang ditambahkan orang tua.
+    pub custom_apps: Vec<AppCatalogEntry>,
+    /// Aplikasi dan kategori yang dipilih untuk diblokir.
+    pub app_selection: AppSelection,
     /// Package -> allowed minutes of foreground use per day.
     pub time_limits: HashMap<String, u64>,
     /// Last-known status per device, keyed by pairing token. Not persisted:
@@ -561,6 +566,67 @@ impl SyncState {
             domains,
             &mut self.blocked_domains,
         )
+    }
+
+    /// Katalog gabungan: bawaan plus aplikasi kustom. Gagal bila ada ID duplikat
+    /// atau domain tidak valid, sehingga /rules berhenti daripada diam-diam
+    /// menghapus blokir.
+    pub fn catalog(&self) -> Result<AppCatalog, String> {
+        let mut entries = AppCatalog::bundled().entries().to_vec();
+        entries.extend(self.custom_apps.iter().cloned());
+        entries.sort_by(|a, b| a.id.cmp(&b.id));
+        AppCatalog::from_entries(1, entries).map_err(|e| e.to_string())
+    }
+
+    pub fn set_app_selection(&mut self, mut selection: AppSelection) -> Result<(), String> {
+        selection.blocked_apps.sort();
+        selection.blocked_apps.dedup();
+        selection.blocked_categories.sort();
+        selection.blocked_categories.dedup();
+        save_then_keep(
+            &mut self.store,
+            "app-selection.json",
+            selection,
+            &mut self.app_selection,
+        )
+    }
+
+    pub fn set_custom_apps(&mut self, mut entries: Vec<AppCatalogEntry>) -> Result<(), String> {
+        entries.sort_by(|a, b| a.id.cmp(&b.id));
+        let mut all = AppCatalog::bundled().entries().to_vec();
+        all.extend(entries.iter().cloned());
+        AppCatalog::from_entries(1, all).map_err(|e| e.to_string())?;
+        save_then_keep(
+            &mut self.store,
+            "custom-apps.json",
+            entries,
+            &mut self.custom_apps,
+        )
+    }
+
+    pub fn save_custom_app(&mut self, entry: AppCatalogEntry) -> Result<(), String> {
+        let mut entries = self.custom_apps.clone();
+        entries.retain(|e| e.id != entry.id);
+        entries.push(entry);
+        self.set_custom_apps(entries)
+    }
+
+    pub fn delete_custom_app(&mut self, id: String) -> Result<(), String> {
+        let mut entries = self.custom_apps.clone();
+        entries.retain(|e| e.id != id);
+        self.set_custom_apps(entries)
+    }
+
+    pub fn export_app_catalog(&self) -> Result<String, String> {
+        let value = serde_json::json!({"version": 1, "entries": self.custom_apps});
+        serde_json::to_string_pretty(&value).map_err(|e| e.to_string())
+    }
+
+    pub fn import_app_catalog(&mut self, json: &str) -> Result<usize, String> {
+        let catalog = AppCatalog::parse(json).map_err(|e| e.to_string())?;
+        let count = catalog.entries().len();
+        self.set_custom_apps(catalog.entries().to_vec())?;
+        Ok(count)
     }
 
     /// A limit over a day's 1440 minutes would also overflow the phone's Int.
@@ -1157,6 +1223,8 @@ impl SyncState {
     fn load_into(&mut self) {
         self.blocked_packages = self.store.load_rules("rules.json");
         self.blocked_domains = self.store.load_rules("blocked-domains.json");
+        self.custom_apps = self.store.load_rules("custom-apps.json");
+        self.app_selection = self.store.load_rules("app-selection.json");
         self.time_limits = self.store.load_rules("time-limits.json");
         self.weekly_usage = self.store.load("weekly-usage.json").0;
         self.zones = self.store.load("zones.json").0;
@@ -1387,11 +1455,15 @@ pub fn handle_rules(sync: &SharedSyncState) -> tiny_http::Response<std::io::Curs
     }
 }
 
-fn try_rules_json(s: &SyncState) -> Result<String, serde_json::Error> {
+fn try_rules_json(s: &SyncState) -> Result<String, String> {
+    let mut blocked_domains = s.blocked_domains.clone();
+    blocked_domains.extend(s.catalog()?.expand(&s.app_selection));
+    blocked_domains.sort();
+    blocked_domains.dedup();
     serde_json::to_string(&RulesResponse {
         blocked_packages: s.blocked_packages.clone(),
         time_limits: s.time_limits.clone(),
-        blocked_domains: s.blocked_domains.clone(),
+        blocked_domains,
         keywords: s.keywords.clone(),
         call_rules: s.call_rules.clone(),
         capabilities: s.capabilities.clone(),
@@ -1400,6 +1472,7 @@ fn try_rules_json(s: &SyncState) -> Result<String, serde_json::Error> {
         zones: s.zones.clone(),
         emergency_contact: s.emergency_contact.clone(),
     })
+    .map_err(|e| e.to_string())
 }
 
 #[cfg(test)]
@@ -1686,6 +1759,105 @@ mod tests {
             json,
             r#"{"blocked_packages":[],"time_limits":{"com.instagram.android":30},"blocked_domains":[],"keywords":[],"call_rules":{"blocked":[],"allowed":[],"allowed_only":false},"capabilities":{"location":false,"comms":false,"keywords":false,"web":false,"web_history":false,"notifications":false},"downtime":[],"always_allowed":[],"zones":[],"emergency_contact":""}"#
         );
+    }
+
+    #[test]
+    fn app_catalog_expands_into_rules_without_duplicates() {
+        let (mut s, dir) = fresh_state("app-catalog");
+        s.set_app_selection(AppSelection {
+            blocked_apps: vec!["tiktok".into(), "missing".into()],
+            blocked_categories: vec![],
+        })
+        .unwrap();
+        let rules = rules_json(&s);
+        assert!(rules.contains("\"tiktok.com\""));
+        assert!(!rules.contains("missing"));
+        assert!(opg_core::policy::parse::parse_rules_json(&rules).is_ok());
+        s.set_blocked_domains(vec!["tiktok.com".into()]).unwrap();
+        assert_eq!(rules_json(&s).matches("\"tiktok.com\"").count(), 1);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn app_selection_and_custom_apps_persist() {
+        use opg_core::webfilter::catalog::AppCategory;
+        let (mut s, dir) = fresh_state("app-catalog-persist");
+        s.save_custom_app(AppCatalogEntry {
+            id: "myapp".into(),
+            name: "My App".into(),
+            category: AppCategory::Other,
+            domains: vec!["my.example".into()],
+        })
+        .unwrap();
+        s.set_app_selection(AppSelection {
+            blocked_apps: vec!["myapp".into()],
+            blocked_categories: vec![AppCategory::Games],
+        })
+        .unwrap();
+        let reloaded = load_or_init(&dir);
+        assert_eq!(reloaded.custom_apps.len(), 1);
+        assert_eq!(reloaded.app_selection.blocked_apps, vec!["myapp"]);
+        assert_eq!(
+            reloaded.app_selection.blocked_categories,
+            vec![AppCategory::Games]
+        );
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn app_category_expands_into_rules() {
+        use opg_core::webfilter::catalog::AppCategory;
+        let (mut s, dir) = fresh_state("app-category");
+        s.save_custom_app(AppCatalogEntry {
+            id: "mygame".into(),
+            name: "My Game".into(),
+            category: AppCategory::Games,
+            domains: vec!["mygame.example".into()],
+        })
+        .unwrap();
+        s.set_app_selection(AppSelection {
+            blocked_apps: vec![],
+            blocked_categories: vec![AppCategory::Games],
+        })
+        .unwrap();
+        assert!(rules_json(&s).contains("\"mygame.example\""));
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    #[ignore]
+    fn bench_rules_json_size() {
+        let (mut s, dir) = fresh_state("rules-size");
+        let apps = s.catalog().unwrap().entries().to_vec();
+        s.set_app_selection(AppSelection {
+            blocked_apps: apps.iter().map(|app| app.id.clone()).collect(),
+            blocked_categories: vec![],
+        })
+        .unwrap();
+        let json = rules_json(&s);
+        eprintln!("rules json bytes with all bundled apps: {}", json.len());
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn app_catalog_import_replaces_and_rejects_bundled_duplicate() {
+        let (mut s, dir) = fresh_state("app-catalog-import");
+        let first = r#"{"version":1,"entries":[{"id":"myapp","name":"My App","category":"other","domains":["my.example"]}]}"#;
+        assert_eq!(s.import_app_catalog(first).unwrap(), 1);
+        assert!(s.export_app_catalog().unwrap().contains("myapp"));
+        let duplicate = r#"{"version":1,"entries":[{"id":"tiktok","name":"Fake","category":"social","domains":["fake.example"]}]}"#;
+        assert!(s.import_app_catalog(duplicate).is_err());
+        assert_eq!(s.custom_apps.len(), 1);
+        assert!(s.import_app_catalog("{not json").is_err());
+        assert_eq!(s.custom_apps.len(), 1);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn legacy_rules_payload_is_accepted_by_new_core() {
+        let legacy = r#"{"blocked_packages":[],"blocked_domains":["example.com"]}"#;
+        let rules = opg_core::policy::parse::parse_rules_json(legacy).unwrap();
+        assert_eq!(rules.blocked_domains, vec!["example.com"]);
     }
 
     #[test]
@@ -2334,7 +2506,7 @@ mod tests {
             ]
         );
         assert_eq!(c.contacts, vec![mom]); // an empty list (not granted) keeps them
-        // Persisted, and gone once the device is unpaired.
+                                           // Persisted, and gone once the device is unpaired.
         assert_eq!(load_or_init(&dir).comms, s.comms);
         s.forget_device_logs("t");
         assert!(load_or_init(&dir).comms.is_empty());
@@ -2524,10 +2696,9 @@ mod tests {
         let (mut s, dir) = fresh_state("limit-bounds");
         s.set_time_limits(HashMap::from([("com.x".to_string(), 1440)]))
             .unwrap();
-        assert!(
-            s.set_time_limits(HashMap::from([("com.x".to_string(), 1441)]))
-                .is_err()
-        );
+        assert!(s
+            .set_time_limits(HashMap::from([("com.x".to_string(), 1441)]))
+            .is_err());
         assert_eq!(load_or_init(&dir).time_limits["com.x"], 1440); // the refused one never saved
         let _ = fs::remove_dir_all(&dir);
     }
@@ -2536,10 +2707,9 @@ mod tests {
     fn a_change_that_cannot_be_saved_never_reaches_the_phone() {
         let (mut s, dir) = fresh_state("unsaved-changes");
         s.store.storage = None; // a store that cannot write, like a full or dead disk
-        assert!(
-            s.set_time_limits(HashMap::from([("com.x".to_string(), 30)]))
-                .is_err()
-        );
+        assert!(s
+            .set_time_limits(HashMap::from([("com.x".to_string(), 30)]))
+            .is_err());
         assert!(s.set_blocked_packages(vec!["com.y".into()]).is_err());
         assert!(s.set_capability("comms", true).is_err());
         let rules = rules_json(&s);

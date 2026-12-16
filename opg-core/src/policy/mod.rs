@@ -5,6 +5,7 @@ pub mod matcher;
 pub mod model;
 pub mod parse;
 
+use crate::policy::matcher::DomainMatcher;
 use crate::policy::model::{
     AppDecision, CallDecision, DomainDecision, FamilyRules, PolicyError, Weekday,
 };
@@ -15,6 +16,7 @@ use std::sync::{Arc, Mutex};
 pub(crate) struct State {
     pub(crate) rules: FamilyRules,
     pub(crate) downtime_latch: Option<u64>,
+    pub(crate) domain_matcher: DomainMatcher,
 }
 
 /// Objek stateful yang memegang snapshot aturan berlaku.
@@ -35,8 +37,10 @@ impl PolicyEngine {
     /// Ganti seluruh aturan. Payload tidak valid tidak mengubah snapshot.
     pub fn replace_rules_json(&self, json: String) -> Result<(), PolicyError> {
         let rules = parse_rules_json(&json)?;
+        let domain_matcher = DomainMatcher::new(&rules.blocked_domains);
         let mut state = self.lock();
         state.rules = rules;
+        state.domain_matcher = domain_matcher;
         state.downtime_latch = None;
         Ok(())
     }
@@ -45,6 +49,7 @@ impl PolicyEngine {
     pub fn clear(&self) {
         let mut state = self.lock();
         state.rules = FamilyRules::default();
+        state.domain_matcher = DomainMatcher::default();
         state.downtime_latch = None;
     }
 
@@ -68,8 +73,7 @@ impl PolicyEngine {
 
     /// Keputusan untuk satu teks domain atau URL.
     pub fn check_domain(&self, text: String) -> DomainDecision {
-        let blocked = self.lock().rules.blocked_domains.clone();
-        matcher::check_domain(&text, &blocked)
+        self.lock().domain_matcher.check_domain(&text)
     }
 
     /// Keputusan untuk satu nomor panggilan masuk.
