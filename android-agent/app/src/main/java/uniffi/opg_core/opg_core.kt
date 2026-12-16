@@ -838,6 +838,10 @@ internal interface UniffiForeignFutureCompleteVoid : com.sun.jna.Callback {
 
 
 
+
+
+
+
 // A JNA Library to expose the extern-C FFI definitions.
 // This is an implementation detail which will be called internally by the public API.
 
@@ -965,6 +969,8 @@ internal interface UniffiLib : Library {
     ): RustBuffer.ByValue
     fun uniffi_opg_core_fn_method_visitqueue_visits(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
+    fun uniffi_opg_core_fn_func_classify_image_scores(`scores`: RustBuffer.ByValue,`thresholds`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
     fun uniffi_opg_core_fn_func_dns_nxdomain(`packet`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     fun uniffi_opg_core_fn_func_dns_question(`packet`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
@@ -974,6 +980,8 @@ internal interface UniffiLib : Library {
     fun uniffi_opg_core_fn_func_generate_keypair(uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     fun uniffi_opg_core_fn_func_generate_pairing_code(uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_opg_core_fn_func_merge_detection_events(`keywords`: RustBuffer.ByValue,`findings`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     fun uniffi_opg_core_fn_func_normalize_host(`raw`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
@@ -1105,6 +1113,8 @@ internal interface UniffiLib : Library {
     ): Unit
     fun ffi_opg_core_rust_future_complete_void(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
+    fun uniffi_opg_core_checksum_func_classify_image_scores(
+    ): Short
     fun uniffi_opg_core_checksum_func_dns_nxdomain(
     ): Short
     fun uniffi_opg_core_checksum_func_dns_question(
@@ -1114,6 +1124,8 @@ internal interface UniffiLib : Library {
     fun uniffi_opg_core_checksum_func_generate_keypair(
     ): Short
     fun uniffi_opg_core_checksum_func_generate_pairing_code(
+    ): Short
+    fun uniffi_opg_core_checksum_func_merge_detection_events(
     ): Short
     fun uniffi_opg_core_checksum_func_normalize_host(
     ): Short
@@ -1238,6 +1250,9 @@ private fun uniffiCheckContractApiVersion(lib: UniffiLib) {
 
 @Suppress("UNUSED_PARAMETER")
 private fun uniffiCheckApiChecksums(lib: UniffiLib) {
+    if (lib.uniffi_opg_core_checksum_func_classify_image_scores() != 61401.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if (lib.uniffi_opg_core_checksum_func_dns_nxdomain() != 5791.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
@@ -1251,6 +1266,9 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_opg_core_checksum_func_generate_pairing_code() != 27246.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_opg_core_checksum_func_merge_detection_events() != 62911.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_opg_core_checksum_func_normalize_host() != 65113.toShort()) {
@@ -1525,6 +1543,29 @@ public object FfiConverterULong: FfiConverter<ULong, Long> {
 
     override fun write(value: ULong, buf: ByteBuffer) {
         buf.putLong(value.toLong())
+    }
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterFloat: FfiConverter<Float, Float> {
+    override fun lift(value: Float): Float {
+        return value
+    }
+
+    override fun read(buf: ByteBuffer): Float {
+        return buf.getFloat()
+    }
+
+    override fun lower(value: Float): Float {
+        return value
+    }
+
+    override fun allocationSize(value: Float) = 4UL
+
+    override fun write(value: Float, buf: ByteBuffer) {
+        buf.putFloat(value)
     }
 }
 
@@ -3765,6 +3806,84 @@ public object FfiConverterTypeCapabilities: FfiConverterRustBuffer<Capabilities>
 
 
 /**
+ * Ambang keputusan. `flag` harus lebih besar dari `review`.
+ */
+data class DetectThresholds (
+    var `review`: kotlin.Float, 
+    var `flag`: kotlin.Float
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeDetectThresholds: FfiConverterRustBuffer<DetectThresholds> {
+    override fun read(buf: ByteBuffer): DetectThresholds {
+        return DetectThresholds(
+            FfiConverterFloat.read(buf),
+            FfiConverterFloat.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: DetectThresholds) = (
+            FfiConverterFloat.allocationSize(value.`review`) +
+            FfiConverterFloat.allocationSize(value.`flag`)
+    )
+
+    override fun write(value: DetectThresholds, buf: ByteBuffer) {
+            FfiConverterFloat.write(value.`review`, buf)
+            FfiConverterFloat.write(value.`flag`, buf)
+    }
+}
+
+
+
+/**
+ * Satu kejadian setelah bukti kata kunci dan gambar digabung.
+ */
+data class DetectionEvent (
+    var `category`: ImageCategory, 
+    var `verdict`: ImageVerdict, 
+    var `score`: kotlin.Float?, 
+    var `keywords`: List<kotlin.String>
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeDetectionEvent: FfiConverterRustBuffer<DetectionEvent> {
+    override fun read(buf: ByteBuffer): DetectionEvent {
+        return DetectionEvent(
+            FfiConverterTypeImageCategory.read(buf),
+            FfiConverterTypeImageVerdict.read(buf),
+            FfiConverterOptionalFloat.read(buf),
+            FfiConverterSequenceString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: DetectionEvent) = (
+            FfiConverterTypeImageCategory.allocationSize(value.`category`) +
+            FfiConverterTypeImageVerdict.allocationSize(value.`verdict`) +
+            FfiConverterOptionalFloat.allocationSize(value.`score`) +
+            FfiConverterSequenceString.allocationSize(value.`keywords`)
+    )
+
+    override fun write(value: DetectionEvent, buf: ByteBuffer) {
+            FfiConverterTypeImageCategory.write(value.`category`, buf)
+            FfiConverterTypeImageVerdict.write(value.`verdict`, buf)
+            FfiConverterOptionalFloat.write(value.`score`, buf)
+            FfiConverterSequenceString.write(value.`keywords`, buf)
+    }
+}
+
+
+
+/**
  * Satu pertanyaan DNS dari paket kueri.
  */
 data class DnsQuestion (
@@ -4021,6 +4140,84 @@ public object FfiConverterTypeGeofenceTransition: FfiConverterRustBuffer<Geofenc
 
 
 
+/**
+ * Satu temuan: kategori, skor asal, dan verdict.
+ */
+data class ImageFinding (
+    var `category`: ImageCategory, 
+    var `score`: kotlin.Float, 
+    var `verdict`: ImageVerdict
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeImageFinding: FfiConverterRustBuffer<ImageFinding> {
+    override fun read(buf: ByteBuffer): ImageFinding {
+        return ImageFinding(
+            FfiConverterTypeImageCategory.read(buf),
+            FfiConverterFloat.read(buf),
+            FfiConverterTypeImageVerdict.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: ImageFinding) = (
+            FfiConverterTypeImageCategory.allocationSize(value.`category`) +
+            FfiConverterFloat.allocationSize(value.`score`) +
+            FfiConverterTypeImageVerdict.allocationSize(value.`verdict`)
+    )
+
+    override fun write(value: ImageFinding, buf: ByteBuffer) {
+            FfiConverterTypeImageCategory.write(value.`category`, buf)
+            FfiConverterFloat.write(value.`score`, buf)
+            FfiConverterTypeImageVerdict.write(value.`verdict`, buf)
+    }
+}
+
+
+
+/**
+ * Skor model per kategori, masing-masing 0..1.
+ */
+data class ImageScores (
+    var `nsfw`: kotlin.Float, 
+    var `violence`: kotlin.Float, 
+    var `selfHarm`: kotlin.Float
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeImageScores: FfiConverterRustBuffer<ImageScores> {
+    override fun read(buf: ByteBuffer): ImageScores {
+        return ImageScores(
+            FfiConverterFloat.read(buf),
+            FfiConverterFloat.read(buf),
+            FfiConverterFloat.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: ImageScores) = (
+            FfiConverterFloat.allocationSize(value.`nsfw`) +
+            FfiConverterFloat.allocationSize(value.`violence`) +
+            FfiConverterFloat.allocationSize(value.`selfHarm`)
+    )
+
+    override fun write(value: ImageScores, buf: ByteBuffer) {
+            FfiConverterFloat.write(value.`nsfw`, buf)
+            FfiConverterFloat.write(value.`violence`, buf)
+            FfiConverterFloat.write(value.`selfHarm`, buf)
+    }
+}
+
+
+
 data class ImportReport (
     var `inserted`: kotlin.ULong, 
     var `skipped`: kotlin.ULong, 
@@ -4095,6 +4292,41 @@ public object FfiConverterTypeKeyPair: FfiConverterRustBuffer<KeyPair> {
 
 
 /**
+ * Kata kunci yang cocok, dipetakan ke kategori oleh kebijakan.
+ */
+data class KeywordMatch (
+    var `word`: kotlin.String, 
+    var `category`: ImageCategory
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeKeywordMatch: FfiConverterRustBuffer<KeywordMatch> {
+    override fun read(buf: ByteBuffer): KeywordMatch {
+        return KeywordMatch(
+            FfiConverterString.read(buf),
+            FfiConverterTypeImageCategory.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: KeywordMatch) = (
+            FfiConverterString.allocationSize(value.`word`) +
+            FfiConverterTypeImageCategory.allocationSize(value.`category`)
+    )
+
+    override fun write(value: KeywordMatch, buf: ByteBuffer) {
+            FfiConverterString.write(value.`word`, buf)
+            FfiConverterTypeImageCategory.write(value.`category`, buf)
+    }
+}
+
+
+
+/**
  * Satu pembacaan lokasi dari platform.
  */
 data class LocationFix (
@@ -4144,6 +4376,179 @@ public object FfiConverterTypeLocationFix: FfiConverterRustBuffer<LocationFix> {
 
 
 
+/**
+ * Hasil capture dari shim: metadata plus byte mentah.
+ */
+data class MediaCapture (
+    var `requestId`: kotlin.String, 
+    var `kind`: MediaKind, 
+    var `mime`: kotlin.String, 
+    var `capturedAtMs`: kotlin.ULong, 
+    var `data`: kotlin.ByteArray
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeMediaCapture: FfiConverterRustBuffer<MediaCapture> {
+    override fun read(buf: ByteBuffer): MediaCapture {
+        return MediaCapture(
+            FfiConverterString.read(buf),
+            FfiConverterTypeMediaKind.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterULong.read(buf),
+            FfiConverterByteArray.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: MediaCapture) = (
+            FfiConverterString.allocationSize(value.`requestId`) +
+            FfiConverterTypeMediaKind.allocationSize(value.`kind`) +
+            FfiConverterString.allocationSize(value.`mime`) +
+            FfiConverterULong.allocationSize(value.`capturedAtMs`) +
+            FfiConverterByteArray.allocationSize(value.`data`)
+    )
+
+    override fun write(value: MediaCapture, buf: ByteBuffer) {
+            FfiConverterString.write(value.`requestId`, buf)
+            FfiConverterTypeMediaKind.write(value.`kind`, buf)
+            FfiConverterString.write(value.`mime`, buf)
+            FfiConverterULong.write(value.`capturedAtMs`, buf)
+            FfiConverterByteArray.write(value.`data`, buf)
+    }
+}
+
+
+
+/**
+ * Satu potongan data media. `seq` mulai dari nol; `last` menandai akhir.
+ */
+data class MediaChunk (
+    var `requestId`: kotlin.String, 
+    var `seq`: kotlin.UInt, 
+    var `last`: kotlin.Boolean, 
+    var `data`: kotlin.ByteArray
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeMediaChunk: FfiConverterRustBuffer<MediaChunk> {
+    override fun read(buf: ByteBuffer): MediaChunk {
+        return MediaChunk(
+            FfiConverterString.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterByteArray.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: MediaChunk) = (
+            FfiConverterString.allocationSize(value.`requestId`) +
+            FfiConverterUInt.allocationSize(value.`seq`) +
+            FfiConverterBoolean.allocationSize(value.`last`) +
+            FfiConverterByteArray.allocationSize(value.`data`)
+    )
+
+    override fun write(value: MediaChunk, buf: ByteBuffer) {
+            FfiConverterString.write(value.`requestId`, buf)
+            FfiConverterUInt.write(value.`seq`, buf)
+            FfiConverterBoolean.write(value.`last`, buf)
+            FfiConverterByteArray.write(value.`data`, buf)
+    }
+}
+
+
+
+/**
+ * Batas bawaan per jenis media.
+ */
+data class MediaLimits (
+    var `maxBytes`: kotlin.ULong, 
+    var `maxDurationMs`: kotlin.ULong
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeMediaLimits: FfiConverterRustBuffer<MediaLimits> {
+    override fun read(buf: ByteBuffer): MediaLimits {
+        return MediaLimits(
+            FfiConverterULong.read(buf),
+            FfiConverterULong.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: MediaLimits) = (
+            FfiConverterULong.allocationSize(value.`maxBytes`) +
+            FfiConverterULong.allocationSize(value.`maxDurationMs`)
+    )
+
+    override fun write(value: MediaLimits, buf: ByteBuffer) {
+            FfiConverterULong.write(value.`maxBytes`, buf)
+            FfiConverterULong.write(value.`maxDurationMs`, buf)
+    }
+}
+
+
+
+/**
+ * Permintaan capture dari dashboard. `snapshot_only` memaksa fallback satu
+ * gambar, bukan aliran.
+ */
+data class MediaRequest (
+    var `id`: kotlin.String, 
+    var `kind`: MediaKind, 
+    var `maxBytes`: kotlin.ULong, 
+    var `maxDurationMs`: kotlin.ULong, 
+    var `snapshotOnly`: kotlin.Boolean
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeMediaRequest: FfiConverterRustBuffer<MediaRequest> {
+    override fun read(buf: ByteBuffer): MediaRequest {
+        return MediaRequest(
+            FfiConverterString.read(buf),
+            FfiConverterTypeMediaKind.read(buf),
+            FfiConverterULong.read(buf),
+            FfiConverterULong.read(buf),
+            FfiConverterBoolean.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: MediaRequest) = (
+            FfiConverterString.allocationSize(value.`id`) +
+            FfiConverterTypeMediaKind.allocationSize(value.`kind`) +
+            FfiConverterULong.allocationSize(value.`maxBytes`) +
+            FfiConverterULong.allocationSize(value.`maxDurationMs`) +
+            FfiConverterBoolean.allocationSize(value.`snapshotOnly`)
+    )
+
+    override fun write(value: MediaRequest, buf: ByteBuffer) {
+            FfiConverterString.write(value.`id`, buf)
+            FfiConverterTypeMediaKind.write(value.`kind`, buf)
+            FfiConverterULong.write(value.`maxBytes`, buf)
+            FfiConverterULong.write(value.`maxDurationMs`, buf)
+            FfiConverterBoolean.write(value.`snapshotOnly`, buf)
+    }
+}
+
+
+
 data class MigrationReport (
     var `migrated`: kotlin.ULong, 
     var `skipped`: kotlin.ULong, 
@@ -4175,6 +4580,45 @@ public object FfiConverterTypeMigrationReport: FfiConverterRustBuffer<MigrationR
             FfiConverterULong.write(value.`migrated`, buf)
             FfiConverterULong.write(value.`skipped`, buf)
             FfiConverterSequenceString.write(value.`files`, buf)
+    }
+}
+
+
+
+/**
+ * Provenance model yang dipakai shim, supaya laporan bisa menyebut asalnya.
+ */
+data class ModelInfo (
+    var `name`: kotlin.String, 
+    var `version`: kotlin.String, 
+    var `sha256`: kotlin.String
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeModelInfo: FfiConverterRustBuffer<ModelInfo> {
+    override fun read(buf: ByteBuffer): ModelInfo {
+        return ModelInfo(
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: ModelInfo) = (
+            FfiConverterString.allocationSize(value.`name`) +
+            FfiConverterString.allocationSize(value.`version`) +
+            FfiConverterString.allocationSize(value.`sha256`)
+    )
+
+    override fun write(value: ModelInfo, buf: ByteBuffer) {
+            FfiConverterString.write(value.`name`, buf)
+            FfiConverterString.write(value.`version`, buf)
+            FfiConverterString.write(value.`sha256`, buf)
     }
 }
 
@@ -4719,6 +5163,160 @@ public object FfiConverterTypeDecisionReason: FfiConverterRustBuffer<DecisionRea
 
 
 /**
+ * Kesalahan kontrak deteksi.
+ */
+sealed class DetectException: kotlin.Exception() {
+    
+    class InvalidScore(
+        ) : DetectException() {
+        override val message
+            get() = ""
+    }
+    
+    class InvalidThreshold(
+        ) : DetectException() {
+        override val message
+            get() = ""
+    }
+    
+    class InvalidModel(
+        ) : DetectException() {
+        override val message
+            get() = ""
+    }
+    
+
+    companion object ErrorHandler : UniffiRustCallStatusErrorHandler<DetectException> {
+        override fun lift(error_buf: RustBuffer.ByValue): DetectException = FfiConverterTypeDetectError.lift(error_buf)
+    }
+
+    
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeDetectError : FfiConverterRustBuffer<DetectException> {
+    override fun read(buf: ByteBuffer): DetectException {
+        
+
+        return when(buf.getInt()) {
+            1 -> DetectException.InvalidScore()
+            2 -> DetectException.InvalidThreshold()
+            3 -> DetectException.InvalidModel()
+            else -> throw RuntimeException("invalid error enum value, something is very wrong!!")
+        }
+    }
+
+    override fun allocationSize(value: DetectException): ULong {
+        return when(value) {
+            is DetectException.InvalidScore -> (
+                // Add the size for the Int that specifies the variant plus the size needed for all fields
+                4UL
+            )
+            is DetectException.InvalidThreshold -> (
+                // Add the size for the Int that specifies the variant plus the size needed for all fields
+                4UL
+            )
+            is DetectException.InvalidModel -> (
+                // Add the size for the Int that specifies the variant plus the size needed for all fields
+                4UL
+            )
+        }
+    }
+
+    override fun write(value: DetectException, buf: ByteBuffer) {
+        when(value) {
+            is DetectException.InvalidScore -> {
+                buf.putInt(1)
+                Unit
+            }
+            is DetectException.InvalidThreshold -> {
+                buf.putInt(2)
+                Unit
+            }
+            is DetectException.InvalidModel -> {
+                buf.putInt(3)
+                Unit
+            }
+        }.let { /* this makes the `when` an expression, which ensures it is exhaustive */ }
+    }
+
+}
+
+
+
+/**
+ * Kategori gambar yang diskor model.
+ */
+
+enum class ImageCategory {
+    
+    NSFW,
+    VIOLENCE,
+    SELF_HARM;
+    companion object
+}
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeImageCategory: FfiConverterRustBuffer<ImageCategory> {
+    override fun read(buf: ByteBuffer) = try {
+        ImageCategory.values()[buf.getInt() - 1]
+    } catch (e: IndexOutOfBoundsException) {
+        throw RuntimeException("invalid enum value, something is very wrong!!", e)
+    }
+
+    override fun allocationSize(value: ImageCategory) = 4UL
+
+    override fun write(value: ImageCategory, buf: ByteBuffer) {
+        buf.putInt(value.ordinal + 1)
+    }
+}
+
+
+
+
+
+/**
+ * Hasil keputusan untuk satu kategori.
+ */
+
+enum class ImageVerdict {
+    
+    CLEAR,
+    REVIEW,
+    FLAG;
+    companion object
+}
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeImageVerdict: FfiConverterRustBuffer<ImageVerdict> {
+    override fun read(buf: ByteBuffer) = try {
+        ImageVerdict.values()[buf.getInt() - 1]
+    } catch (e: IndexOutOfBoundsException) {
+        throw RuntimeException("invalid enum value, something is very wrong!!", e)
+    }
+
+    override fun allocationSize(value: ImageVerdict) = 4UL
+
+    override fun write(value: ImageVerdict, buf: ByteBuffer) {
+        buf.putInt(value.ordinal + 1)
+    }
+}
+
+
+
+
+
+
+
+/**
  * Kesalahan data lokasi atau zona.
  */
 sealed class LocationException: kotlin.Exception() {
@@ -4799,6 +5397,40 @@ public object FfiConverterTypeLocationError : FfiConverterRustBuffer<LocationExc
     }
 
 }
+
+
+
+/**
+ * Jenis media yang boleh diminta.
+ */
+
+enum class MediaKind {
+    
+    CAMERA,
+    MICROPHONE,
+    SCREEN;
+    companion object
+}
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeMediaKind: FfiConverterRustBuffer<MediaKind> {
+    override fun read(buf: ByteBuffer) = try {
+        MediaKind.values()[buf.getInt() - 1]
+    } catch (e: IndexOutOfBoundsException) {
+        throw RuntimeException("invalid enum value, something is very wrong!!", e)
+    }
+
+    override fun allocationSize(value: MediaKind) = 4UL
+
+    override fun write(value: MediaKind, buf: ByteBuffer) {
+        buf.putInt(value.ordinal + 1)
+    }
+}
+
+
 
 
 
@@ -5246,6 +5878,38 @@ public object FfiConverterTypeWeekday: FfiConverterRustBuffer<Weekday> {
 /**
  * @suppress
  */
+public object FfiConverterOptionalFloat: FfiConverterRustBuffer<kotlin.Float?> {
+    override fun read(buf: ByteBuffer): kotlin.Float? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterFloat.read(buf)
+    }
+
+    override fun allocationSize(value: kotlin.Float?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterFloat.allocationSize(value)
+        }
+    }
+
+    override fun write(value: kotlin.Float?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterFloat.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
 public object FfiConverterOptionalString: FfiConverterRustBuffer<kotlin.String?> {
     override fun read(buf: ByteBuffer): kotlin.String? {
         if (buf.get().toInt() == 0) {
@@ -5402,6 +6066,34 @@ public object FfiConverterSequenceString: FfiConverterRustBuffer<List<kotlin.Str
 /**
  * @suppress
  */
+public object FfiConverterSequenceTypeDetectionEvent: FfiConverterRustBuffer<List<DetectionEvent>> {
+    override fun read(buf: ByteBuffer): List<DetectionEvent> {
+        val len = buf.getInt()
+        return List<DetectionEvent>(len) {
+            FfiConverterTypeDetectionEvent.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<DetectionEvent>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeDetectionEvent.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<DetectionEvent>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeDetectionEvent.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
 public object FfiConverterSequenceTypeDowntimeSchedule: FfiConverterRustBuffer<List<DowntimeSchedule>> {
     override fun read(buf: ByteBuffer): List<DowntimeSchedule> {
         val len = buf.getInt()
@@ -5448,6 +6140,62 @@ public object FfiConverterSequenceTypeGeofenceTransition: FfiConverterRustBuffer
         buf.putInt(value.size)
         value.iterator().forEach {
             FfiConverterTypeGeofenceTransition.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeImageFinding: FfiConverterRustBuffer<List<ImageFinding>> {
+    override fun read(buf: ByteBuffer): List<ImageFinding> {
+        val len = buf.getInt()
+        return List<ImageFinding>(len) {
+            FfiConverterTypeImageFinding.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<ImageFinding>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeImageFinding.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<ImageFinding>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeImageFinding.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeKeywordMatch: FfiConverterRustBuffer<List<KeywordMatch>> {
+    override fun read(buf: ByteBuffer): List<KeywordMatch> {
+        val len = buf.getInt()
+        return List<KeywordMatch>(len) {
+            FfiConverterTypeKeywordMatch.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<KeywordMatch>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeKeywordMatch.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<KeywordMatch>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeKeywordMatch.write(it, buf)
         }
     }
 }
@@ -5659,6 +6407,19 @@ public object FfiConverterMapStringUInt: FfiConverterRustBuffer<Map<kotlin.Strin
     }
 }
         /**
+         * Versi UniFFI dari [`classify_images`]: nilai dimiliki pemanggil Kotlin/Swift.
+         */
+    @Throws(DetectException::class) fun `classifyImageScores`(`scores`: ImageScores, `thresholds`: DetectThresholds): List<ImageFinding> {
+            return FfiConverterSequenceTypeImageFinding.lift(
+    uniffiRustCallWithError(DetectException) { _status ->
+    UniffiLib.INSTANCE.uniffi_opg_core_fn_func_classify_image_scores(
+        FfiConverterTypeImageScores.lower(`scores`),FfiConverterTypeDetectThresholds.lower(`thresholds`),_status)
+}
+    )
+    }
+    
+
+        /**
          * Versi UniFFI: susun NXDOMAIN dari paket DNS.
          */ fun `dnsNxdomain`(`packet`: kotlin.ByteArray): kotlin.ByteArray? {
             return FfiConverterOptionalByteArray.lift(
@@ -5710,6 +6471,18 @@ public object FfiConverterMapStringUInt: FfiConverterRustBuffer<Map<kotlin.Strin
     uniffiRustCall() { _status ->
     UniffiLib.INSTANCE.uniffi_opg_core_fn_func_generate_pairing_code(
         _status)
+}
+    )
+    }
+    
+
+        /**
+         * Versi UniFFI dari [`merge_detections`].
+         */ fun `mergeDetectionEvents`(`keywords`: List<KeywordMatch>, `findings`: List<ImageFinding>): List<DetectionEvent> {
+            return FfiConverterSequenceTypeDetectionEvent.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_opg_core_fn_func_merge_detection_events(
+        FfiConverterSequenceTypeKeywordMatch.lower(`keywords`),FfiConverterSequenceTypeImageFinding.lower(`findings`),_status)
 }
     )
     }
