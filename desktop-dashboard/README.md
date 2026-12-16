@@ -29,8 +29,9 @@ The phone can reach the dashboard over a tailnet when the LAN is away. Put
 The pairing response then carries both. The phone wraps the key with the
 Android Keystore and discards it after the first join; node state
 authenticates from then on. Keep the tailnet ACL narrow: allow only port 48219
-between the phone and the dashboard nodes. Without the file, pairing is
-LAN-only and unchanged.
+from the phone tag to the dashboard tag. The exact policy, tagging steps and
+checks are in `docs/tailscale-acl.md`. Without the file, pairing is LAN-only
+and unchanged.
 
 ## Dashboard passphrase
 
