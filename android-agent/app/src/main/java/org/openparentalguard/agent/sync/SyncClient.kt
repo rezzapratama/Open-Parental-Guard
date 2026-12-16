@@ -104,7 +104,8 @@ object SyncClient {
                 // tailnet and blocks for seconds; acceptable on the sync thread.
                 val urgent =
                     SosSender.pending(context).isNotEmpty() || KeywordAlerts.pending(context).isNotEmpty()
-                when (remote.tick(remoteEnabled, urgent, RemoteNode.status() != "off")) {
+                val online = NetworkState.isOnline(context)
+                when (remote.tick(remoteEnabled, urgent, online, RemoteNode.status() != "off")) {
                     RemoteSupervisor.Action.START ->
                         remote.onStartResult(RemoteNode.start(context, remoteKey.orEmpty(), remoteHostname()))
                     RemoteSupervisor.Action.STOP -> RemoteNode.stop()

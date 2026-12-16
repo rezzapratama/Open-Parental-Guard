@@ -24,9 +24,10 @@ app sandbox hides host details from Go:
 
 - `TMPDIR` points into the app-private state dir; Android has no writable `/tmp`
   and logpolicy otherwise panics.
-- `TS_ASSUME_NETWORK_UP_FOR_TEST=1`, because the static netmon state looks
-  offline and the control client would stay paused. Real Java-side network
-  state is the proper replacement later.
+- `TS_ASSUME_NETWORK_UP_FOR_TEST`, because the static netmon state looks
+  offline and the control client would stay paused. The agent calls
+  `SetNetworkUp` with the real ConnectivityManager state before every start;
+  the shim only defaults to up when nobody set it (tests, CLI).
 
 ## Why tsnet
 
