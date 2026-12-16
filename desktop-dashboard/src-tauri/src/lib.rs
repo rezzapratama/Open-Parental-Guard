@@ -171,6 +171,11 @@ fn apply_filter_import(
 }
 
 #[tauri::command]
+fn rules_payload_size(state: tauri::State<Arc<SharedSyncState>>) -> Result<usize, String> {
+    state.lock().unwrap().rules_payload_size()
+}
+
+#[tauri::command]
 fn list_filter_subscriptions(state: tauri::State<Arc<SharedSyncState>>) -> Vec<FilterSubscription> {
     state.lock().unwrap().filter_subscriptions.clone()
 }
@@ -558,6 +563,7 @@ fn commands<R: tauri::Runtime>(invoke: tauri::ipc::Invoke<R>) -> bool {
         import_app_catalog,
         preview_filter_import,
         apply_filter_import,
+        rules_payload_size,
         list_filter_subscriptions,
         set_filter_subscription_enabled,
         delete_filter_subscription,

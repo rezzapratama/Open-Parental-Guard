@@ -432,6 +432,30 @@ mod tests {
     }
 
     #[test]
+    fn mixed_fixture_counts_every_reason() {
+        let mut input = String::from(
+            "! komentar\n@@||a.com^\na.com##.ad\n/^x/\n||*.a.com^\n||a.com^$x\n||a.com/p^\n||192.0.2.1^\n||é.com^\n||a.com\n||example.com^\n",
+        );
+        input.push_str(&"a".repeat(MAX_LINE_CHARS + 1));
+        input.push('\n');
+        let parsed = parse_filter(input.as_bytes()).expect("parse");
+        let skipped = &parsed.report.skipped;
+        assert_eq!(parsed.blocked, ["example.com"]);
+        assert_eq!(parsed.report.accepted_block, 1);
+        assert_eq!(parsed.report.total_lines, 11);
+        assert_eq!(skipped.exception, 1);
+        assert_eq!(skipped.cosmetic, 1);
+        assert_eq!(skipped.regex, 1);
+        assert_eq!(skipped.wildcard, 1);
+        assert_eq!(skipped.options, 1);
+        assert_eq!(skipped.path, 1);
+        assert_eq!(skipped.ip_rule, 1);
+        assert_eq!(skipped.invalid_domain, 1);
+        assert_eq!(skipped.too_long, 1);
+        assert_eq!(skipped.other, 1);
+    }
+
+    #[test]
     fn line_limit_is_checked_in_characters() {
         assert_eq!(
             parse_line(&"a".repeat(MAX_LINE_CHARS + 1)),
@@ -536,6 +560,39 @@ mod tests {
         let found = find_by_hash(std::slice::from_ref(&subscription), &subscription.hash);
         assert_eq!(found.map(|s| s.id.as_str()), Some(subscription.id.as_str()));
         assert!(find_by_hash(&[subscription], &content_hash(b"y")).is_none());
+    }
+
+    /// Benchmark manual: `cargo test --release -p opg-core imports_206k_adguard_rules -- --ignored --nocapture`
+    #[test]
+    #[ignore = "benchmark manual"]
+    fn imports_206k_adguard_rules() {
+        let input: String = (0..206_000)
+            .map(|i| format!("||ads{i}.example.com^\n"))
+            .collect();
+        let started = std::time::Instant::now();
+        let parsed = parse_filter(input.as_bytes()).expect("parse");
+        let parse_time = started.elapsed();
+
+        let started = std::time::Instant::now();
+        let matcher = crate::policy::matcher::DomainMatcher::new(&parsed.blocked);
+        let build_time = started.elapsed();
+
+        let lookups = 10_000;
+        let started = std::time::Instant::now();
+        for domain in parsed.blocked.iter().take(lookups) {
+            assert!(matcher.matches(domain).is_some());
+        }
+        let lookup_time = started.elapsed();
+
+        let payload = serde_json::to_string(&parsed.blocked)
+            .expect("payload")
+            .len();
+        println!(
+            "rules={} bytes_in={} parse={parse_time:?} matcher_build={build_time:?} {lookups}_lookup={lookup_time:?} per_lookup={:?} payload_bytes={payload}",
+            parsed.blocked.len(),
+            input.len(),
+            lookup_time / lookups as u32
+        );
     }
 
     #[test]

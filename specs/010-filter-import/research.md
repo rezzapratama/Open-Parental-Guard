@@ -64,3 +64,19 @@ Uji: `matcher_scales_to_200k_entries` di `opg-core/src/policy/matcher.rs`.
 - RSS proses uji penuh 33,9 MB; angka itu termasuk runtime tes, bukan hanya matcher.
 
 Catatan: angka ini untuk 200.000 domain, bukan batas langganan 250.000 atau total efektif 300.000. Ulangi bila batas dinaikkan.
+
+## Hasil benchmark 206.000 aturan (2026-12-17)
+
+Lingkungan: macOS arm64, Rust 1.100.1, profil `--release`.
+Uji: `imports_206k_adguard_rules` di `opg-core/src/webfilter/filterlist.rs`.
+Masukan: 206.000 baris `||ads<i>.example.com^`, 5.038.890 byte.
+
+- Parse, normalisasi, dan dedupe: **64,5-70,5 ms**.
+- Bangun `DomainMatcher`: **27,4-35,7 ms**.
+- 10.000 lookup: **1,38-1,99 ms**, sekitar **137-199 ns per lookup**.
+- Payload JSON `blocked`: **4.832.891 byte (4,6 MiB)**.
+- RSS proses uji penuh: 46 MB; angka itu termasuk runtime tes.
+
+Catatan: payload melewati 1 MiB, jadi dashboard menampilkan ukurannya (T024).
+Jumlah domain 206.000 masih di bawah batas 250.000, dan berkas 5,0 MB di
+bawah batas 8 MiB.

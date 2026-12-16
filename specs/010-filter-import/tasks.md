@@ -37,7 +37,7 @@
 - [x] T011 [US1] Tambah komputasi `EffectiveDomainSet` di `desktop-dashboard/src-tauri/src/sync.rs`: gabung manual, katalog, dan langganan aktif.
 - [x] T012 [US1] Ubah `RulesResponse` di `desktop-dashboard/src-tauri/src/sync.rs` memakai hasil efektif terurut dan unik.
 - [x] T013 [US1] Tambah uji Rust di `desktop-dashboard/src-tauri/src/sync.rs`: gabung, dedupe, langganan nonaktif, dan baris `@@` tidak membuka domain.
-- [ ] T014 [US1] Tambah form impor dan daftar langganan di `desktop-dashboard/index.html` dan `desktop-dashboard/src/main.ts`.
+- [x] T014 [US1] Tambah form impor dan daftar langganan di `desktop-dashboard/index.html` dan `desktop-dashboard/src/main.ts`.
 - [ ] T015 [US1] Uji manual emulator: impor, aktifkan, buka domain, nonaktifkan, buka lagi.
 
 ## Phase 4: User Story 2 - Laporan tanpa pelemahan (P2)
@@ -45,27 +45,27 @@
 **Goal**: Aturan tak didukung terlihat, terutama `@@`.
 **Independent Test**: Impor campuran, periksa laporan dan payload.
 
-- [ ] T016 [US2] Tampilkan ringkasan laporan per alasan dan 20 contoh baris di `desktop-dashboard/src/main.ts`.
-- [ ] T017 [US2] Tambah uji fixture sintetis campuran: exception, cosmetic, regex, wildcard, options, path, ip, invalid, too_long, other.
-- [ ] T018 [US2] Tambah uji: payload sebelum dan sesudah baris `@@` identik. Tidak ada domain yang dibuka.
-- [ ] T019 [US2] Tambah uji: jumlah `total_lines` sama dengan diterima plus semua alasan dilewati.
+- [x] T016 [US2] Tampilkan ringkasan laporan per alasan dan 20 contoh baris di `desktop-dashboard/src/main.ts`.
+- [x] T017 [US2] Tambah uji fixture sintetis campuran: exception, cosmetic, regex, wildcard, options, path, ip, invalid, too_long, other.
+- [x] T018 [US2] Tambah uji: payload sebelum dan sesudah baris `@@` identik. Tidak ada domain yang dibuka.
+- [x] T019 [US2] Tambah uji: jumlah `total_lines` sama dengan diterima plus semua alasan dilewati.
 
 ## Phase 5: User Story 3 - Kelola langganan (P3)
 
 **Goal**: Pratinjau, aktifkan, nonaktifkan, hapus, impor ulang.
 **Independent Test**: Kelola dua langganan.
 
-- [ ] T020 [US3] Tambah perintah `list_filter_subscriptions`, `set_filter_subscription_enabled`, dan `delete_filter_subscription` di `desktop-dashboard/src-tauri/src/lib.rs`.
-- [ ] T021 [US3] Tambah pratinjau sebelum aktivasi dan dialog ganti saat `hash` sama di `desktop-dashboard/src/main.ts`.
-- [ ] T022 [US3] Tambah tombol aktifkan, nonaktifkan, dan hapus per langganan di `desktop-dashboard/index.html` dan `desktop-dashboard/src/main.ts`.
-- [ ] T023 [US3] Uji: hapus berkas, idempoten, dan langganan lain tetap utuh saat satu berkas rusak.
+- [x] T020 [US3] Tambah perintah `list_filter_subscriptions`, `set_filter_subscription_enabled`, dan `delete_filter_subscription` di `desktop-dashboard/src-tauri/src/lib.rs`.
+- [x] T021 [US3] Tambah pratinjau sebelum aktivasi dan dialog ganti saat `hash` sama di `desktop-dashboard/src/main.ts`.
+- [x] T022 [US3] Tambah tombol aktifkan, nonaktifkan, dan hapus per langganan di `desktop-dashboard/index.html` dan `desktop-dashboard/src/main.ts`.
+- [x] T023 [US3] Uji: hapus berkas, idempoten, dan langganan lain tetap utuh saat satu berkas rusak.
 
 ## Phase 6: Polish & Cross-Cutting
 
-- [ ] T024 [P] Tampilkan ukuran payload `/rules` di dashboard bila melebihi 1 MiB.
-- [ ] T025 [P] Benchmark 206.000 aturan sintetis bentuk AdGuard DNS. Catat waktu impor, memori, waktu per lookup, dan ukuran payload di `specs/010-filter-import/research.md`.
-- [ ] T026 Perbarui dokumentasi batas di `docs/` dan `memory/status.md`.
-- [ ] T027 Jalankan seluruh uji: `cargo test`, `cargo clippy`, uji dashboard, dan uji JVM yang ada.
+- [x] T024 [P] Tampilkan ukuran payload `/rules` di dashboard bila melebihi 1 MiB.
+- [x] T025 [P] Benchmark 206.000 aturan sintetis bentuk AdGuard DNS. Catat waktu impor, memori, waktu per lookup, dan ukuran payload di `specs/010-filter-import/research.md`.
+- [x] T026 Perbarui dokumentasi batas di `docs/` dan `memory/status.md`.
+- [x] T027 Jalankan seluruh uji: `cargo test`, `cargo clippy`, uji dashboard, dan uji JVM yang ada.
 
 ## Dependencies
 

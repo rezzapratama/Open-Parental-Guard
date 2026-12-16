@@ -124,6 +124,22 @@
       ></textarea>
       <p id="app-catalog-status" role="status"></p>
 
+      <h2>Filter lists</h2>
+      <p>
+        Import a local hosts or AdGuard-style domain list. Only blocking domain rules are kept;
+        unsupported lines are counted in the preview.
+      </p>
+      <p>
+        <input id="filter-path" placeholder="/path/to/list.txt" size="40" />
+        <input id="filter-name" placeholder="Name" size="16" />
+        <button id="filter-preview-btn">Preview</button>
+        <button id="filter-apply-btn">Import</button>
+      </p>
+      <p id="filter-status" role="status"></p>
+      <p id="rules-size" class="hint"></p>
+      <div id="filter-preview"></div>
+      <ul id="filter-list"></ul>
+
       <h2>Keyword alerts</h2>
       <p>
         Get an alert when one of these words or phrases is typed, shown on screen or in an SMS on the

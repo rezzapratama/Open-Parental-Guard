@@ -114,3 +114,17 @@ user-facing ones:
 - Still open: 009 tasks T013 (manual emulator), T023, T024; 010 T003 onward.
 - Committed as `909b840` together with the catalog and filterlist code.
   Unrelated rustfmt and lockfile changes stayed out of that commit.
+
+## G. Filter import (010) core and dashboard (2026-12-17)
+
+- `opg-core/src/webfilter/filterlist.rs`: line parser, ten skip reasons,
+  file/line/domain limits, sha256 content hash, duplicate lookup, and
+  report counters.
+- Dashboard: filter metadata plus 200-domain chunks (one record is capped
+  at 64 KiB), preview/apply/list/enable/delete commands, effective domain
+  set for `/rules`, filter UI, and the >1 MiB payload hint.
+- Sample field is `excerpt`, not `text`: the store rejects a `text` key.
+- Benchmarks: 206k AdGuard rules parse in 65-71 ms, 137-199 ns per lookup,
+  4.8 MB blocked payload; the 200k matcher test stays ignored by default.
+- Verified: opg-core 208 tests, dashboard 100 tests, clippy, `tsc`/`vite`,
+  and Android JVM unit tests. Only T015 (manual emulator) remains blocked.

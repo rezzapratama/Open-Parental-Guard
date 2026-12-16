@@ -87,6 +87,52 @@ interface AppSelection {
   blocked_categories: string[];
 }
 
+interface SkippedCounts {
+  exception: number;
+  cosmetic: number;
+  regex: number;
+  wildcard: number;
+  options: number;
+  path: number;
+  ip_rule: number;
+  invalid_domain: number;
+  too_long: number;
+  other: number;
+}
+
+interface ImportSample {
+  line: number;
+  reason: string;
+  excerpt: string;
+}
+
+interface ImportReport {
+  total_lines: number;
+  accepted_block: number;
+  skipped: Partial<SkippedCounts>;
+  samples?: ImportSample[];
+}
+
+interface FilterSubscription {
+  id: string;
+  version: number;
+  name: string;
+  source_label: string;
+  imported_at_ms: number;
+  hash: string;
+  enabled: boolean;
+  blocked: string[];
+  report: ImportReport;
+}
+
+interface FilterPreview {
+  hash: string;
+  size: number;
+  blocked: number;
+  duplicate_of: string | null;
+  report: ImportReport;
+}
+
 interface NotificationEntry {
   package: string;
   count: number;
@@ -672,6 +718,103 @@ async function refreshAppCatalog() {
   setAppStatus(unknown.length ? `Unknown app ids: ${unknown.join(", ")}` : "");
 }
 
+const SKIP_REASONS = [
+  "exception",
+  "cosmetic",
+  "regex",
+  "wildcard",
+  "options",
+  "path",
+  "ip_rule",
+  "invalid_domain",
+  "too_long",
+  "other",
+] as const;
+
+function skipSummary(report: ImportReport): string {
+  const skipped = report.skipped ?? {};
+  const details = SKIP_REASONS.filter((reason) => (skipped[reason] ?? 0) > 0).map(
+    (reason) => `${reason} ${skipped[reason]}`,
+  );
+  const total = Math.max(0, report.total_lines - report.accepted_block);
+  return `${report.accepted_block} accepted, ${total} skipped${details.length ? ` (${details.join(", ")})` : ""}`;
+}
+
+function setFilterStatus(text: string) {
+  const el = document.querySelector("#filter-status");
+  if (el) el.textContent = text;
+}
+
+function renderFilterPreview(preview: FilterPreview | null) {
+  const el = document.querySelector("#filter-preview");
+  if (!el) return;
+  if (!preview) {
+    el.replaceChildren();
+    return;
+  }
+  const lines = [
+    `${skipSummary(preview.report)} · ${preview.blocked} unique domains · ${preview.size} bytes`,
+  ];
+  if (preview.duplicate_of) {
+    lines.push(`Already imported as ${preview.duplicate_of}. Import will ask to replace.`);
+  }
+  for (const sample of (preview.report.samples ?? []).slice(0, 20)) {
+    lines.push(`line ${sample.line} [${sample.reason}] ${sample.excerpt}`);
+  }
+  const pre = document.createElement("pre");
+  pre.textContent = lines.join("\n");
+  el.replaceChildren(pre);
+}
+
+async function refreshFilterSubscriptions() {
+  const [subscriptions, payloadSize] = await Promise.all([
+    invoke<FilterSubscription[]>("list_filter_subscriptions"),
+    invoke<number>("rules_payload_size"),
+  ]);
+  const listEl = document.querySelector("#filter-list");
+  if (listEl) {
+    listEl.replaceChildren(
+      ...subscriptions.map((sub) => {
+        const li = document.createElement("li");
+        const box = document.createElement("input");
+        box.type = "checkbox";
+        box.checked = sub.enabled;
+        box.addEventListener("change", async () => {
+          try {
+            await invoke("set_filter_subscription_enabled", { id: sub.id, enabled: box.checked });
+          } catch (e) {
+            setFilterStatus(String(e));
+          }
+          await refreshFilterSubscriptions();
+        });
+        const remove = document.createElement("button");
+        remove.textContent = "Remove";
+        remove.addEventListener("click", async () => {
+          try {
+            await invoke("delete_filter_subscription", { id: sub.id });
+          } catch (e) {
+            setFilterStatus(String(e));
+          }
+          await refreshFilterSubscriptions();
+        });
+        li.append(
+          box,
+          ` ${sub.name} (${sub.id}) · ${sub.blocked.length} domains · ${skipSummary(sub.report)} · ${sub.source_label} `,
+          remove,
+        );
+        return li;
+      }),
+    );
+  }
+  const sizeEl = document.querySelector("#rules-size");
+  if (sizeEl) {
+    sizeEl.textContent =
+      payloadSize > 1024 * 1024
+        ? `Rules payload is ${(payloadSize / (1024 * 1024)).toFixed(1)} MiB.`
+        : "";
+  }
+}
+
 interface CallRules {
   blocked: string[];
   allowed: string[];
@@ -1156,6 +1299,7 @@ function refreshAll() {
   refreshBlockedApps();
   refreshBlockedDomains();
   refreshAppCatalog();
+  refreshFilterSubscriptions();
   refreshKeywords();
   refreshKeywordAlerts();
   refreshCallRules();
@@ -1314,6 +1458,43 @@ window.addEventListener("DOMContentLoaded", () => {
       await refreshAppCatalog();
     } catch (e) {
       setAppStatus(String(e));
+    }
+  });
+  document.querySelector("#filter-preview-btn")?.addEventListener("click", async () => {
+    const path = document.querySelector<HTMLInputElement>("#filter-path")?.value.trim();
+    if (!path) return;
+    try {
+      renderFilterPreview(await invoke<FilterPreview>("preview_filter_import", { path }));
+      setFilterStatus("");
+    } catch (e) {
+      renderFilterPreview(null);
+      setFilterStatus(String(e));
+    }
+  });
+  document.querySelector("#filter-apply-btn")?.addEventListener("click", async () => {
+    const path = document.querySelector<HTMLInputElement>("#filter-path")?.value.trim();
+    const name = document.querySelector<HTMLInputElement>("#filter-name")?.value.trim();
+    if (!path || !name) {
+      setFilterStatus("Path and name are required.");
+      return;
+    }
+    try {
+      const preview = await invoke<FilterPreview>("preview_filter_import", { path });
+      renderFilterPreview(preview);
+      let replace = false;
+      if (preview.duplicate_of) {
+        replace = confirm(`Already imported as ${preview.duplicate_of}. Replace it?`);
+        if (!replace) return;
+      }
+      const sub = await invoke<FilterSubscription>("apply_filter_import", {
+        path,
+        name,
+        replace,
+      });
+      setFilterStatus(`Imported ${sub.name} (${sub.id}).`);
+      await refreshFilterSubscriptions();
+    } catch (e) {
+      setFilterStatus(String(e));
     }
   });
   document.querySelector("#keyword-add-btn")?.addEventListener("click", async () => {

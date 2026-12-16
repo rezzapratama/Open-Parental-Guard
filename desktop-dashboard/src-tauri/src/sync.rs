@@ -826,6 +826,11 @@ impl SyncState {
         self.store.delete(&filter_meta_name(id))
     }
 
+    /// Ukuran payload `/rules` yang akan dikirim.
+    pub fn rules_payload_size(&self) -> Result<usize, String> {
+        Ok(try_rules_json(self)?.len())
+    }
+
     /// Ringkasan berkas filter tanpa menyimpan apa pun.
     pub fn preview_filter_import(&self, path: &str) -> Result<FilterPreview, String> {
         let input = fs::read(path).map_err(|e| format!("could not read filter file: {e}"))?;
@@ -2128,6 +2133,7 @@ mod tests {
     #[test]
     fn exception_lines_never_open_domains() {
         let (mut s, dir) = fresh_state("filter-exception");
+        let before = s.rules_payload_size().unwrap();
         let path = dir.join("only-exception.txt");
         fs::write(&path, "@@||allow.example^\n").unwrap();
         let sub = s
@@ -2139,6 +2145,7 @@ mod tests {
                 .unwrap()
                 .contains(&"allow.example".to_string())
         );
+        assert_eq!(s.rules_payload_size().unwrap(), before);
         let _ = fs::remove_dir_all(&dir);
     }
 
