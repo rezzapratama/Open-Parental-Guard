@@ -1,0 +1,4 @@
+module opg_coreFFI {
+    header "opg_coreFFI.h"
+    export *
+}
