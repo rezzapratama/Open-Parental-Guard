@@ -1,6 +1,7 @@
 import Foundation
 import Observation
 import PagariKit
+import PolicyCore
 
 /// Keadaan aplikasi: pairing tersimpan, aturan terakhir, dan pesan status.
 @MainActor
@@ -13,6 +14,7 @@ final class AppState {
     var token: String?
     var pin: String?
     var summary: RulesSummary?
+    var policy: PolicyBridge?
     var message: String?
     var busy = false
 
@@ -72,6 +74,9 @@ final class AppState {
         do {
             let data = try await client.rules(token: token)
             summary = RulesSummary.parse(data)
+            let engine = PolicyBridge()
+            try engine.load(rulesJSON: String(decoding: data, as: UTF8.self))
+            policy = engine
             try? await client.pushStatus(token: token)
             message = "Aturan diperbarui."
         } catch {
@@ -79,10 +84,17 @@ final class AppState {
         }
     }
 
+    /// Keputusan domain dari inti Rust yang sama dengan Android dan dashboard.
+    func checkDomain(_ text: String) -> DomainDecision? {
+        guard !text.trimmingCharacters(in: .whitespaces).isEmpty else { return nil }
+        return policy?.checkDomain(text)
+    }
+
     func unpair() {
         token = nil
         pin = nil
         summary = nil
+        policy = nil
         endpoint = nil
         store.delete(account: "token")
         store.delete(account: "certPin")
