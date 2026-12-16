@@ -1,7 +1,10 @@
 import SwiftUI
+import PolicyCore
 
 struct HomeView: View {
     let state: AppState
+    @State private var domain = ""
+    @State private var domainResult: String?
 
     var body: some View {
         Form {
@@ -23,6 +26,25 @@ struct HomeView: View {
                     }
                 } else {
                     Text("Belum ada aturan yang ditarik.").font(.footnote)
+                }
+            }
+            Section("Periksa domain") {
+                TextField("mis. contoh.com atau https://...", text: $domain)
+                    .autocorrectionDisabled()
+                Button("Periksa") {
+                    guard let decision = state.checkDomain(domain) else {
+                        domainResult = "Aturan belum dimuat."
+                        return
+                    }
+                    if decision.blocked {
+                        domainResult = "Diblokir: \(decision.matchedDomain ?? decision.host)"
+                    } else {
+                        domainResult = "Diizinkan: \(decision.host)"
+                    }
+                }
+                .disabled(domain.isEmpty)
+                if let domainResult {
+                    Text(domainResult).font(.footnote)
                 }
             }
             if let message = state.message {
