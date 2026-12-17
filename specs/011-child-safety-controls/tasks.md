@@ -87,12 +87,12 @@
 
 ### Implementation
 
-- [ ] T022 [US2] Implementasikan `AppPolicy` izin/blokir per aplikasi di `opg-core/src/policy/` dan `opg-core/src/storage/`, dengan uji perubahan kebijakan berlaku untuk aplikasi baru dalam 60 detik (FR-018, FR-019).
-- [ ] T023 [US2] Implementasikan batas harian dan jadwal pemakaian di `opg-core/src/policy/`, dengan uji batas, jadwal lintas tengah malam, dan hari libur (FR-020).
+- [x] T022 [US2] Implementasikan `AppPolicy` izin/blokir per aplikasi di `opg-core/src/policy/` dan `opg-core/src/storage/`, dengan uji perubahan kebijakan berlaku untuk aplikasi baru dalam 60 detik (FR-018, FR-019).
+- [x] T023 [US2] Implementasikan batas harian dan jadwal pemakaian di `opg-core/src/policy/`, dengan uji batas, jadwal lintas tengah malam, dan hari libur (FR-020).
 - [ ] T024 [US2] Implementasikan peringatan sebelum batas dan halaman blokir setelah batas atau jadwal berakhir di `android-agent/.../service/` dan `desktop-dashboard/src/` (FR-021, FR-022).
 - [ ] T025 [US2] Implementasikan pengecualian sementara oleh orang tua di `opg-core/src/policy/` dan kontrol dashboard, dengan uji pengecualian kedaluwarsa (FR-023).
-- [ ] T026 [US2] Buat penghitungan waktu tahan reboot, perubahan jam, dan perubahan zona waktu di `opg-core/src/policy/` dengan waktu monotonik dan uji batas jam (termasuk jam mundur) (FR-024).
-- [ ] T027 [US2] Cegah penghapusan aplikasi atau data tanpa kredensial orang tua (sejauh platform mengizinkan) dan implementasikan unpair berkredensial yang menghapus data lokal di `opg-core/src/session.rs` dan `android-agent/.../service/` (FR-039, FR-043).
+- [x] T026 [US2] Buat penghitungan waktu tahan reboot, perubahan jam, dan perubahan zona waktu di `opg-core/src/policy/` dengan waktu monotonik dan uji batas jam (termasuk jam mundur) (FR-024).
+- [x] T027 [US2] Cegah penghapusan aplikasi atau data tanpa kredensial orang tua (sejauh platform mengizinkan) dan implementasikan unpair berkredensial yang menghapus data lokal di `opg-core/src/session.rs` dan `android-agent/.../service/` (FR-039, FR-043).
 - [ ] T028 [US2] Tambah kontrol dashboard untuk daftar aplikasi, batas, jadwal, dan pengecualian di `desktop-dashboard/src/`, dengan uji komponen.
 
 **Checkpoint**: US1 dan US2 berfungsi. Kontrol orang tua sehari-hari lengkap.

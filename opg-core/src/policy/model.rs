@@ -138,4 +138,6 @@ pub enum PolicyError {
     InvalidValue,
     #[error("jadwal downtime tidak valid")]
     InvalidSchedule,
+    #[error("pengecualian sementara tidak valid")]
+    InvalidException,
 }

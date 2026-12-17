@@ -1,10 +1,12 @@
 //! Mesin kebijakan bersama: model aturan, parser ketat, matcher, dan keputusan.
 
 pub mod decision;
+pub mod exception;
 pub mod matcher;
 pub mod model;
 pub mod parse;
 
+use crate::policy::exception::TemporaryException;
 use crate::policy::matcher::DomainMatcher;
 use crate::policy::model::{
     AppDecision, CallDecision, DomainDecision, FamilyRules, PolicyError, Weekday,
@@ -17,6 +19,7 @@ pub(crate) struct State {
     pub(crate) rules: FamilyRules,
     pub(crate) downtime_latch: Option<u64>,
     pub(crate) domain_matcher: DomainMatcher,
+    pub(crate) exceptions: Vec<TemporaryException>,
 }
 
 /// Objek stateful yang memegang snapshot aturan berlaku.
@@ -69,6 +72,50 @@ impl PolicyEngine {
     ) -> AppDecision {
         self.lock()
             .decide_app(&package, used_ms_today, local_minute, weekday, monotonic_ms)
+    }
+
+    /// Keputusan dengan waktu dinding, sehingga pengecualian sementara berlaku.
+    pub fn decide_app_at(
+        &self,
+        package: String,
+        used_ms_today: u64,
+        local_minute: u32,
+        weekday: Weekday,
+        monotonic_ms: u64,
+        now_ms: u64,
+    ) -> AppDecision {
+        self.lock().decide_app_at(
+            &package,
+            used_ms_today,
+            local_minute,
+            weekday,
+            monotonic_ms,
+            now_ms,
+        )
+    }
+
+    /// Peringatan 5 menit sebelum batas harian habis.
+    pub fn warning_due(&self, package: String, used_ms_today: u64) -> bool {
+        self.lock().warning_due(&package, used_ms_today)
+    }
+
+    /// Beri pengecualian sementara untuk satu paket.
+    pub fn grant_exception(
+        &self,
+        package: String,
+        now_ms: u64,
+        duration_ms: u64,
+    ) -> Result<(), PolicyError> {
+        let exception = TemporaryException::grant(&package, now_ms, duration_ms)?;
+        let mut state = self.lock();
+        state.prune_exceptions(now_ms);
+        state.exceptions.push(exception);
+        Ok(())
+    }
+
+    /// true jika ada pengecualian aktif.
+    pub fn has_exception(&self, package: String, now_ms: u64) -> bool {
+        self.lock().has_active_exception(&package, now_ms)
     }
 
     /// Keputusan untuk satu teks domain atau URL.
