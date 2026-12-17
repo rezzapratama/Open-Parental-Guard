@@ -38,11 +38,14 @@ docs/specs/
 # Agent & tool state (local only)
 .claude/
 .opencode/
-.specify/
+/.specify/*
+!/.specify/memory/
+/.specify/memory/*
+!/.specify/memory/constitution.md
 .remember/
 .enola/
 .impeccable/
-memory/
+/memory/
 handoff/
 handoff*.md
 graphify-out/
