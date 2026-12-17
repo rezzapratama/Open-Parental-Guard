@@ -174,3 +174,9 @@ Task: "T007 [US2] Gerbang iOS"
 - **`opg-cli`**: Sumbernya terlacak (`Cargo.toml`, `Cargo.lock`, `src/main.rs`). Hanya `target/` dan `.DS_Store` yang diabaikan. Keputusan D-1 ada di `specs/012-repo-folder-reorg/research.md` dan `docs/decisions.md`.
 - **Gerbang berat**: T007 membangun `opg-core` untuk tiga target. Butuh waktu dan jaringan untuk `rustup target add`.
 - **Batas lingkup**: Jangan ubah kode Rust, dependensi, format wire, skema storage, atau permukaan UniFFI.
+
+---
+
+## Phase 7: Convergence
+
+- [x] T013 Perbaiki path arsip statis di `ios-agent/Pagari/README.md:23` menjadi `../opg-core/target/...` agar cocok dengan `cd ios-agent` di blok sebelumnya per FR-007 (partial)

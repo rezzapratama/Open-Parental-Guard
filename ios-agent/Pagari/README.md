@@ -20,7 +20,7 @@ cd ios-agent
 ./scripts/build-core.sh      # bangun macOS + iOS, generate binding Swift
 ```
 
-Arsip statis masuk ke `opg-core/target/...`. Pilih yang cocok sebelum build:
+Arsip statis masuk ke `../opg-core/target/...`. Pilih yang cocok sebelum build:
 
 ```bash
 ./scripts/select-core.sh macos       # untuk swift test
