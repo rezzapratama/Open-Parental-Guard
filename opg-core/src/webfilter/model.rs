@@ -6,6 +6,53 @@ use serde::{Deserialize, Serialize};
 /// Panjang maksimum nama domain menurut DNS.
 pub const MAX_DOMAIN: usize = 253;
 
+/// Kategori daftar filter. Kategori ditentukan oleh sumber daftar, bukan oleh URL.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
+pub enum FilterCategory {
+    Adult,
+    Ads,
+    Malware,
+    Tracking,
+    Other,
+}
+
+impl FilterCategory {
+    pub const ALL: [FilterCategory; 5] = [
+        FilterCategory::Adult,
+        FilterCategory::Ads,
+        FilterCategory::Malware,
+        FilterCategory::Tracking,
+        FilterCategory::Other,
+    ];
+
+    /// Kategori yang diblokir pada profil perlindungan bawaan.
+    pub const DEFAULT_BLOCKED: [FilterCategory; 3] = [
+        FilterCategory::Adult,
+        FilterCategory::Ads,
+        FilterCategory::Malware,
+    ];
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            FilterCategory::Adult => "adult",
+            FilterCategory::Ads => "ads",
+            FilterCategory::Malware => "malware",
+            FilterCategory::Tracking => "tracking",
+            FilterCategory::Other => "other",
+        }
+    }
+
+    pub fn parse(value: &str) -> Option<Self> {
+        Self::ALL
+            .into_iter()
+            .find(|category| category.as_str() == value)
+    }
+
+    pub fn blocked_by_default(self) -> bool {
+        Self::DEFAULT_BLOCKED.contains(&self)
+    }
+}
+
 /// Satu agregat kunjungan domain dari perangkat anak.
 #[derive(uniffi::Record, Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct WebVisit {
@@ -71,6 +118,19 @@ pub enum WebFilterError {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn kategori_roundtrip_dan_bawaan() {
+        for category in FilterCategory::ALL {
+            assert_eq!(FilterCategory::parse(category.as_str()), Some(category));
+        }
+        assert_eq!(FilterCategory::parse("lain"), None);
+        assert!(FilterCategory::Adult.blocked_by_default());
+        assert!(FilterCategory::Ads.blocked_by_default());
+        assert!(FilterCategory::Malware.blocked_by_default());
+        assert!(!FilterCategory::Tracking.blocked_by_default());
+        assert!(!FilterCategory::Other.blocked_by_default());
+    }
 
     #[test]
     fn visit_needs_domain_and_count() {
