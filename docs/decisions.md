@@ -13,6 +13,11 @@ kerja sesi tetap lokal di `memory/`.
 **Impact:** Bagian "CLI" dan baris status CLI dihapus dari `README.md`. Aturan `opg-cli/` di `.gitignore` dipertahankan sebagai keputusan yang disengaja. Konstitusi XII tetap menyebut `opg-cli` sebagai lokasi CLI diagnostik; crate itu hanya ada di lokal maintainer. Melacak sumber CLI memerlukan keputusan baru.
 **Status:** superseded (2026-12-18 oleh entri "`opg-cli` dilacak")
 
+## 2026-12-18 — Spec 012: proses cabang dikoreksi
+**Why:** Commit `32be033` (perapian folder spec 012) masuk langsung ke `main` dan `origin/main` tanpa pull request. Konstitusi XI menuntut perubahan arsitektur lewat spec, dan konstitusi melarang push langsung ke `main`.
+**Impact:** Sisa pekerjaan spec 012 dikerjakan di cabang `012-repo-folder-reorg` dan digabungkan lewat pull request. Riwayat `32be033` tidak ditulis ulang. Tidak ada perubahan kode pada commit itu.
+**Status:** active
+
 ## 2026-12-18 — Spec 012: `opg-cli` dilacak
 **Why:** Maintainer mengubah keputusan. `README.md` dan konstitusi XII menyebut crate CLI. Klon baru harus bisa menjalankan `info`, `pair-code`, dan `keygen`. Crate lulus `cargo fmt --check` dan `cargo clippy -D warnings`. Sumbernya bebas blok private key dan path lokal absolut.
 **Impact:** Aturan `opg-cli/` dihapus dari `.gitignore`. `opg-cli/Cargo.toml`, `opg-cli/Cargo.lock`, dan `opg-cli/src/main.rs` terlacak. `opg-cli` masuk deteksi crate di `.github/workflows/core-ci.yml`. Bagian "CLI" dan baris status CLI kembali ke `README.md`. Build `target/` tetap diabaikan `**/target/`.
