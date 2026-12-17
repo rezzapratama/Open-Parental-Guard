@@ -133,3 +133,13 @@ user-facing ones:
   `||example.org^` enabled, Chrome showed `DNS_PROBE_FINISHED_NXDOMAIN`;
   after disabling it, the page loaded. The test subscriptions were removed
   afterwards and the manual `example.com` block was restored.
+- 009 T023 and T024 done and pushed (`ad05250`): app catalog terms are in
+  `docs/filter-import.md`; opg-core 208 tests, dashboard 101, Android JVM
+  116 all pass. Never run cargo and the JVM tests at the same time: both
+  use the host `libopg_core.dylib`.
+- 009 T013 partially verified: TikTok was blocked through the catalog on
+  the emulator (tiktok.com and www.tiktok.com did not resolve; example.org
+  did; the manual example.com block stayed). The visual Chrome check did
+  not finish: the emulator process was killed by a 10-minute background
+  limit and its app data reverted to an older state, so re-pairing was
+  needed. T013 stays open until Chrome itself shows both pages.
