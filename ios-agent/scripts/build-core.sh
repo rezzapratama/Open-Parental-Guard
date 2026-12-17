@@ -2,7 +2,7 @@
 # Bangun inti Rust untuk iOS dan macOS, lalu hasilkan binding Swift.
 # Arsip .a tidak dikomit; pilih per target dengan select-core.sh.
 set -euo pipefail
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/../.."
 
 rustup target add aarch64-apple-ios aarch64-apple-ios-sim >/dev/null
 
@@ -30,4 +30,4 @@ cp "$out/opg_coreFFI.modulemap" ios-agent/Pagari/Sources/opg_coreFFI/module.modu
 
 echo "Binding Swift ditulis ke ios-agent/Pagari/Sources."
 echo "Arsip statis ada di opg-core/target/<target>/release/libopg_core.a."
-echo "Lalu jalankan ios-agent/select-core.sh <macos|simulator|device>."
+echo "Lalu jalankan ios-agent/scripts/select-core.sh <macos|simulator|device>."

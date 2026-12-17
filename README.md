@@ -1,7 +1,7 @@
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/branding/pagari-saja/lockups/kombinasi/pagari-saja-lockup-kombinasi-reversed.svg">
-    <img src="docs/branding/pagari-saja/lockups/kombinasi/pagari-saja-lockup-kombinasi.svg" alt="Pagari Saja" width="640">
+    <source media="(prefers-color-scheme: dark)" srcset="assets/brand/pagari-saja/lockups/kombinasi/pagari-saja-lockup-kombinasi-reversed.svg">
+    <img src="assets/brand/pagari-saja/lockups/kombinasi/pagari-saja-lockup-kombinasi.svg" alt="Pagari Saja" width="640">
   </picture>
 </p>
 

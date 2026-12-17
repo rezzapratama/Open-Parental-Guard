@@ -17,15 +17,15 @@ dari Apple.
 
 ```bash
 cd ios-agent
-./build-core.sh              # bangun macOS + iOS, generate binding Swift
+./scripts/build-core.sh      # bangun macOS + iOS, generate binding Swift
 ```
 
 Arsip statis masuk ke `opg-core/target/...`. Pilih yang cocok sebelum build:
 
 ```bash
-./select-core.sh macos       # untuk swift test
-./select-core.sh simulator   # untuk simulator iOS
-./select-core.sh device      # untuk iPhone
+./scripts/select-core.sh macos       # untuk swift test
+./scripts/select-core.sh simulator   # untuk simulator iOS
+./scripts/select-core.sh device      # untuk iPhone
 ```
 
 ## Bangun dan uji

@@ -5,8 +5,8 @@
 # path takes over within MAX_FAILOVER_SEC and nothing crashes.
 #
 # Usage:
-#   scripts/measure-failover.sh
-#   MAX_FAILOVER_SEC=90 scripts/measure-failover.sh
+#   scripts/diagnostics/measure-failover.sh
+#   MAX_FAILOVER_SEC=90 scripts/diagnostics/measure-failover.sh
 #
 # Exit: 0 pass, 1 timeout or crash, 2 no device.
 set -euo pipefail

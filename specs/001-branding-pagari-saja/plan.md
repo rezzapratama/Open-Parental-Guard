@@ -50,15 +50,20 @@ specs/001-branding-pagari-saja/
 ### Source Code (repository root)
 
 ```text
-docs/branding/pagari-saja/
+docs/brand/pagari-saja/
+├── panduan-merek.md
+└── kontras-wcag.md
+
+assets/brand/pagari-saja/
 ├── pagari-saja-symbol.svg
 ├── pagari-saja-symbol-small.svg
 ├── pagari-saja-symbol-reversed.svg
-├── panduan-merek.md
 ├── color/
 │   ├── pagari-saja-symbol-taman.svg
 │   ├── app-icon-taman.svg
 │   └── maskable-taman.svg
+├── lockups/
+│   └── kombinasi/
 └── web/
     ├── favicon.ico
     ├── favicon.svg
@@ -73,7 +78,7 @@ docs/branding/pagari-saja/
     └── organization.jsonld.example
 ```
 
-**Structure Decision**: Aset merek berada di `docs/branding/` karena bersifat dokumentasi dan bukan kode produk. Spec berada di `specs/` sesuai konvensi Spec Kit.
+**Structure Decision**: Panduan merek berada di `docs/brand/`, aset final berada di `assets/brand/`, dan spesifikasi berada di `specs/` sesuai konvensi Spec Kit.
 
 ## Complexity Tracking
 

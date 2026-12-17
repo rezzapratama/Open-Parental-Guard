@@ -121,6 +121,6 @@ Pemilik situs ingin tautan tampil rapi di media sosial dan mesin pencari. Domain
 
 - Hanya simbol; wordmark belum ada.
 - Domain belum tersedia.
-- `data-model.md` dan `contracts/` tidak berlaku (N/A): tidak ada entitas runtime atau API. Kontrak aset web ada di `docs/branding/pagari-saja/web/`.
+- `data-model.md` dan `contracts/` tidak berlaku (N/A): tidak ada entitas runtime atau API. Kontrak aset web ada di `assets/brand/pagari-saja/web/`.
 - Format keluaran SVG dan PNG.
 - Tidak ada kebutuhan cetak fisik pada tahap ini.

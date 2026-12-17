@@ -4,8 +4,8 @@
 # percent per hour on a mid-range test device.
 #
 # Usage:
-#   scripts/measure-battery.sh                 # full hour
-#   DURATION_MIN=1 INTERVAL_SEC=20 scripts/measure-battery.sh   # quick smoke
+#   scripts/diagnostics/measure-battery.sh                 # full hour
+#   DURATION_MIN=1 INTERVAL_SEC=20 scripts/diagnostics/measure-battery.sh   # quick smoke
 #
 # Exit: 0 pass, 1 over the bound, 2 invalid run (charging or no device).
 set -euo pipefail

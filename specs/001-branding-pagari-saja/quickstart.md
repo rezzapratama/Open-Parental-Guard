@@ -2,21 +2,21 @@
 
 ## Memakai aset sekarang
 
-1. Salin isi `docs/branding/pagari-saja/web/` ke root situs.
+1. Salin isi `assets/brand/pagari-saja/web/` ke root situs.
 2. Tempel isi `head-snippet-relative.html` ke `<head>`.
 3. Jangan blok `favicon.ico` di `robots.txt`.
 
 ## Memakai aset berwarna
 
-- Simbol umum: `color/pagari-saja-symbol-taman.svg`.
-- App icon: `color/app-icon-taman.svg`.
-- Ikon maskable: `color/maskable-taman.svg`.
+- Simbol umum: `assets/brand/pagari-saja/color/pagari-saja-symbol-taman.svg`.
+- App icon: `assets/brand/pagari-saja/color/app-icon-taman.svg`.
+- Ikon maskable: `assets/brand/pagari-saja/color/maskable-taman.svg`.
 
 ## Ukuran dan latar
 
-- 16 px: `pagari-saja-symbol-small.svg`, satu warna.
-- Latar gelap: `pagari-saja-symbol-reversed.svg`.
-- Latar terang: `color/pagari-saja-symbol-taman.svg`.
+- 16 px: `assets/brand/pagari-saja/pagari-saja-symbol-small.svg`, satu warna.
+- Latar gelap: `assets/brand/pagari-saja/pagari-saja-symbol-reversed.svg`.
+- Latar terang: `assets/brand/pagari-saja/color/pagari-saja-symbol-taman.svg`.
 
 ## Setelah domain tersedia
 
@@ -28,7 +28,7 @@
 ## Verifikasi ulang
 
 ```bash
-python3 scripts/svg_audit.py docs/branding/pagari-saja/color/pagari-saja-symbol-taman.svg
+python3 scripts/brand/svg_audit.py assets/brand/pagari-saja/color/pagari-saja-symbol-taman.svg
 ```
 
 Gunakan audit SVG dari skill `logo-design` bila simbol diubah.

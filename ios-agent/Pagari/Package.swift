@@ -23,7 +23,7 @@ let package = Package(
     ],
     targets: [
         // Header and modulemap for the shared Rust core.
-        // lib/libopg_core.a is chosen per platform by ios-agent/select-core.sh.
+        // lib/libopg_core.a is chosen per platform by ios-agent/scripts/select-core.sh.
         .systemLibrary(
             name: "opg_coreFFI",
             path: "Sources/opg_coreFFI"

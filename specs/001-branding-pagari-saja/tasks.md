@@ -41,9 +41,9 @@
 
 **Independent Test**: Render 16, 32, dan 512 px; cek jumlah komponen dan kontras.
 
-- [x] T006 [US1] Simpan master hitam di `docs/branding/pagari-saja/pagari-saja-symbol.svg`
-- [x] T007 [P] [US1] Buat potongan 16 px di `docs/branding/pagari-saja/pagari-saja-symbol-small.svg`
-- [x] T008 [P] [US1] Buat versi reversed di `docs/branding/pagari-saja/pagari-saja-symbol-reversed.svg`
+- [x] T006 [US1] Simpan master hitam di `assets/brand/pagari-saja/pagari-saja-symbol.svg`
+- [x] T007 [P] [US1] Buat potongan 16 px di `assets/brand/pagari-saja/pagari-saja-symbol-small.svg`
+- [x] T008 [P] [US1] Buat versi reversed di `assets/brand/pagari-saja/pagari-saja-symbol-reversed.svg`
 - [x] T009 [US1] Audit SVG dan render 16/32/512 px
 - [x] T010 [US1] Pastikan 16 px tetap satu komponen
 
@@ -57,9 +57,9 @@
 
 **Independent Test**: Buka halaman lokal dengan `head-snippet-relative.html`.
 
-- [x] T011 [US2] Buat favicon satu warna dan app icon berwarna di `docs/branding/pagari-saja/web/`
-- [x] T012 [P] [US2] Tulis `docs/branding/pagari-saja/web/site.webmanifest` dengan path relatif dan `start_url: "."`
-- [x] T013 [P] [US2] Tulis `docs/branding/pagari-saja/web/head-snippet-relative.html`
+- [x] T011 [US2] Buat favicon satu warna dan app icon berwarna di `assets/brand/pagari-saja/web/`
+- [x] T012 [P] [US2] Tulis `assets/brand/pagari-saja/web/site.webmanifest` dengan path relatif dan `start_url: "."`
+- [x] T013 [P] [US2] Tulis `assets/brand/pagari-saja/web/head-snippet-relative.html`
 - [x] T014 [US2] Verifikasi dimensi 16, 32, 48, 180, 192, dan 512 px
 
 **Checkpoint**: Aset web bisa dipasang tanpa domain.
@@ -72,7 +72,7 @@
 
 **Independent Test**: Kontributor memilih varian benar hanya dari panduan.
 
-- [x] T015 [P] [US3] Tulis `docs/branding/pagari-saja/panduan-merek.md`
+- [x] T015 [P] [US3] Tulis `docs/brand/pagari-saja/panduan-merek.md`
 - [x] T016 [P] [US3] Tambah tabel palet dan kontras
 - [x] T017 [P] [US3] Tambah aturan ruang kosong, ukuran minimum, latar, dan larangan
 - [x] T018 [US3] Tambah daftar aset final
@@ -87,9 +87,9 @@
 
 **Independent Test**: Isi `SITE_URL`, lalu validasi OG dan JSON-LD.
 
-- [x] T019 [P] [US4] Buat `docs/branding/pagari-saja/web/og-taman.png` dan SVG sumbernya
-- [x] T020 [P] [US4] Tulis `docs/branding/pagari-saja/web/head-seo-snippet.html`
-- [x] T021 [P] [US4] Tulis `docs/branding/pagari-saja/web/organization.jsonld.example`
+- [x] T019 [P] [US4] Buat `assets/brand/pagari-saja/web/og-taman.png` dan SVG sumbernya
+- [x] T020 [P] [US4] Tulis `assets/brand/pagari-saja/web/head-seo-snippet.html`
+- [x] T021 [P] [US4] Tulis `assets/brand/pagari-saja/web/organization.jsonld.example`
 - [ ] T022 [US4] Isi `SITE_URL` setelah domain tersedia
 - [ ] T023 [US4] Validasi OG dan JSON-LD setelah domain tersedia
 
@@ -99,7 +99,7 @@
 
 ## Phase 7: Polish & Cross-Cutting Concerns
 
-- [x] T024 Pindai rahasia di `docs/branding/pagari-saja/`
+- [x] T024 Pindai rahasia di `docs/brand/pagari-saja/` dan `assets/brand/pagari-saja/`
 - [x] T025 Commit aset final sebagai `85df3f3`
 - [x] T026 Bersihkan file non-final dan buat cadangan `pagari-saja-backup-2026-12-15.tar.gz`
 - [ ] T027 Push branch/PR berisi aset web (jangan pakai hash tetap)

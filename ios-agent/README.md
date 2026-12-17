@@ -5,7 +5,7 @@ binding Swift.
 
 ## Isi
 
-- `build-core.sh`: membangun `opg-core` sebagai `staticlib` untuk perangkat
+- `scripts/build-core.sh`: membangun `opg-core` sebagai `staticlib` untuk perangkat
   (`aarch64-apple-ios`) dan simulator (`aarch64-apple-ios-sim`), lalu
   menghasilkan binding Swift.
 - `Generated/`: `opg_core.swift`, `opg_coreFFI.h`, dan
@@ -13,7 +13,7 @@ binding Swift.
   agar proyek Xcode bisa langsung memakainya.
 
 Arsip statis `libopg_core.a` (sekitar 34 MB per target) tidak dikomit. Jalankan
-`./ios-agent/build-core.sh` untuk membuatnya.
+`./ios-agent/scripts/build-core.sh` untuk membuatnya.
 
 ## Batas Apple
 

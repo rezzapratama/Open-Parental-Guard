@@ -8,6 +8,11 @@ kerja sesi tetap lokal di `memory/`.
 
 ---
 
+## 2026-12-18 — Perapian folder repo sesuai spec 012
+**Why:** `docs/branding/pagari-saja/` mencampur panduan merek dan aset final. Skrip diagnostik, alat audit SVG, dan skrip bantuan iOS tersebar di root folder masing-masing.
+**Impact:** Panduan merek pindah ke `docs/brand/pagari-saja/`. Aset final pindah ke `assets/brand/pagari-saja/`. Skrip diagnosa pindah ke `scripts/diagnostics/`. Alat audit SVG pindah ke `scripts/brand/`. Skrip bantuan iOS pindah ke `ios-agent/scripts/`. Semua referensi dan path internal diperbarui.
+**Status:** active
+
 ## 2026-12-18 — Konstitusi v1.3.1: uji wajib, kode modular, galat konsisten, kompatibilitas, arsitektur beku
 **Why:** Tata kelola proyek harus mengikat perubahan kode, bukan hanya menjadi praktik. Prinsip VI diperluas dan prinsip VIII sampai XI ditambahkan. PATCH 1.3.1 menyelaraskan gerbang clippy dengan `core-ci.yml` dan melengkapi daftar modul `opg-core`.
 **Impact:** Perubahan arsitektur dasar wajib punya spec dan persetujuan maintainer sebelum kode. Perubahan kontrak bersifat aditif. Perubahan yang memutus wajib menaikkan versi protokol dan wajib punya migrasi serta rollback. Konstitusi tersimpan di `.specify/memory/constitution.md` dan di-track git; sisa folder `.specify/` tetap lokal.

@@ -1,10 +1,9 @@
 <!--
 Sync Impact Report
-Version change: 1.3.0 → 1.3.1
-Modified principles:
-- VI. Test-First untuk Logika Inti (gerbang clippy selaras dengan CI: --all-targets)
-- VIII. Kode Rapi dan Modular (daftar modul dilengkapi pairing, session, wire)
-Added principles: tidak ada
+Version change: 1.4.0 → 1.5.0
+Modified principles: tidak ada
+Added principles:
+- XIII. Kebersihan Repositori
 Added sections: tidak ada
 Removed sections: tidak ada
 Follow-up TODOs: tidak ada
@@ -142,6 +141,32 @@ Perubahan arsitektur dasar wajib lewat spec di `specs/<nomor>-<fitur>/` dan pers
 
 Rationale: arsitektur yang stabil menjaga keamanan, kompatibilitas, dan biaya perawatan.
 
+### XII. Pemisahan Folder Berdasarkan Tanggung Jawab
+
+Setiap direktori wajib menangani satu tanggung jawab. Kode eksekusi, dokumentasi, konfigurasi, aset, dan skrip bantuan tidak boleh dicampur dalam satu folder.
+
+- Logika inti tinggal di `opg-core` dan `opg-net`. CLI diagnosa tinggal di `opg-cli`.
+- Shim platform tinggal di `android-agent` dan `ios-agent`. Dashboard tinggal di `desktop-dashboard`.
+- Dokumentasi dan spesifikasi tinggal di `docs/` dan `specs/`. Aset merek tinggal di folder aset yang ditetapkan.
+- Skrip bantuan tinggal di `scripts/` dan tidak boleh berisi logika produksi.
+- Setiap pemindahan berkas wajib memperbarui semua path impor dan referensi.
+- Setiap pemindahan berkas wajib lulus pengujian dan build yang terdampak.
+- Pemisahan folder yang mengubah arsitektur dasar wajib mengikuti Prinsip XI.
+
+Rationale: satu folder untuk satu tanggung jawab membuat struktur mudah dipahami, ditinjau, dan dirawat.
+
+### XIII. Kebersihan Repositori
+
+Repositori hanya boleh berisi kode sumber, tes, konfigurasi, dan aset final. Panduan merek dan logo resmi tinggal di `docs/brand/` atau `assets/brand/`.
+
+- Dilarang membuat atau menyimpan catatan brainstorming, memory pribadi, atau file draf di dalam repo.
+- File sementara, hasil build, dan berkas alat lokal wajib masuk `.gitignore`.
+- Aset non-final dan berkas kerja pribadi tinggal di luar repo.
+- Panduan merek dan logo resmi wajib berada di `docs/brand/` atau `assets/brand/`.
+- Setiap PR wajib memeriksa kepatuhan pada aturan ini.
+
+Rationale: repositori publik yang bersih menjaga keamanan, auditabilitas, dan kejelasan riwayat.
+
 ## Batasan Teknis
 
 - Bahasa: Rust 2021 untuk inti; Kotlin untuk Android; TypeScript untuk dashboard Tauri; Swift untuk iOS nanti.
@@ -176,4 +201,4 @@ Konstitusi ini mengungguli praktik lain untuk pekerjaan agen di repositori ini.
 - Perubahan arsitektur tanpa persetujuan maintainer adalah pelanggaran konstitusi.
 - Berkas ini bersifat lokal untuk alat agen. Berkas ini tidak masuk PR.
 
-**Version**: 1.3.1 | **Ratified**: 2026-12-15 | **Last Amended**: 2026-12-18
+**Version**: 1.5.0 | **Ratified**: 2026-12-15 | **Last Amended**: 2026-12-18
