@@ -50,6 +50,37 @@ pub enum SessionError {
     Crypto,
 }
 
+/// Persetujuan yang harus tercatat sebelum fitur sensitif aktif.
+/// Dicabut dengan `revoked_at_ms`, bukan dihapus, agar jejaknya tetap ada.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum ConsentKind {
+    SilentMode,
+    ChatEvidence,
+    RemoteSession,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct ConsentRecord {
+    pub kind: ConsentKind,
+    pub granted_at_ms: u64,
+    pub revoked_at_ms: Option<u64>,
+}
+
+impl ConsentRecord {
+    /// Aktif hanya jika sudah diberikan, belum dicabut, dan waktu masuk akal.
+    pub fn is_active(&self, now_ms: u64) -> bool {
+        self.granted_at_ms <= now_ms
+            && match self.revoked_at_ms {
+                None => true,
+                Some(revoked) => revoked > now_ms && revoked >= self.granted_at_ms,
+            }
+    }
+
+    pub fn revoke(&mut self, now_ms: u64) {
+        self.revoked_at_ms = Some(now_ms.max(self.granted_at_ms));
+    }
+}
+
 /// Sesi berarah dengan satu peer. Simpan per-pasangan di kedua perangkat.
 pub struct Session {
     me: KeyPair,
@@ -225,5 +256,31 @@ mod tests {
     fn meta_terlalu_pendek() {
         let (_anak, mut ortu) = pasangan();
         assert_eq!(ortu.open_message(&[0u8; 10]), Err(SessionError::BadMeta));
+    }
+
+    #[test]
+    fn consent_aktif_hanya_setelah_diberikan_dan_sebelum_dicabut() {
+        let mut c = ConsentRecord {
+            kind: ConsentKind::SilentMode,
+            granted_at_ms: 100,
+            revoked_at_ms: None,
+        };
+        assert!(!c.is_active(99));
+        assert!(c.is_active(100));
+        c.revoke(200);
+        assert!(c.is_active(199));
+        assert!(!c.is_active(200));
+        assert!(!c.is_active(201));
+    }
+
+    #[test]
+    fn consent_dengan_waktu_rusak_tidak_aktif() {
+        let c = ConsentRecord {
+            kind: ConsentKind::ChatEvidence,
+            granted_at_ms: 500,
+            revoked_at_ms: Some(400),
+        };
+        assert!(!c.is_active(450));
+        assert!(!c.is_active(600));
     }
 }

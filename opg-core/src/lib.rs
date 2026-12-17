@@ -22,9 +22,14 @@ pub use pairing::{
     generate_pairing_code, pair_begin, pair_exchange, pair_finish, AttemptVerdict, PairedPeer,
     PairingAttempts, PairingAwaitingIdentity, PairingError, PairingRole, PairingStarted,
 };
-pub use session::{establish_session_id, session_nonce, Session, SessionError};
+pub use session::{
+    establish_session_id, session_nonce, ConsentKind, ConsentRecord, Session, SessionError,
+};
 pub use storage::{
     ImportReport, MigrationReport, Record, RecordInput, RecordKind, Report, ReportCount, Storage,
     StorageError,
 };
-pub use wire::{decode_frame, encode_frame, WireError, MAX_FRAME};
+pub use wire::{
+    decode_frame, encode_frame, SyncBatch, SyncError, SyncRecord, WireError, MAX_BATCH_RECORDS,
+    MAX_FRAME, SYNC_VERSION,
+};
