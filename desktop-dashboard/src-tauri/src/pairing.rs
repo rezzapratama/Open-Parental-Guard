@@ -4,8 +4,8 @@ use std::fs;
 use std::io::Read;
 use std::net::UdpSocket;
 use std::path::PathBuf;
-use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::Mutex;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 pub const PAIRING_PORT: u16 = 48219;
@@ -97,6 +97,8 @@ pub struct RemoteConfig {
 
 pub struct PairingState {
     pub code: String,
+    /// Detik epoch saat `code` dibuat. Kode berlaku 10 menit (opg-core::PAIRING_TTL_MS).
+    pub code_created_at: u64,
     pub devices: Vec<PairedDevice>,
     pub devices_file: PathBuf,
     remote_file: PathBuf,
@@ -109,6 +111,18 @@ pub struct PairingState {
 }
 
 impl PairingState {
+    /// Kode pairing kedaluwarsa setelah 10 menit.
+    pub fn code_expired(&self, now: u64) -> bool {
+        now.saturating_sub(self.code_created_at)
+            .saturating_mul(1000)
+            >= opg_core::PAIRING_TTL_MS
+    }
+
+    fn rotate_code(&mut self, now: u64) {
+        self.code = gen_code();
+        self.code_created_at = now;
+    }
+
     fn save(&self) {
         let _ = crate::persist::save_json(&self.devices_file, &self.devices);
     }
@@ -209,6 +223,7 @@ pub fn load_or_init_state(devices_file: PathBuf) -> PairingState {
         .unwrap_or_default();
     PairingState {
         code: gen_code(),
+        code_created_at: now_secs(),
         devices,
         remote_file: devices_file.with_file_name("remote.json"),
         devices_file,
@@ -437,6 +452,10 @@ fn handle_pair(
     let now = now_secs();
     let mut guard = state.lock().unwrap();
 
+    // Kode kedaluwarsa tidak berlaku lagi, dan kode baru langsung ditampilkan.
+    if guard.code_expired(now) {
+        guard.rotate_code(now);
+    }
     let reply = if guard.lockout.is_locked(source, now) {
         PairResponse {
             status: "locked_try_later",
@@ -458,7 +477,7 @@ fn handle_pair(
                 });
                 guard.lockout.clear(source);
                 guard.save_lockout();
-                guard.code = gen_code(); // rotate: the used code no longer works
+                guard.rotate_code(now); // rotate: the used code no longer works
                 guard.save();
                 let remote = read_remote_config(&guard.remote_file);
                 PairResponse {
@@ -518,6 +537,27 @@ mod tests {
             );
             assert_eq!(reply.status_code().0, 413, "{url}");
         }
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn an_expired_code_is_rotated_and_refused() {
+        let dir = pairing_dir("pairing-expiry");
+        let pairing = std::sync::Arc::new(Mutex::new(load_or_init_state(
+            dir.join("paired-devices.json"),
+        )));
+        let old_code = {
+            let mut guard = pairing.lock().unwrap();
+            guard.code_created_at = now_secs() - 600;
+            guard.code.clone()
+        };
+        let request = format!(r#"{{"code":"{old_code}"}}"#);
+        let _ = handle_pair(&pairing, &request, "10.0.0.1");
+        let guard = pairing.lock().unwrap();
+        assert!(guard.devices.is_empty());
+        assert!(!guard.code_expired(now_secs()));
+        assert!(guard.code_created_at + 1 >= now_secs());
+        drop(guard);
         let _ = fs::remove_dir_all(&dir);
     }
 
@@ -671,6 +711,7 @@ mod tests {
         let dir = pairing_dir(name);
         Mutex::new(PairingState {
             code: "000000".into(),
+            code_created_at: now_secs(),
             devices,
             remote_file: dir.join("remote.json"),
             devices_file: dir.join("paired-devices.json"),

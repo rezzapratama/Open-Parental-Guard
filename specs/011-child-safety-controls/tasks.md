@@ -60,7 +60,7 @@
 
 - [x] T008 [US1] Implementasikan pairing kode sekali pakai dengan kedaluwarsa 10 menit dan kepercayaan dua arah untuk beberapa perangkat anak di `opg-core/src/pairing.rs`, dengan uji kode kedaluwarsa, kode dipakai ulang, dan perangkat tak terpasang ditolak (FR-001, FR-002).
 - [x] T009 [US1] Implementasikan kredensial orang tua dan kode pemulihan di `opg-core/src/session.rs` serta `opg-core/src/storage/`, dengan uji anak tidak dapat mengubah pengaturan dan pemulihan dari perangkat orang tua kedua (FR-003).
-- [ ] T010 [P] [US1] Sambungkan alur pairing di dashboard `desktop-dashboard/src/` dan di perangkat anak `android-agent/app/src/main/java/org/openparentalguard/agent/pairing/` lewat binding UniFFI, dengan uji JVM.
+- [x] T010 [P] [US1] Sambungkan alur pairing di dashboard `desktop-dashboard/src/` dan di perangkat anak `android-agent/app/src/main/java/org/openparentalguard/agent/pairing/` lewat binding UniFFI, dengan uji JVM.
 - [ ] T011 [P] [US1] Tambah metadata kategori `adult` dan `ads` serta profil perlindungan bawaan di `opg-core/src/webfilter/model.rs`, `opg-core/src/webfilter/catalog.rs`, dan `opg-core/src/policy/`, dengan uji klasifikasi (FR-008, FR-009).
 - [ ] T012 [US1] Implementasikan impor daftar filter bertanda tangan, pemeriksaan kesegaran, dan sikap fail-closed saat daftar kosong di `opg-core/src/webfilter/filterlist.rs` sesuai `contracts/filter-list.md`, dengan uji daftar rusak ditolak dan tanpa daftar berarti blokir (FR-014, FR-015).
 - [ ] T013 [US1] Implementasikan intersepsi DNS/web di `android-agent/.../service/` (VpnService) yang memanggil keputusan `opg-core`, termasuk browser tertanam dan mode privat, dengan uji unit keputusan (FR-007).
