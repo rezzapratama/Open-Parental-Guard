@@ -28,3 +28,58 @@ desktop-dashboard/src-tauri/target/
 Thumbs.db
 remote/tsnetshim/*.aar
 remote/tsnetshim/*.jar
+
+# Local documentation artifacts (brand assets live in docs/branding)
+docs/arsitektur.html
+docs/arsitektur.delivery.json
+docs/specs/
+branding/
+
+# Agent & tool state (local only)
+.claude/
+.opencode/
+.specify/
+.remember/
+.enola/
+memory/
+handoff/
+handoff*.md
+graphify-out/
+AGENTS.md
+CLAUDE.md
+GEMINI.md
+
+# Local tooling / build output
+opg-cli/
+**/target/
+node_modules/
+dist/
+out/
+*.log
+
+# Research artifacts (REA output stays local)
+research/
+*.apk
+*.aab
+*.ipa
+
+# Extra secret formats
+*.p8
+*.pfx
+*.cer
+*.der
+*.mobileprovision
+*.kdbx
+id_rsa*
+id_ed25519*
+.npmrc
+.netrc
+.pypirc
+credentials.json
+service-account*.json
+*.ovpn
+
+# Local data
+*.db
+*.sqlite
+*.sqlite3
