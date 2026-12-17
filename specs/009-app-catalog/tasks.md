@@ -61,8 +61,8 @@
 
 - [x] T021 [P] Tampilkan label aplikasi dan kategori pada riwayat domain di `desktop-dashboard/src/main.ts`.
 - [x] T022 [P] Ukur ukuran JSON `/rules` dan waktu 10.000 pemeriksaan domain. Catat di `specs/009-app-catalog/research.md`.
-- [ ] T023 Perbarui dokumentasi pengguna di `docs/` bila ada istilah baru. Catatan status lokal (`memory/status.md`) tidak masuk PR.
-- [ ] T024 Jalankan seluruh uji: `cargo test`, `cargo clippy`, uji dashboard, dan uji JVM yang ada.
+- [x] T023 Perbarui dokumentasi pengguna di `docs/` bila ada istilah baru. Catatan status lokal (`memory/status.md`) tidak masuk PR.
+- [x] T024 Jalankan seluruh uji: `cargo test`, `cargo clippy`, uji dashboard, dan uji JVM yang ada.
 
 ## Dependencies
 
