@@ -8,6 +8,16 @@ kerja sesi tetap lokal di `memory/`.
 
 ---
 
+## 2026-12-18 — Spec 012: `opg-cli` tetap di luar repositori
+**Why:** Folder sumber `opg-cli/` diabaikan `.gitignore` sejak commit `cf24f05` dan tidak pernah terlacak. README memuat tiga perintah `cargo run --manifest-path opg-cli/Cargo.toml` yang gagal di klon baru. Maintainer memilih tidak menerbitkan sumber CLI.
+**Impact:** Bagian "CLI" dan baris status CLI dihapus dari `README.md`. Aturan `opg-cli/` di `.gitignore` dipertahankan sebagai keputusan yang disengaja. Konstitusi XII tetap menyebut `opg-cli` sebagai lokasi CLI diagnostik; crate itu hanya ada di lokal maintainer. Melacak sumber CLI memerlukan keputusan baru.
+**Status:** superseded (2026-12-18 oleh entri "`opg-cli` dilacak")
+
+## 2026-12-18 — Spec 012: `opg-cli` dilacak
+**Why:** Maintainer mengubah keputusan. `README.md` dan konstitusi XII menyebut crate CLI. Klon baru harus bisa menjalankan `info`, `pair-code`, dan `keygen`. Crate lulus `cargo fmt --check` dan `cargo clippy -D warnings`. Sumbernya bebas blok private key dan path lokal absolut.
+**Impact:** Aturan `opg-cli/` dihapus dari `.gitignore`. `opg-cli/Cargo.toml`, `opg-cli/Cargo.lock`, dan `opg-cli/src/main.rs` terlacak. `opg-cli` masuk deteksi crate di `.github/workflows/core-ci.yml`. Bagian "CLI" dan baris status CLI kembali ke `README.md`. Build `target/` tetap diabaikan `**/target/`.
+**Status:** active
+
 ## 2026-12-18 — Perapian folder repo sesuai spec 012
 **Why:** `docs/branding/pagari-saja/` mencampur panduan merek dan aset final. Skrip diagnostik, alat audit SVG, dan skrip bantuan iOS tersebar di root folder masing-masing.
 **Impact:** Panduan merek pindah ke `docs/brand/pagari-saja/`. Aset final pindah ke `assets/brand/pagari-saja/`. Skrip diagnosa pindah ke `scripts/diagnostics/`. Alat audit SVG pindah ke `scripts/brand/`. Skrip bantuan iOS pindah ke `ios-agent/scripts/`. Semua referensi dan path internal diperbarui.

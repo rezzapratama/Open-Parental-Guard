@@ -54,7 +54,6 @@ CLAUDE.md
 GEMINI.md
 
 # Local tooling / build output
-opg-cli/
 **/target/
 node_modules/
 dist/
