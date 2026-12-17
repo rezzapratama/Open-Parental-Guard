@@ -33,7 +33,7 @@ remote/tsnetshim/*.jar
 docs/arsitektur.html
 docs/arsitektur.delivery.json
 docs/specs/
-branding/
+/branding/
 
 # Agent & tool state (local only)
 .claude/
