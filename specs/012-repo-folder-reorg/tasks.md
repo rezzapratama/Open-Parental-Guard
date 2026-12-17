@@ -31,7 +31,7 @@ Jangan ulangi pekerjaan berikut:
 
 **Purpose**: Menyimpan artefak plan dan perubahan README di cabang fitur
 
-- [ ] T001 Commit artefak plan, `README.md`, `docs/decisions.md`, `.gitignore`, `.github/workflows/core-ci.yml`, dan `opg-cli/` pada cabang `012-repo-folder-reorg`: `git add specs/012-repo-folder-reorg/ README.md docs/decisions.md .gitignore .github/workflows/core-ci.yml opg-cli/Cargo.toml opg-cli/Cargo.lock opg-cli/src/main.rs`, lalu `git commit -m "chore(repo): track opg-cli and add 012 plan artifacts"`. Jangan tambahkan `opg-cli/target/` atau `opg-cli/.DS_Store`.
+- [x] T001 Commit artefak plan, `README.md`, `docs/decisions.md`, `.gitignore`, `.github/workflows/core-ci.yml`, dan `opg-cli/` pada cabang `012-repo-folder-reorg`: `git add specs/012-repo-folder-reorg/ README.md docs/decisions.md .gitignore .github/workflows/core-ci.yml opg-cli/Cargo.toml opg-cli/Cargo.lock opg-cli/src/main.rs`, lalu `git commit -m "chore(repo): track opg-cli and add 012 plan artifacts"`. Jangan tambahkan `opg-cli/target/` atau `opg-cli/.DS_Store`.
 
 **Checkpoint**: Seluruh artefak plan terlacak di cabang fitur.
 
@@ -53,7 +53,7 @@ Tidak ada tugas. Spec 012 tidak menambah kode, konfigurasi, atau dependensi.
 
 ### Implementation for User Story 1
 
-- [ ] T002 [P] [US1] Jalankan Skenario 1 dan Skenario 2 dari `specs/012-repo-folder-reorg/quickstart.md`. Hasil yang diharapkan: dua pemeriksaan isi folder tanpa keluaran; kedua hitungan mencetak `44`.
+- [x] T002 [P] [US1] Jalankan Skenario 1 dan Skenario 2 dari `specs/012-repo-folder-reorg/quickstart.md`. Hasil yang diharapkan: dua pemeriksaan isi folder tanpa keluaran; kedua hitungan mencetak `44`.
 
 **Checkpoint**: Seluruh tugas US1 selesai. Peta pemindahan terbukti lengkap.
 
@@ -67,11 +67,11 @@ Tidak ada tugas. Spec 012 tidak menambah kode, konfigurasi, atau dependensi.
 
 ### Implementation for User Story 2
 
-- [ ] T003 [P] [US2] Jalankan Skenario 3 dan Skenario 4 dari `specs/012-repo-folder-reorg/quickstart.md` (referensi path lama dan gerbang Rust Inti). Hasil yang diharapkan: Skenario 3 tanpa keluaran; `opg-core` 208 uji lulus; `opg-net` 12 uji lulus; 0 gagal.
-- [ ] T004 [P] [US2] Jalankan Skenario 5 dari `specs/012-repo-folder-reorg/quickstart.md` (skrip bantuan). Hasil yang diharapkan: 5 skrip lulus `bash -n`; audit SVG berakhir dengan kode keluar 0.
-- [ ] T005 [US2] Jalankan gerbang desktop: `cd desktop-dashboard/src-tauri && cargo test`. Jalankan setelah T003 selesai. Hasil yang diharapkan: 0 uji gagal.
-- [ ] T006 [US2] Jalankan gerbang Android: `cd android-agent && ./gradlew testDebugUnitTest`. Jalankan setelah T005 selesai. Hasil yang diharapkan: `BUILD SUCCESSFUL`.
-- [ ] T007 [US2] Jalankan gerbang iOS dari akar repo: `./ios-agent/scripts/build-core.sh`, `./ios-agent/scripts/select-core.sh macos`, lalu `cd ios-agent/Pagari && swift test`. Jalankan setelah T006 selesai. Hasil yang diharapkan: kedua skrip berjalan dari lokasi baru; 0 uji gagal.
+- [x] T003 [P] [US2] Jalankan Skenario 3 dan Skenario 4 dari `specs/012-repo-folder-reorg/quickstart.md` (referensi path lama dan gerbang Rust Inti). Hasil yang diharapkan: Skenario 3 tanpa keluaran; `opg-core` 208 uji lulus; `opg-net` 12 uji lulus; 0 gagal.
+- [x] T004 [P] [US2] Jalankan Skenario 5 dari `specs/012-repo-folder-reorg/quickstart.md` (skrip bantuan). Hasil yang diharapkan: 5 skrip lulus `bash -n`; audit SVG berakhir dengan kode keluar 0.
+- [x] T005 [US2] Jalankan gerbang desktop: `cd desktop-dashboard/src-tauri && cargo test`. Jalankan setelah T003 selesai. Hasil yang diharapkan: 0 uji gagal.
+- [x] T006 [US2] Jalankan gerbang Android: `cd android-agent && ./gradlew testDebugUnitTest`. Jalankan setelah T005 selesai. Hasil yang diharapkan: `BUILD SUCCESSFUL`.
+- [x] T007 [US2] Jalankan gerbang iOS dari akar repo: `./ios-agent/scripts/build-core.sh`, `./ios-agent/scripts/select-core.sh macos`, lalu `cd ios-agent/Pagari && swift test`. Jalankan setelah T006 selesai. Hasil yang diharapkan: kedua skrip berjalan dari lokasi baru; 0 uji gagal.
 
 **Checkpoint**: Seluruh tugas US2 selesai. Tidak ada perubahan perilaku.
 
@@ -85,8 +85,8 @@ Tidak ada tugas. Spec 012 tidak menambah kode, konfigurasi, atau dependensi.
 
 ### Implementation for User Story 3
 
-- [ ] T008 [P] [US3] Hapus folder lokal `opg/` setelah izin eksplisit pengguna. Periksa bahwa `ls -A opg` hanya menampilkan `.DS_Store`, lalu jalankan `rm -rf opg` dari akar repo. Hasil yang diharapkan: `ls -d opg` mencetak `No such file or directory`.
-- [ ] T009 [P] [US3] Jalankan Skenario 6 dan Skenario 7 dari `specs/012-repo-folder-reorg/quickstart.md` (kebersihan repositori dan CLI). Hasil yang diharapkan: tidak ada berkas sementara terlacak; tiga aturan pengabaian tercetak; README memuat perintah CLI; `cargo run --manifest-path opg-cli/Cargo.toml -- --help` mencetak `info`, `pair-code`, dan `keygen`.
+- [x] T008 [P] [US3] Hapus folder lokal `opg/` setelah izin eksplisit pengguna. Periksa bahwa `ls -A opg` hanya menampilkan `.DS_Store`, lalu jalankan `rm -rf opg` dari akar repo. Hasil yang diharapkan: `ls -d opg` mencetak `No such file or directory`.
+- [x] T009 [P] [US3] Jalankan Skenario 6 dan Skenario 7 dari `specs/012-repo-folder-reorg/quickstart.md` (kebersihan repositori dan CLI). Hasil yang diharapkan: tidak ada berkas sementara terlacak; tiga aturan pengabaian tercetak; README memuat perintah CLI; `cargo run --manifest-path opg-cli/Cargo.toml -- --help` mencetak `info`, `pair-code`, dan `keygen`.
 
 **Checkpoint**: Seluruh tugas US3 selesai. Repositori hanya berisi kode sumber, tes, konfigurasi, dokumentasi final, dan aset final.
 
@@ -96,9 +96,9 @@ Tidak ada tugas. Spec 012 tidak menambah kode, konfigurasi, atau dependensi.
 
 **Purpose**: Menutup deviasi proses dan menggabungkan pekerjaan
 
-- [ ] T010 [P] Tambahkan catatan deviasi proses ke `docs/decisions.md`: commit `32be033` masuk langsung ke `main` tanpa pull request; sisa pekerjaan spec 012 lewat pull request dari cabang `012-repo-folder-reorg`. Pakai format entri yang ada (tanggal, Why, Impact, Status).
-- [ ] T011 Buka pull request dari `012-repo-folder-reorg` ke `main`. Cantumkan hasil Skenario 1 sampai 7 dari `specs/012-repo-folder-reorg/quickstart.md` dan hasil gerbang T005 sampai T007.
-- [ ] T012 Perbarui `memory/status.md`: tandai spec 012 selesai dan catat tautan pull request.
+- [x] T010 [P] Tambahkan catatan deviasi proses ke `docs/decisions.md`: commit `32be033` masuk langsung ke `main` tanpa pull request; sisa pekerjaan spec 012 lewat pull request dari cabang `012-repo-folder-reorg`. Pakai format entri yang ada (tanggal, Why, Impact, Status).
+- [x] T011 Buka pull request dari `012-repo-folder-reorg` ke `main`. Cantumkan hasil Skenario 1 sampai 7 dari `specs/012-repo-folder-reorg/quickstart.md` dan hasil gerbang T005 sampai T007.
+- [x] T012 Perbarui `memory/status.md`: tandai spec 012 selesai dan catat tautan pull request.
 
 ---
 
