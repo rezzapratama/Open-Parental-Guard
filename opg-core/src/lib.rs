@@ -8,6 +8,7 @@ uniffi::setup_scaffolding!();
 mod crypto;
 pub mod detect;
 pub mod events;
+mod guardian;
 pub mod location;
 pub mod media;
 mod pairing;
@@ -18,9 +19,13 @@ pub mod webfilter;
 mod wire;
 
 pub use crypto::{generate_keypair, open, seal, CryptoError, KeyPair};
+pub use guardian::{
+    wipe, GuardianCredential, GuardianError, RecoveryCode, MIN_CREDENTIAL_LEN, RECOVERY_CODE_GROUPS,
+};
 pub use pairing::{
     generate_pairing_code, pair_begin, pair_exchange, pair_finish, AttemptVerdict, PairedPeer,
     PairingAttempts, PairingAwaitingIdentity, PairingError, PairingRole, PairingStarted,
+    PairingTicket, TicketState, PAIRING_TTL_MS,
 };
 pub use session::{
     establish_session_id, session_nonce, ConsentKind, ConsentRecord, Session, SessionError,
