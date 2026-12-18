@@ -2005,9 +2005,12 @@ impl SyncState {
             .storage
             .as_ref()
             .ok_or("The state store is not open.")?;
-        storage
-            .set_retention_days(kind, days)
-            .map_err(|e| e.to_string())
+        storage.set_retention_days(kind, days).map_err(|e| match e {
+            opg_core::StorageError::InvalidRecord => {
+                "Retensi harus antara 1 dan 90 hari.".to_string()
+            }
+            other => other.to_string(),
+        })
     }
 
     /// Deletes every stored record. Export first: this cannot be undone.
@@ -2035,7 +2038,7 @@ impl SyncState {
         let Some(storage) = self.store.storage.as_ref() else {
             return Vec::new();
         };
-        let Ok(records) = storage.query(opg_core::RecordKind::Location, 0, u64::MAX, 5000, 0)
+        let Ok(records) = storage.query(opg_core::RecordKind::Location, 0, u64::MAX, 1000, 0)
         else {
             return Vec::new();
         };
@@ -2064,7 +2067,7 @@ impl SyncState {
             .as_ref()
             .ok_or("The state store is not open.")?;
         let records = storage
-            .query(opg_core::RecordKind::Location, 0, u64::MAX, 5000, 0)
+            .query(opg_core::RecordKind::Location, 0, u64::MAX, 1000, 0)
             .map_err(|e| e.to_string())?;
         let mut removed = 0;
         for record in records.into_iter().filter(|r| r.device_id == token) {
@@ -2537,6 +2540,17 @@ fn drop_unconsented(mut req: StatusRequest, caps: &Capabilities) -> StatusReques
     req
 }
 
+/// The agent sends Unix seconds; stored timestamps are milliseconds. Values
+/// already in milliseconds (old or test payloads) pass through unchanged.
+fn timestamp_ms(raw: u64) -> u64 {
+    const MS_THRESHOLD: u64 = 1_000_000_000_000;
+    if raw < MS_THRESHOLD {
+        raw.saturating_mul(1000)
+    } else {
+        raw
+    }
+}
+
 /// Stores a device's status. Also returns the geofence and keyword alert lines
 /// it caused, for the caller to show once the device has its response.
 pub fn handle_status(
@@ -2545,7 +2559,8 @@ pub fn handle_status(
     body: &str,
 ) -> (tiny_http::Response<std::io::Cursor<Vec<u8>>>, Vec<String>) {
     match serde_json::from_str::<StatusRequest>(body) {
-        Ok(req) => {
+        Ok(mut req) => {
+            req.timestamp = timestamp_ms(req.timestamp);
             // One sync guard from the token check to the writes, so an unpair either comes
             // first (this push is refused) or after (forget_device_logs erases it). Lock
             // order: sync, then pairing; nothing takes them the other way round.
@@ -3047,6 +3062,13 @@ mod tests {
                 trusted: true
             })
         );
+    }
+
+    #[test]
+    fn agent_seconds_become_milliseconds() {
+        assert_eq!(timestamp_ms(1_797_608_063), 1_797_608_063_000);
+        assert_eq!(timestamp_ms(1_797_608_063_000), 1_797_608_063_000);
+        assert_eq!(timestamp_ms(0), 0);
     }
 
     #[test]
@@ -3642,6 +3664,30 @@ mod tests {
         );
         assert!(alerts(at(AT_SCHOOL.lat, event)).is_empty());
         assert_eq!(sync.lock().unwrap().geofence_events.len(), 1);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn status_location_is_kept_in_history() {
+        let (mut s, dir) = consented_state("location-history");
+        s.capabilities.location = true;
+        let sync = SharedSyncState::new(s);
+        let pairing = paired_pixel(&dir);
+        let now_sec = 1_797_608_699;
+        let body = format!(
+            r#"{{"token":"tok","foreground_package":"x","timestamp":{now_sec},"location":{{"lat":-6.23,"lon":106.87,"accuracy_m":5,"time":{now_sec},"trusted":true}},"geofence_events":[]}}"#
+        );
+        handle_status(&pairing, &sync, &body);
+        assert!(
+            sync.lock().unwrap().statuses["tok"].location.is_some(),
+            "location survived consent filtering"
+        );
+        let history = sync.lock().unwrap().location_history(None);
+        assert_eq!(
+            history.len(),
+            1,
+            "a status location must become a history sample"
+        );
         let _ = fs::remove_dir_all(&dir);
     }
 
