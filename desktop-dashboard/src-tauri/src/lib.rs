@@ -436,6 +436,32 @@ fn wipe_chat_evidence(state: tauri::State<Arc<SharedSyncState>>) -> Result<u64, 
 }
 
 #[tauri::command]
+fn request_message_content(
+    kind: String,
+    record_id: String,
+    state: tauri::State<Arc<SharedSyncState>>,
+) -> Result<opg_core::events::content::ContentRequest, String> {
+    let kind = match kind.as_str() {
+        "sms" => opg_core::events::content::ContentKind::Sms,
+        "notification" => opg_core::events::content::ContentKind::Notification,
+        _ => return Err("Unknown content kind.".into()),
+    };
+    let mut guard = state.lock().unwrap();
+    let request = guard.request_content(kind, &record_id)?;
+    guard.record_audit("content.request", &request.id);
+    Ok(request)
+}
+
+/// Returns the revealed body once, then drops it from memory.
+#[tauri::command]
+fn take_content_result(
+    id: String,
+    state: tauri::State<Arc<SharedSyncState>>,
+) -> Option<opg_core::events::content::ContentResult> {
+    state.lock().unwrap().take_content_result(&id)
+}
+
+#[tauri::command]
 fn get_audit_log(
     limit: u32,
     state: tauri::State<Arc<SharedSyncState>>,
@@ -793,6 +819,8 @@ fn commands<R: tauri::Runtime>(invoke: tauri::ipc::Invoke<R>) -> bool {
         get_chat_evidence,
         set_chat_evidence,
         wipe_chat_evidence,
+        request_message_content,
+        take_content_result,
         list_location_history,
         get_data_usage,
         get_blocked_categories,

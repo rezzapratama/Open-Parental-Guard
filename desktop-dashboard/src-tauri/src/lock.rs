@@ -244,6 +244,7 @@ mod tests {
         assert!(!command_allowed("set_silent_mode", false));
         assert!(!command_allowed("set_chat_evidence", false));
         assert!(!command_allowed("wipe_chat_evidence", false));
+        assert!(!command_allowed("request_message_content", false));
         assert!(command_allowed("grant_app_exception", true));
     }
 

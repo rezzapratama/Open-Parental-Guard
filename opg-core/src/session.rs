@@ -63,6 +63,7 @@ pub enum ConsentKind {
     SilentMode,
     ChatEvidence,
     RemoteSession,
+    MessageContent,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]

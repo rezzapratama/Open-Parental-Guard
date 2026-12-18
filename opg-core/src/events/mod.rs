@@ -5,6 +5,7 @@
 //! terblokir; tidak pernah membaca isi.
 
 pub mod audit;
+pub mod content;
 
 use crate::policy::matcher::same_number;
 use serde::{Deserialize, Serialize};
@@ -46,6 +47,8 @@ pub enum EventsError {
     InvalidKind,
     #[error("nomor tidak valid")]
     InvalidAddress,
+    #[error("permintaan isi pesan tidak valid")]
+    InvalidRequest,
 }
 
 /// Nama paket Android yang wajar: 1..=128 karakter, tanpa spasi atau kontrol.

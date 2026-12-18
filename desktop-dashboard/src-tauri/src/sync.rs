@@ -695,6 +695,10 @@ pub struct SyncState {
     pub chat_evidence_consent: Option<opg_core::ConsentRecord>,
     /// Parent asked to delete AI-chat evidence older than this time.
     pub chat_evidence_wipe_before_ms: u64,
+    /// One pending request to reveal one message, persisted until answered or expired.
+    pub content_request: Option<opg_core::events::content::ContentRequest>,
+    /// Revealed bodies, memory only; dropped on view, lock, or restart.
+    pub content_results: HashMap<String, opg_core::events::content::ContentResult>,
     pub call_rules: CallRules,
     pub capabilities: Capabilities,
     /// Latest per-package notification summary per device (token -> entries), persisted.
@@ -1114,6 +1118,59 @@ impl SyncState {
             &mut self.chat_evidence_wipe_before_ms,
         )?;
         Ok(now)
+    }
+
+    /// Queues one request to reveal one message. A newer request replaces an
+    /// older one, so at most one is pending per device.
+    pub fn request_content(
+        &mut self,
+        kind: opg_core::events::content::ContentKind,
+        record_id: &str,
+    ) -> Result<opg_core::events::content::ContentRequest, String> {
+        let now = now_ms();
+        let request = opg_core::events::content::ContentRequest::new(
+            &format!("req_{now}"),
+            kind,
+            record_id,
+            now,
+        )
+        .map_err(|e| e.to_string())?;
+        save_then_keep(
+            &mut self.store,
+            "content-request.json",
+            Some(request.clone()),
+            &mut self.content_request,
+        )?;
+        Ok(request)
+    }
+
+    /// Accepts a revealed body only for the pending request. The body stays in
+    /// memory and is never written to disk.
+    pub fn record_content_result(
+        &mut self,
+        result: opg_core::events::content::ContentResult,
+    ) -> Result<(), String> {
+        let Some(request) = self.content_request.clone() else {
+            return Err("No pending content request.".into());
+        };
+        if request.id != result.id {
+            return Err("Content result does not match the pending request.".into());
+        }
+        self.content_results.insert(result.id.clone(), result);
+        save_then_keep(
+            &mut self.store,
+            "content-request.json",
+            None,
+            &mut self.content_request,
+        )
+    }
+
+    /// Hands the revealed body to the page once, then forgets it.
+    pub fn take_content_result(
+        &mut self,
+        id: &str,
+    ) -> Option<opg_core::events::content::ContentResult> {
+        self.content_results.remove(id)
     }
 
     pub fn set_keywords(&mut self, keywords: Vec<String>) -> Result<(), String> {
@@ -1914,6 +1971,7 @@ impl SyncState {
         self.silent_mode_consent = self.store.load("silent-mode.json").0;
         self.chat_evidence_consent = self.store.load("chat-evidence.json").0;
         self.chat_evidence_wipe_before_ms = self.store.load("chat-evidence-wipe.json").0;
+        self.content_request = self.store.load("content-request.json").0;
         self.call_rules = self.store.load_rules("call-rules.json");
         self.capabilities = self.store.load_rules("capabilities.json");
         self.downtime = self.store.load_rules("downtime.json");
@@ -2129,6 +2187,8 @@ struct RulesResponse {
     silent_mode: bool,
     chat_evidence_consent: bool,
     chat_evidence_wipe_before_ms: u64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    content_request: Option<opg_core::events::content::ContentRequest>,
 }
 
 pub fn handle_rules(sync: &SharedSyncState) -> tiny_http::Response<std::io::Cursor<Vec<u8>>> {
@@ -2161,6 +2221,7 @@ fn try_rules_json(s: &SyncState) -> Result<String, String> {
         silent_mode: s.silent_mode(),
         chat_evidence_consent: s.chat_evidence(),
         chat_evidence_wipe_before_ms: s.chat_evidence_wipe_before_ms,
+        content_request: s.content_request.clone(),
     })
     .map_err(|e| e.to_string())
 }
@@ -2196,6 +2257,9 @@ struct StatusRequest {
     /// Block counts per safe category since the previous push.
     #[serde(default)]
     blocked_categories: HashMap<String, u32>,
+    /// One revealed message body, only after a matching parent request.
+    #[serde(default)]
+    content_result: Option<opg_core::events::content::ContentResult>,
     #[serde(default)]
     enforcement_tier: String,
     #[serde(default)]
@@ -2343,6 +2407,13 @@ pub fn handle_status(
             guard.record_exception_requests(&req.token, req.exception_requests);
             guard.record_data_usage(&req.token, req.data_usage);
             guard.record_blocked_categories(&req.token, req.blocked_categories);
+            if let Some(result) = req.content_result.clone() {
+                let summary = result.audit_summary();
+                match guard.record_content_result(result) {
+                    Ok(()) => guard.record_audit("content.reveal", &summary),
+                    Err(e) => guard.record_audit("content.refused", &e),
+                }
+            }
             let new_sos = guard.record_sos(&req.token, req.sos, req.timestamp);
             guard.record_domain_visits(&req.token, req.domain_visits, req.timestamp);
             guard.record_notifications(&req.token, req.notification_meta, req.timestamp);
@@ -2439,6 +2510,7 @@ mod tests {
             silent_mode: false,
             chat_evidence_consent: false,
             chat_evidence_wipe_before_ms: 0,
+            content_request: None,
         })
         .unwrap();
         assert_eq!(
@@ -2466,6 +2538,7 @@ mod tests {
             silent_mode: false,
             chat_evidence_consent: false,
             chat_evidence_wipe_before_ms: 0,
+            content_request: None,
         })
         .unwrap();
         assert_eq!(
@@ -2662,6 +2735,7 @@ mod tests {
             silent_mode: false,
             chat_evidence_consent: false,
             chat_evidence_wipe_before_ms: 0,
+            content_request: None,
         })
         .unwrap();
         assert_eq!(
@@ -2799,6 +2873,22 @@ mod tests {
                 data_usage: false,
             }
         );
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn content_result_needs_the_matching_request_and_is_read_once() {
+        let (mut s, dir) = fresh_state("content-gate");
+        let request = s
+            .request_content(opg_core::events::content::ContentKind::Sms, "sms:1")
+            .unwrap();
+        let wrong = opg_core::events::content::ContentResult::new("other", "tidak boleh").unwrap();
+        assert!(s.record_content_result(wrong).is_err());
+        assert!(s.take_content_result(&request.id).is_none());
+        let right = opg_core::events::content::ContentResult::new(&request.id, "rahasia").unwrap();
+        s.record_content_result(right).unwrap();
+        assert_eq!(s.take_content_result(&request.id).unwrap().text, "rahasia");
+        assert!(s.take_content_result(&request.id).is_none());
         let _ = fs::remove_dir_all(&dir);
     }
 
