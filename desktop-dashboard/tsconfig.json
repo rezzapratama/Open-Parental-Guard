@@ -20,5 +20,5 @@
     "noFallthroughCasesInSwitch": true
   },
   "include": ["src"],
-  "exclude": ["src/report.test.ts"]
+  "exclude": ["src/**/*.test.ts"]
 }

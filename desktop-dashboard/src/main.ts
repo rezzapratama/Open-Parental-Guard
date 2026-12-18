@@ -1,6 +1,17 @@
 import { invoke } from "@tauri-apps/api/core";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { formatBytes, formatDuration, topCategories } from "./report.ts";
+import { fail } from "./errors.ts";
+import {
+  APP_CATEGORIES,
+  CATEGORY_LABELS,
+  bulkState,
+  categoryLabel,
+  filterApps,
+  groupByCategory,
+  toggleAll,
+} from "./catalog.ts";
+import { applyDrafts, collectDrafts, parseDrafts } from "./drafts.ts";
 
 interface PairingInfo {
   code: string;
@@ -351,29 +362,25 @@ function dashboardShown(): boolean {
 const DRAFT_KEY = "pagari-drafts";
 
 function saveDrafts() {
-  const drafts: Record<string, string> = {};
+  const entries: Array<[string, string]> = [];
   document
     .querySelectorAll<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>(
       '#main-content input:not([type="password"]):not([type="checkbox"]):not([type="radio"]), #main-content textarea, #main-content select',
     )
-    .forEach((el) => {
-      if (el.id && el.value) drafts[el.id] = el.value;
-    });
-  sessionStorage.setItem(DRAFT_KEY, JSON.stringify(drafts));
+    .forEach((el) => entries.push([el.id, el.value]));
+  sessionStorage.setItem(DRAFT_KEY, JSON.stringify(collectDrafts(entries)));
 }
 
 function restoreDrafts() {
-  const raw = sessionStorage.getItem(DRAFT_KEY);
-  if (!raw) return;
-  try {
-    const drafts = JSON.parse(raw) as Record<string, string>;
-    for (const [id, value] of Object.entries(drafts)) {
+  const drafts = parseDrafts(sessionStorage.getItem(DRAFT_KEY));
+  applyDrafts(
+    drafts,
+    (id) => (document.getElementById(id) as HTMLInputElement | null)?.value ?? "",
+    (id, value) => {
       const el = document.getElementById(id) as HTMLInputElement | null;
-      if (el && !el.value) el.value = value;
-    }
-  } catch {
-    // A malformed draft is ignored: the form stays empty.
-  }
+      if (el) el.value = value;
+    },
+  );
   sessionStorage.removeItem(DRAFT_KEY);
 }
 
@@ -1121,17 +1128,6 @@ async function refreshBlockedDomains() {
   );
 }
 
-const APP_CATEGORIES = ["social", "video", "games", "messaging", "education", "other"] as const;
-
-const CATEGORY_LABELS: Record<string, string> = {
-  social: "sosial",
-  video: "video",
-  games: "game",
-  messaging: "pesan",
-  education: "edukasi",
-  other: "lainnya",
-};
-
 function appIndex(apps: AppCatalogEntry[]): Map<string, AppCatalogEntry> {
   const index = new Map<string, AppCatalogEntry>();
   for (const app of apps) {
@@ -1158,11 +1154,6 @@ function appForDomain(
     start = dot + 1;
   }
   return undefined;
-}
-
-function fail(operation: string, e: unknown): string {
-  const detail = e instanceof Error ? e.message : String(e);
-  return `${operation} gagal: ${detail}`;
 }
 
 function setAppStatus(text: string) {
@@ -1227,26 +1218,8 @@ async function refreshAppCatalog() {
   function renderAppList() {
     const listEl = document.querySelector("#app-catalog-list");
     if (!listEl) return;
-    const query = (document.querySelector<HTMLInputElement>("#catalog-search")?.value ?? "")
-      .trim()
-      .toLowerCase();
-    const visible = apps.filter(
-      (app) =>
-        query === "" ||
-        app.name.toLowerCase().includes(query) ||
-        app.category.toLowerCase().includes(query) ||
-        app.domains.some((domain) => domain.toLowerCase().includes(query)),
-    );
-    const order = (category: string) => {
-      const index = APP_CATEGORIES.indexOf(category as (typeof APP_CATEGORIES)[number]);
-      return index === -1 ? APP_CATEGORIES.length : index;
-    };
-    const groups = new Map<string, AppCatalogEntry[]>();
-    for (const app of visible) {
-      const bucket = groups.get(app.category);
-      if (bucket) bucket.push(app);
-      else groups.set(app.category, [app]);
-    }
+    const query = document.querySelector<HTMLInputElement>("#catalog-search")?.value ?? "";
+    const groups = groupByCategory(filterApps(apps, query));
     const blocked = new Set(selection.blocked_apps);
 
     const renderApp = (app: AppCatalogEntry) => {
@@ -1281,33 +1254,28 @@ async function refreshAppCatalog() {
     };
 
     listEl.replaceChildren(
-      ...[...groups.entries()]
-        .sort(([a], [b]) => order(a) - order(b) || a.localeCompare(b))
-        .map(([category, entries]) => {
-          const groupLi = document.createElement("li");
-          groupLi.className = "catalog-group";
-          const heading = document.createElement("h3");
-          heading.textContent = CATEGORY_LABELS[category] ?? category;
-          const all = document.createElement("input");
-          all.type = "checkbox";
-          all.checked = entries.every((app) => blocked.has(app.id));
-          all.indeterminate = !all.checked && entries.some((app) => blocked.has(app.id));
-          all.setAttribute("aria-label", `Pilih semua ${heading.textContent}`);
-          all.addEventListener("change", () => {
-            const ids = new Set(blocked);
-            for (const app of entries) {
-              if (all.checked) ids.add(app.id);
-              else ids.delete(app.id);
-            }
-            void saveAppSelection({ ...selection, blocked_apps: [...ids] });
-          });
-          const bulk = document.createElement("label");
-          bulk.append(all, " Pilih semua");
-          const items = document.createElement("ul");
-          items.append(...entries.map(renderApp));
-          groupLi.append(heading, bulk, items);
-          return groupLi;
-        }),
+      ...groups.map(([category, entries]) => {
+        const groupLi = document.createElement("li");
+        groupLi.className = "catalog-group";
+        const heading = document.createElement("h3");
+        heading.textContent = categoryLabel(category);
+        const all = document.createElement("input");
+        all.type = "checkbox";
+        const state = bulkState(blocked, entries);
+        all.checked = state.checked;
+        all.indeterminate = state.indeterminate;
+        all.setAttribute("aria-label", `Pilih semua ${heading.textContent}`);
+        all.addEventListener("change", () => {
+          const ids = toggleAll(blocked, entries, all.checked);
+          void saveAppSelection({ ...selection, blocked_apps: [...ids] });
+        });
+        const bulk = document.createElement("label");
+        bulk.append(all, " Pilih semua");
+        const items = document.createElement("ul");
+        items.append(...entries.map(renderApp));
+        groupLi.append(heading, bulk, items);
+        return groupLi;
+      }),
     );
   }
 
