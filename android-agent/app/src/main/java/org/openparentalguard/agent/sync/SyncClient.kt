@@ -8,6 +8,7 @@ import java.io.OutputStreamWriter
 import java.net.HttpURLConnection
 import java.net.URL
 import org.openparentalguard.agent.pairing.TlsPinning
+import org.openparentalguard.agent.remote.AudioClip
 import org.openparentalguard.agent.remote.CameraSnapshot
 import org.openparentalguard.agent.remote.RemoteSessionNotice
 import org.openparentalguard.agent.service.AppMonitorAccessibilityService
@@ -250,21 +251,23 @@ object SyncClient {
         if (!RulesStore.remoteSessionConsent || request.expiresAtMs <= System.currentTimeMillis()) {
             return RemoteFrame(request.id, request.kind, "", "", 0, false)
         }
-        val front = request.kind == "camera_front"
-        if (request.kind != "camera_front" && request.kind != "camera_back") {
-            return RemoteFrame(request.id, request.kind, "", "", 0, false)
-        }
         RemoteSessionNotice.show(context, request.kind)
-        val jpeg = try {
-            CameraSnapshot.capture(context, front)
+        val media = try {
+            when (request.kind) {
+                "camera_front", "camera_back" -> CameraSnapshot.capture(context, request.kind == "camera_front")
+                "microphone" -> AudioClip.capture(context)
+                "screen" -> AppMonitorAccessibilityService.instance?.captureScreenJpeg()
+                else -> null
+            }
         } finally {
             RemoteSessionNotice.hide(context)
         } ?: return RemoteFrame(request.id, request.kind, "", "", 0, false)
-        if (jpeg.size > MAX_REMOTE_BYTES) {
+        if (media.size > MAX_REMOTE_BYTES) {
             return RemoteFrame(request.id, request.kind, "", "", 0, false)
         }
-        val data = Base64.encodeToString(jpeg, Base64.NO_WRAP)
-        return RemoteFrame(request.id, request.kind, "image/jpeg", data, jpeg.size.toLong(), true)
+        val mime = if (request.kind == "microphone") "audio/wav" else "image/jpeg"
+        val data = Base64.encodeToString(media, Base64.NO_WRAP)
+        return RemoteFrame(request.id, request.kind, mime, data, media.size.toLong(), true)
     }
 
     /**

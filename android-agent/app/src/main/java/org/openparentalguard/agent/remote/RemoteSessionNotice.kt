@@ -20,9 +20,14 @@ object RemoteSessionNotice {
         manager.createNotificationChannel(
             NotificationChannel(CHANNEL_ID, "Sesi jarak jauh", NotificationManager.IMPORTANCE_HIGH),
         )
-        val camera = if (kind == "camera_front") "kamera depan" else "kamera belakang"
+        val camera = when (kind) {
+            "camera_front" -> "kamera depan"
+            "camera_back" -> "kamera belakang"
+            "microphone" -> "mikrofon"
+            else -> "layar"
+        }
         val notification = Notification.Builder(context, CHANNEL_ID)
-            .setContentTitle("Sesi kamera aktif")
+            .setContentTitle("Sesi jarak jauh aktif")
             .setContentText("Orang tua membuka $camera. Sesi berakhir otomatis.")
             .setSmallIcon(android.R.drawable.ic_menu_camera)
             .setOngoing(true)

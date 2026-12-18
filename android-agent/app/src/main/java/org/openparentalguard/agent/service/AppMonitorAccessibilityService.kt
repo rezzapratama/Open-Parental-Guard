@@ -24,6 +24,8 @@ import android.widget.Toast
 import androidx.core.content.ContextCompat
 import java.io.ByteArrayOutputStream
 import java.time.LocalDateTime
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import org.openparentalguard.agent.sync.BlockedCategories
 import org.openparentalguard.agent.sync.ChatEvidenceStore
 import org.openparentalguard.agent.sync.EnforcementFailures
@@ -96,6 +98,7 @@ class AppMonitorAccessibilityService : AccessibilityService() {
 
     override fun onServiceConnected() {
         super.onServiceConnected()
+        instance = this
         enforcerHandler.removeCallbacks(recheck)
         enforcerHandler.post(recheck)
         val screen = IntentFilter().apply {
@@ -114,6 +117,7 @@ class AppMonitorAccessibilityService : AccessibilityService() {
     }
 
     override fun onDestroy() {
+        instance = null
         if (screenReceiverOn) unregisterReceiver(screenChange)
         handler.removeCallbacks(scanScreen)
         handler.removeCallbacks(windowsSettled)
@@ -301,11 +305,55 @@ class AppMonitorAccessibilityService : AccessibilityService() {
     override fun onInterrupt() {}
 
     override fun onUnbind(intent: Intent?): Boolean {
+        instance = null
         EnforcementFailures.report("accessibility_off")
         return super.onUnbind(intent)
     }
 
+    /**
+     * One JPEG of the current screen, only when a parent request is active.
+     * Returns null before Android 11 or when the system refuses.
+     */
+    fun captureScreenJpeg(): ByteArray? {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return null
+        val latch = CountDownLatch(1)
+        var result: ByteArray? = null
+        takeScreenshot(
+            android.view.Display.DEFAULT_DISPLAY,
+            mainExecutor,
+            object : TakeScreenshotCallback {
+                override fun onSuccess(screenshot: ScreenshotResult) {
+                    try {
+                        val bitmap = android.graphics.Bitmap.wrapHardwareBuffer(
+                            screenshot.hardwareBuffer,
+                            screenshot.colorSpace,
+                        )
+                        if (bitmap != null) {
+                            val out = java.io.ByteArrayOutputStream()
+                            bitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG, 70, out)
+                            result = out.toByteArray()
+                            bitmap.recycle()
+                        }
+                    } finally {
+                        screenshot.hardwareBuffer.close()
+                        latch.countDown()
+                    }
+                }
+
+                override fun onFailure(errorCode: Int) {
+                    latch.countDown()
+                }
+            },
+        )
+        latch.await(5, TimeUnit.SECONDS)
+        return result
+    }
+
     companion object {
+        /** The bound service, or null. Used for a parent-requested screen still. */
+        @Volatile
+        var instance: AppMonitorAccessibilityService? = null
+            private set
         /**
          * Whether this service is switched on in Settings: read from the list the child edits, not
          * from what is bound right now (nor ACCESSIBILITY_ENABLED, which Android derives from what is

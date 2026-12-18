@@ -356,9 +356,11 @@
       <div id="remote-controls" hidden>
         <div class="row">
           <select id="remote-device" aria-label="Perangkat untuk sesi"></select>
-          <select id="remote-camera" aria-label="Kamera">
+          <select id="remote-camera" aria-label="Jenis sesi">
             <option value="camera_front">Kamera depan</option>
             <option value="camera_back">Kamera belakang</option>
+            <option value="microphone">Mikrofon (3 detik)</option>
+            <option value="screen">Layar (satu potret)</option>
           </select>
           <button id="remote-start">Mulai sesi</button>
           <button id="remote-stop" class="danger" disabled>Hentikan</button>
@@ -366,6 +368,7 @@
         <p id="remote-status" role="status"></p>
         <figure id="remote-result" hidden>
           <img id="remote-image" alt="Potret dari kamera perangkat anak" />
+          <audio id="remote-audio" controls hidden></audio>
           <figcaption id="remote-caption"></figcaption>
         </figure>
       </div>

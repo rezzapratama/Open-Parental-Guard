@@ -1100,8 +1100,14 @@ function setRemoteStatus(text: string) {
 function clearRemoteResult() {
   const figure = document.querySelector<HTMLElement>("#remote-result");
   const image = document.querySelector<HTMLImageElement>("#remote-image");
+  const audio = document.querySelector<HTMLAudioElement>("#remote-audio");
   const caption = document.querySelector("#remote-caption");
   if (image) image.removeAttribute("src");
+  if (audio) {
+    audio.pause();
+    audio.removeAttribute("src");
+    audio.hidden = true;
+  }
   if (caption) caption.textContent = "";
   if (figure) figure.hidden = true;
 }
@@ -1180,15 +1186,33 @@ function pollRemoteFrame(request: RemoteSessionRequest) {
     if (frame) {
       const figure = document.querySelector<HTMLElement>("#remote-result");
       const image = document.querySelector<HTMLImageElement>("#remote-image");
+      const audio = document.querySelector<HTMLAudioElement>("#remote-audio");
       const caption = document.querySelector("#remote-caption");
-      if (frame.ok && image) image.src = `data:${frame.mime};base64,${frame.data}`;
+      const isAudio = frame.mime.startsWith("audio/");
+      if (frame.ok) {
+        if (isAudio && audio) {
+          audio.src = `data:${frame.mime};base64,${frame.data}`;
+          audio.hidden = false;
+          if (image) image.hidden = true;
+        } else if (image) {
+          image.src = `data:${frame.mime};base64,${frame.data}`;
+          image.hidden = false;
+          if (audio) audio.hidden = true;
+        }
+      }
+      const labels: Record<string, string> = {
+        camera_front: "Kamera depan",
+        camera_back: "Kamera belakang",
+        microphone: "Mikrofon",
+        screen: "Layar",
+      };
       if (caption) {
         caption.textContent = frame.ok
-          ? `${frame.kind === "camera_front" ? "Kamera depan" : "Kamera belakang"} · ${formatBytes(frame.bytes)}`
+          ? `${labels[frame.kind] ?? frame.kind} · ${formatBytes(frame.bytes)} · ${Math.max(1, Math.round((Date.now() - request.requested_at_ms) / 1000))}s`
           : "Perangkat menolak atau gagal menangkap.";
       }
       if (figure && frame.ok) figure.hidden = false;
-      await endRemoteSession(frame.ok ? "Potret diterima. Sesi selesai." : "Potret gagal.", false);
+      await endRemoteSession(frame.ok ? "Media diterima. Sesi selesai." : "Media gagal.", false);
       return;
     }
     if (Date.now() >= request.expires_at_ms) {

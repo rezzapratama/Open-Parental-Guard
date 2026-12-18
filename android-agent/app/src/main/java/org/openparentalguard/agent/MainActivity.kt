@@ -164,10 +164,15 @@ class MainActivity : Activity() {
     }
 
     private fun requestMediaAccess() {
-        if (checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
-            Toast.makeText(this, "Camera is allowed for parent-requested sessions", Toast.LENGTH_SHORT).show()
+        if (checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED &&
+            checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+        ) {
+            Toast.makeText(this, "Camera and microphone are allowed for parent-requested sessions", Toast.LENGTH_SHORT).show()
         } else {
-            requestPermissions(arrayOf(Manifest.permission.CAMERA), REQ_MEDIA)
+            requestPermissions(
+                arrayOf(Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO),
+                REQ_MEDIA,
+            )
         }
     }
 

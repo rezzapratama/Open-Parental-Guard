@@ -555,6 +555,10 @@ button.status-card {
   font-size: 0.9rem;
 }
 
+#remote-audio {
+  width: min(100%, 40rem);
+}
+
 @media (max-width: 640px) {
   .container {
     padding: 1rem;
