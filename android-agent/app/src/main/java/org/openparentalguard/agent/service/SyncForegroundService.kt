@@ -57,6 +57,12 @@ class SyncForegroundService : Service() {
             var types = ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
             if (location) types = types or ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION
             if (camera) types = types or ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA
+            if (ContextCompat.checkSelfPermission(
+                    context, android.Manifest.permission.RECORD_AUDIO,
+                ) == PackageManager.PERMISSION_GRANTED
+            ) {
+                types = types or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
+            }
             return types
         }
 

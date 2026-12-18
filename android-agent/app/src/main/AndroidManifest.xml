@@ -15,6 +15,8 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CAMERA" />
     <uses-permission android:name="android.permission.CAMERA" />
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- Location reporting + dashboard-side geofencing. Background is required
          ("Allow all the time"): the sync FGS now declares the location type while the
@@ -72,7 +74,7 @@
              User must enable this manually in Settings > Accessibility. -->
         <service
             android:name=".service.AppMonitorAccessibilityService"
-            android:exported="false"
+            android:exported="true"
             android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
             <intent-filter>
                 <action android:name="android.accessibilityservice.AccessibilityService" />
@@ -127,7 +129,7 @@
         <service
             android:name=".service.SyncForegroundService"
             android:exported="false"
-            android:foregroundServiceType="specialUse|location|camera">
+            android:foregroundServiceType="specialUse|location|camera|microphone">
             <property
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="Parental control: continuous status, rule and location sync with the parent's dashboard" />
