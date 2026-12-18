@@ -153,12 +153,12 @@
 ### Implementation
 
 - [ ] T042 [US5] Kumpulkan metadata notifikasi per aplikasi (dengan sakelar) dan metadata panggilan/SMS (nomor, waktu, durasi, jenis) di `android-agent/.../service/` dan `opg-core/src/events/`. Sembunyikan isi pesan secara bawaan. Tampilkan isi hanya setelah kredensial, lalu catat akses. Simpan lokal dan terenkripsi dengan retensi 30 hari (FR-045, FR-046, FR-047, FR-052), dengan uji akses tercatat.
-- [ ] T043 [US5] Implementasikan sesi remote kamera, mikrofon, dan layar dengan kredensial, batas waktu, berhenti otomatis, dan log sesi (waktu, jenis, durasi, hasil) di `opg-core/src/session.rs`, `opg-net/src/`, dan `android-agent/.../remote/` (folder baru), dengan uji sesi berakhir saat izin dicabut (FR-048, FR-049, FR-050).
-- [ ] T044 [US5] Tampilkan sesi aktif ke anak dalam mode normal dan pilih kamera depan/belakang selama sesi di dashboard serta `android-agent/.../remote/` (FR-051, FR-054).
+- [x] T043 [US5] Implementasikan sesi remote kamera, mikrofon, dan layar dengan kredensial, batas waktu, berhenti otomatis, dan log sesi (waktu, jenis, durasi, hasil) di `opg-core/src/session.rs`, `opg-net/src/`, dan `android-agent/.../remote/` (folder baru), dengan uji sesi berakhir saat izin dicabut (FR-048, FR-049, FR-050).
+- [x] T044 [US5] Tampilkan sesi aktif ke anak dalam mode normal dan pilih kamera depan/belakang selama sesi di dashboard serta `android-agent/.../remote/` (FR-051, FR-054).
 - [x] T045 [US5] Implementasikan mode senyap dengan persetujuan wali yang tercatat dan dapat dicabut. Jangan sembunyikan indikator OS di `opg-core/src/storage/` dan `android-agent/.../service/`, dengan uji consent wajib (FR-004, FR-053).
 - [x] T046 [US5] Implementasikan deteksi kata kunci lokal pada media sosial dan chat. Simpan hanya event kecocokan, bukan isi pesan, di `opg-core/src/detect/` dan `android-agent/.../detect/`, dengan uji isi tidak pernah keluar perangkat (FR-058, FR-060).
 - [x] T047 [US5] Implementasikan tangkapan layar obrolan AI saat kata kunci cocok dan consent aktif di `opg-core/src/media/mod.rs` dan `opg-core/src/storage/`. Enkripsi bukti, batasi retensi 30 hari, dan sediakan penghapusan (FR-059), dengan uji tanpa consent tidak ada tangkapan.
-- [ ] T048 [US5] Implementasikan blokir panggilan/SMS dari nomor tak dikenal atau spam, pengecualian nomor darurat yang selalu lolos, dan visibilitas upaya blokir ke anak serta orang tua di `opg-core/src/policy/` dan `android-agent/.../service/CallGuardService.kt` (FR-061, FR-062, FR-063), dengan uji nomor darurat tidak pernah diblokir.
+- [x] T048 [US5] Implementasikan blokir panggilan/SMS dari nomor tak dikenal atau spam, pengecualian nomor darurat yang selalu lolos, dan visibilitas upaya blokir ke anak serta orang tua di `opg-core/src/policy/` dan `android-agent/.../service/CallGuardService.kt` (FR-061, FR-062, FR-063), dengan uji nomor darurat tidak pernah diblokir.
 
 **Checkpoint**: Seluruh story berfungsi.
 
@@ -169,9 +169,9 @@
 **Purpose**: Hardening, privasi, performa, dan dokumentasi.
 
 - [ ] T049 [P] Uji anggaran baterai dan kinerja (FR-041) pada perangkat uji. Catat hasil di `memory/status.md`.
-- [ ] T050 [P] Uji kebocoran privasi pada `opg-net/src/` dan `opg-core/src/webfilter/`: tidak ada URL, isi pesan, atau data lokasi yang keluar perangkat. Periksa tangkapan jaringan untuk FR-013, FR-026, FR-029, FR-037, dan FR-060.
+- [x] T050 [P] Uji kebocoran privasi pada `opg-net/src/` dan `opg-core/src/webfilter/`: tidak ada URL, isi pesan, atau data lokasi yang keluar perangkat. Periksa tangkapan jaringan untuk FR-013, FR-026, FR-029, FR-037, dan FR-060.
 - [ ] T051 Jalankan seluruh Skenario 1 sampai 12 di `specs/011-child-safety-controls/quickstart.md` pada dua perangkat.
-- [ ] T052 [P] Perbarui dokumentasi rilis dan `memory/status.md`. Catat batasan platform (Device Owner, Call Screening, Family Controls) dan hasil akhir.
+- [x] T052 [P] Perbarui dokumentasi rilis dan `memory/status.md`. Catat batasan platform (Device Owner, Call Screening, Family Controls) dan hasil akhir.
 
 ---
 

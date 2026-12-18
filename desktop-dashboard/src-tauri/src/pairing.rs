@@ -731,7 +731,9 @@ mod tests {
     fn live_remote_pairing_server() {
         let name = "live-remote";
         let dir = pairing_dir(name);
-        let s = std::sync::Arc::new(state(name, Vec::new()));
+        let mut pairing = load_or_init_state(dir.join("paired-devices.json"));
+        pairing.code = "000000".into();
+        let s = std::sync::Arc::new(std::sync::Mutex::new(pairing));
         s.lock()
             .unwrap()
             .save_remote_config(&RemoteConfig {
@@ -741,6 +743,27 @@ mod tests {
             .unwrap();
         let cert = crate::cert::load_or_generate(&dir.join("c.pem"), &dir.join("k.pem"));
         let sync = std::sync::Arc::new(std::sync::Mutex::new(crate::sync::load_or_init(&dir)));
+        // Optional live remote-session probe: queue one request and print the
+        // frame the child sends back.
+        if let Ok(kind) = std::env::var("OPG_TEST_REMOTE_KIND") {
+            let device = std::env::var("OPG_TEST_DEVICE_TOKEN").unwrap_or_default();
+            let request = {
+                let mut s = sync.lock().unwrap();
+                s.set_remote_session_consent(true).unwrap();
+                s.start_remote_session(&device, &kind).unwrap()
+            };
+            let watcher = sync.clone();
+            std::thread::spawn(move || loop {
+                std::thread::sleep(std::time::Duration::from_secs(1));
+                if let Some(frame) = watcher.lock().unwrap().take_remote_frame(&request.id) {
+                    println!(
+                        "REMOTE FRAME ok={} mime={} bytes={}",
+                        frame.ok, frame.mime, frame.bytes
+                    );
+                    break;
+                }
+            });
+        }
         println!("LIVE PAIRING READY code=000000 port={PAIRING_PORT}");
         run_server(s, sync, cert, |_| {});
     }
@@ -934,6 +957,11 @@ mod tests {
     }
 
     fn pairing_dir(name: &str) -> PathBuf {
+        if let Ok(dir) = std::env::var("OPG_TEST_STATE_DIR") {
+            let dir = PathBuf::from(dir);
+            fs::create_dir_all(&dir).unwrap();
+            return dir;
+        }
         let dir = std::env::temp_dir().join(format!("opg-lockout-{name}-{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(&dir).unwrap();
