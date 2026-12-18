@@ -14,6 +14,7 @@ import {
 } from "./catalog.ts";
 import { applyDrafts, collectDrafts, parseDrafts } from "./drafts.ts";
 import { pairingQrText } from "./pairing.ts";
+import { mapUrl, mapView } from "./map.ts";
 import { renderSVG } from "uqr";
 
 interface PairingInfo {
@@ -745,8 +746,8 @@ async function refreshReport() {
   );
 }
 
-function mapUrl(loc: DeviceLocation): string {
-  return `https://www.openstreetmap.org/?mlat=${loc.lat}&mlon=${loc.lon}#map=${MAP_ZOOM}/${loc.lat}/${loc.lon}`;
+function deviceMapUrl(loc: DeviceLocation): string {
+  return mapUrl(loc.lat, loc.lon, MAP_ZOOM);
 }
 
 interface DataUsageEntry {
@@ -810,14 +811,9 @@ async function refreshLocationMap() {
     svg.appendChild(text);
     return;
   }
-  const latMin = Math.min(...points.map((p) => p.lat));
-  const latMax = Math.max(...points.map((p) => p.lat));
-  const lonMin = Math.min(...points.map((p) => p.lon));
-  const lonMax = Math.max(...points.map((p) => p.lon));
-  const padLat = Math.max((latMax - latMin) * 0.15, 0.002);
-  const padLon = Math.max((lonMax - lonMin) * 0.15, 0.002);
-  const x = (lon: number) => 20 + ((lon - lonMin + padLon) / (lonMax - lonMin + 2 * padLon)) * 360;
-  const y = (lat: number) => 20 + ((latMax + padLat - lat) / (latMax - latMin + 2 * padLat)) * 220;
+  const view = mapView(points);
+  if (!view) return;
+  const { x, y } = view;
 
   const ns = "http://www.w3.org/2000/svg";
   const detail = document.querySelector("#map-detail");
@@ -841,7 +837,7 @@ async function refreshLocationMap() {
     const circle = document.createElementNS(ns, "circle");
     circle.setAttribute("cx", String(x(zone.lon)));
     circle.setAttribute("cy", String(y(zone.lat)));
-    circle.setAttribute("r", String(Math.max(4, (zone.radius_m / 111_320) * 220)));
+    circle.setAttribute("r", String(view.zoneRadius(zone.radius_m)));
     circle.setAttribute("fill", "none");
     circle.setAttribute("stroke", "#3b82f6");
     circle.setAttribute("stroke-dasharray", "4 3");
@@ -965,7 +961,7 @@ async function refreshDeviceList() {
       if (loc) {
         const mapBtn = document.createElement("button");
         mapBtn.textContent = "Peta";
-        mapBtn.addEventListener("click", () => openUrl(mapUrl(loc)));
+        mapBtn.addEventListener("click", () => openUrl(deviceMapUrl(loc)));
         actions.appendChild(mapBtn);
       }
       const unpairBtn = document.createElement("button");

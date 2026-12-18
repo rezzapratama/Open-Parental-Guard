@@ -136,7 +136,7 @@
 - [x] T038 [US4] Implementasikan SOS lokal: tombol disengaja, kirim lokasi dan waktu, jalur cadangan, dan status pengiriman di `opg-core/src/location/sos.rs` serta UI anak (FR-035, FR-036), dengan uji tanpa koneksi.
 - [x] T039 [US4] Implementasikan posisi real-time dengan latensi maksimal 60 detik selama izin aktif di `opg-core/src/location/sampling.rs` dan `opg-net/src/` (FR-056).
 - [x] T040 [US4] Simpan riwayat perjalanan 30 hari dan sediakan penghapusan oleh orang tua di `opg-core/src/location/` dan dashboard (FR-057).
-- [ ] T041 [US4] Bangun peta dashboard: lokasi terakhir, status izin, geofence, dan riwayat di `desktop-dashboard/src/`, dengan uji komponen.
+- [x] T041 [US4] Bangun peta dashboard: lokasi terakhir, status izin, geofence, dan riwayat di `desktop-dashboard/src/`, dengan uji komponen.
 
 **Checkpoint**: US1 sampai US4 berfungsi.
 

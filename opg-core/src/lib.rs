@@ -29,7 +29,8 @@ pub use pairing::{
 };
 pub use session::{
     establish_session_id, grant_consent, grant_silent_mode, revoke_silent_mode, session_nonce,
-    silent_mode_active, ConsentKind, ConsentRecord, Session, SessionError,
+    silent_mode_active, ConsentKind, ConsentRecord, RemoteKind, RemoteOutcome, RemoteSession,
+    RemoteSessionLog, Session, SessionError, MAX_REMOTE_ID_LEN, REMOTE_SESSION_MAX_MS,
 };
 pub use storage::{
     ImportReport, MigrationReport, Record, RecordInput, RecordKind, Report, ReportCount, Storage,
