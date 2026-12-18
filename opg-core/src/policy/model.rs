@@ -21,6 +21,8 @@ pub struct FamilyRules {
     pub always_allowed: Vec<String>,
     /// Pengecualian sementara dari orang tua. Aditif: klien lama mengabaikannya.
     pub app_exceptions: Vec<super::exception::TemporaryException>,
+    /// Mode senyap dengan consent wali tercatat. Indikator OS tetap tampil.
+    pub silent_mode: bool,
 }
 
 /// Aturan panggilan masuk.

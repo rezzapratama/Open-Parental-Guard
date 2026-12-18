@@ -241,6 +241,7 @@ mod tests {
     fn granting_an_exception_needs_the_unlocked_dashboard() {
         assert!(!command_allowed("grant_app_exception", false));
         assert!(!command_allowed("decide_exception_request", false));
+        assert!(!command_allowed("set_silent_mode", false));
         assert!(command_allowed("grant_app_exception", true));
     }
 

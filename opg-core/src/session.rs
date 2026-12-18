@@ -322,6 +322,30 @@ fn valid_remote_id(id: &str) -> bool {
             .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
 }
 
+/// True bila mode senyap boleh aktif: consent tercatat, belum dicabut, dan waktunya masuk akal.
+pub fn silent_mode_active(consent: Option<&ConsentRecord>, now_ms: u64) -> bool {
+    matches!(consent, Some(c) if c.kind == ConsentKind::SilentMode && c.is_active(now_ms))
+}
+
+/// Mencatat persetujuan mode senyap. Kredensial orang tua wajib.
+pub fn grant_silent_mode(credential_ok: bool, now_ms: u64) -> Result<ConsentRecord, SessionError> {
+    if !credential_ok {
+        return Err(SessionError::Unauthorized);
+    }
+    Ok(ConsentRecord {
+        kind: ConsentKind::SilentMode,
+        granted_at_ms: now_ms,
+        revoked_at_ms: None,
+    })
+}
+
+/// Mencabut consent mode senyap. Konsen yang sudah dicabut tidak berubah lagi.
+pub fn revoke_silent_mode(consent: &mut ConsentRecord, now_ms: u64) {
+    if consent.kind == ConsentKind::SilentMode {
+        consent.revoke(now_ms);
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -485,5 +509,27 @@ mod tests {
         assert_eq!(log.bytes, 1234);
         assert_eq!(log.duration_ms(), 2_000);
         assert_eq!(s.log(), Some(&log));
+    }
+
+    #[test]
+    fn silent_mode_needs_recorded_guardian_consent() {
+        assert!(!silent_mode_active(None, 1_000));
+        assert_eq!(
+            grant_silent_mode(false, 1_000),
+            Err(SessionError::Unauthorized)
+        );
+        let consent = grant_silent_mode(true, 1_000).unwrap();
+        assert!(!silent_mode_active(Some(&consent), 999));
+        assert!(silent_mode_active(Some(&consent), 1_000));
+        let mut revoked = consent;
+        revoke_silent_mode(&mut revoked, 2_000);
+        assert!(!silent_mode_active(Some(&revoked), 2_000));
+        // Jenis consent lain tidak pernah mengaktifkan mode senyap.
+        let other = ConsentRecord {
+            kind: ConsentKind::ChatEvidence,
+            granted_at_ms: 0,
+            revoked_at_ms: None,
+        };
+        assert!(!silent_mode_active(Some(&other), 1));
     }
 }

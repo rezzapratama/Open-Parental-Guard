@@ -689,6 +689,8 @@ pub struct SyncState {
     pub data_usage: HashMap<String, Vec<DataUsageEntry>>,
     /// Running block counts per category per device, persisted.
     pub blocked_categories: HashMap<String, HashMap<String, u32>>,
+    /// Recorded guardian consent for silent mode, persisted.
+    pub silent_mode_consent: Option<opg_core::ConsentRecord>,
     pub call_rules: CallRules,
     pub capabilities: Capabilities,
     /// Latest per-package notification summary per device (token -> entries), persisted.
@@ -1038,6 +1040,31 @@ impl SyncState {
             "app-exceptions.json",
             Vec::new(),
             &mut self.app_exceptions,
+        )
+    }
+
+    /// True while silent mode has active, recorded guardian consent.
+    pub fn silent_mode(&self) -> bool {
+        opg_core::silent_mode_active(self.silent_mode_consent.as_ref(), now_ms())
+    }
+
+    /// Turns silent mode on (recording consent) or off (revoking it).
+    /// The dashboard lock is the required parent credential.
+    pub fn set_silent_mode(&mut self, enabled: bool) -> Result<(), String> {
+        let now = now_ms();
+        let next = if enabled {
+            Some(opg_core::grant_silent_mode(true, now).map_err(|e| e.to_string())?)
+        } else {
+            self.silent_mode_consent.as_mut().map(|consent| {
+                opg_core::revoke_silent_mode(consent, now);
+                consent.clone()
+            })
+        };
+        save_then_keep(
+            &mut self.store,
+            "silent-mode.json",
+            next,
+            &mut self.silent_mode_consent,
         )
     }
 
@@ -1836,6 +1863,7 @@ impl SyncState {
         self.audit_log = self.store.load("audit-log.json").0;
         self.data_usage = self.store.load("data-usage.json").0;
         self.blocked_categories = self.store.load("blocked-categories.json").0;
+        self.silent_mode_consent = self.store.load("silent-mode.json").0;
         self.call_rules = self.store.load_rules("call-rules.json");
         self.capabilities = self.store.load_rules("capabilities.json");
         self.downtime = self.store.load_rules("downtime.json");
@@ -2048,6 +2076,7 @@ struct RulesResponse {
     zones: Vec<Zone>,
     emergency_contact: String,
     app_exceptions: Vec<opg_core::policy::exception::TemporaryException>,
+    silent_mode: bool,
 }
 
 pub fn handle_rules(sync: &SharedSyncState) -> tiny_http::Response<std::io::Cursor<Vec<u8>>> {
@@ -2077,6 +2106,7 @@ fn try_rules_json(s: &SyncState) -> Result<String, String> {
         zones: s.zones.clone(),
         emergency_contact: s.emergency_contact.clone(),
         app_exceptions: s.app_exceptions.clone(),
+        silent_mode: s.silent_mode(),
     })
     .map_err(|e| e.to_string())
 }
@@ -2352,11 +2382,12 @@ mod tests {
             zones: vec![],
             emergency_contact: String::new(),
             app_exceptions: vec![],
+            silent_mode: false,
         })
         .unwrap();
         assert_eq!(
             json,
-            r#"{"blocked_packages":["com.android.chrome"],"time_limits":{},"blocked_domains":[],"keywords":["judi online"],"call_rules":{"blocked":["+6281"],"allowed":["+6282"],"allowed_only":true},"capabilities":{"location":false,"comms":false,"keywords":false,"web":false,"web_history":false,"notifications":false,"data_usage":false},"downtime":[],"always_allowed":[],"zones":[],"emergency_contact":"","app_exceptions":[]}"#
+            r#"{"blocked_packages":["com.android.chrome"],"time_limits":{},"blocked_domains":[],"keywords":["judi online"],"call_rules":{"blocked":["+6281"],"allowed":["+6282"],"allowed_only":true},"capabilities":{"location":false,"comms":false,"keywords":false,"web":false,"web_history":false,"notifications":false,"data_usage":false},"downtime":[],"always_allowed":[],"zones":[],"emergency_contact":"","app_exceptions":[],"silent_mode":false}"#
         );
     }
 
@@ -2376,11 +2407,12 @@ mod tests {
             zones: vec![],
             emergency_contact: String::new(),
             app_exceptions: vec![],
+            silent_mode: false,
         })
         .unwrap();
         assert_eq!(
             json,
-            r#"{"blocked_packages":[],"time_limits":{"com.instagram.android":30},"blocked_domains":[],"keywords":[],"call_rules":{"blocked":[],"allowed":[],"allowed_only":false},"capabilities":{"location":false,"comms":false,"keywords":false,"web":false,"web_history":false,"notifications":false,"data_usage":false},"downtime":[],"always_allowed":[],"zones":[],"emergency_contact":"","app_exceptions":[]}"#
+            r#"{"blocked_packages":[],"time_limits":{"com.instagram.android":30},"blocked_domains":[],"keywords":[],"call_rules":{"blocked":[],"allowed":[],"allowed_only":false},"capabilities":{"location":false,"comms":false,"keywords":false,"web":false,"web_history":false,"notifications":false,"data_usage":false},"downtime":[],"always_allowed":[],"zones":[],"emergency_contact":"","app_exceptions":[],"silent_mode":false}"#
         );
     }
 
@@ -2569,11 +2601,12 @@ mod tests {
             zones: vec![],
             emergency_contact: String::new(),
             app_exceptions: vec![],
+            silent_mode: false,
         })
         .unwrap();
         assert_eq!(
             json,
-            r#"{"blocked_packages":[],"time_limits":{},"blocked_domains":["example.com"],"keywords":[],"call_rules":{"blocked":[],"allowed":[],"allowed_only":false},"capabilities":{"location":false,"comms":false,"keywords":false,"web":false,"web_history":false,"notifications":false,"data_usage":false},"downtime":[],"always_allowed":[],"zones":[],"emergency_contact":"","app_exceptions":[]}"#
+            r#"{"blocked_packages":[],"time_limits":{},"blocked_domains":["example.com"],"keywords":[],"call_rules":{"blocked":[],"allowed":[],"allowed_only":false},"capabilities":{"location":false,"comms":false,"keywords":false,"web":false,"web_history":false,"notifications":false,"data_usage":false},"downtime":[],"always_allowed":[],"zones":[],"emergency_contact":"","app_exceptions":[],"silent_mode":false}"#
         );
     }
 

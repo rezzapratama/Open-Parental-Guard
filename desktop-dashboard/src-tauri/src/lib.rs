@@ -396,6 +396,22 @@ fn clear_location_history(
 }
 
 #[tauri::command]
+fn get_silent_mode(state: tauri::State<Arc<SharedSyncState>>) -> bool {
+    state.lock().unwrap().silent_mode()
+}
+
+#[tauri::command]
+fn set_silent_mode(
+    enabled: bool,
+    state: tauri::State<Arc<SharedSyncState>>,
+) -> Result<bool, String> {
+    let mut guard = state.lock().unwrap();
+    guard.set_silent_mode(enabled)?;
+    guard.record_audit("silent_mode.set", if enabled { "on" } else { "off" });
+    Ok(guard.silent_mode())
+}
+
+#[tauri::command]
 fn get_audit_log(
     limit: u32,
     state: tauri::State<Arc<SharedSyncState>>,
@@ -748,6 +764,8 @@ fn commands<R: tauri::Runtime>(invoke: tauri::ipc::Invoke<R>) -> bool {
         get_retention_days,
         set_retention_days,
         get_audit_log,
+        get_silent_mode,
+        set_silent_mode,
         list_location_history,
         get_data_usage,
         get_blocked_categories,

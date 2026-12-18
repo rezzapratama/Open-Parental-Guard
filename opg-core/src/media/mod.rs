@@ -8,6 +8,8 @@
 
 use serde::{Deserialize, Serialize};
 
+pub mod evidence;
+
 /// Batas panjang id permintaan.
 pub const MAX_ID_LEN: usize = 64;
 /// Ukuran satu potongan data media.

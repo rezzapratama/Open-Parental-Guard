@@ -9,6 +9,7 @@
   </head>
 
   <body>
+  <a class="skip-link" href="#main-content">Skip to content</a>
     <section id="lock-screen" class="container" hidden>
       <h1>Pagari Saja</h1>
       <form id="lock-form">
@@ -23,8 +24,8 @@
       <p>Forgot it? See "Dashboard passphrase" in the dashboard's README.</p>
     </section>
 
-    <main class="container" hidden>
-    <div id="sos-banner" class="sos-banner" hidden>
+    <main id="main-content" class="container" hidden>
+    <div id="sos-banner" class="sos-banner" role="alert" hidden>
       <strong>⚠️ SOS from the child's phone</strong>
       <ul id="sos-list"></ul>
     </div>
@@ -42,7 +43,7 @@
         <input id="remote-host" placeholder="dashboard tailnet address" aria-label="Remote host" size="24" />
         <input id="remote-key" type="password" placeholder="auth key" aria-label="Remote auth key" autocomplete="off" />
         <button id="remote-save">Save</button>
-        <span id="remote-status"></span>
+        <span id="remote-status" role="status"></span>
       </p>
       <button id="refresh-btn">Refresh</button>
       <button id="lock-btn">Lock</button>
@@ -86,7 +87,7 @@
 
       <h2>Blocked apps</h2>
       <p>
-        <input id="block-app-input" type="text" placeholder="e.g. com.example.app" />
+        <input id="block-app-input" type="text" placeholder="e.g. com.example.app" aria-label="App package to block" />
         <button id="block-app-add-btn">Block</button>
       </p>
       <ul id="blocked-apps-list"></ul>
@@ -97,7 +98,7 @@
 
       <h2>Blocked websites</h2>
       <p>
-        <input id="block-domain-input" type="text" placeholder="e.g. example.com" />
+        <input id="block-domain-input" type="text" placeholder="e.g. example.com" aria-label="Domain to block" />
         <button id="block-domain-add-btn">Block</button>
       </p>
       <ul id="blocked-domains-list"></ul>
@@ -110,10 +111,10 @@
       <div id="app-category-toggles"></div>
       <ul id="app-catalog-list"></ul>
       <p>
-        <input id="custom-app-id" placeholder="id (e.g. my-app)" />
-        <input id="custom-app-name" placeholder="Name" />
+        <input id="custom-app-id" placeholder="id (e.g. my-app)" aria-label="Custom app ID" />
+        <input id="custom-app-name" placeholder="Name" aria-label="Custom app name" />
         <select id="custom-app-category" aria-label="App category"></select>
-        <input id="custom-app-domains" placeholder="example.com, cdn.example.com" size="32" />
+        <input id="custom-app-domains" placeholder="example.com, cdn.example.com" size="32" aria-label="Custom app domains" />
         <button id="custom-app-save-btn">Save app</button>
       </p>
       <p>
@@ -125,6 +126,7 @@
         rows="5"
         cols="80"
         placeholder="Catalog JSON for export or import"
+        aria-label="Catalog JSON"
       ></textarea>
       <p id="app-catalog-status" role="status"></p>
 
@@ -133,12 +135,12 @@
         Import a local hosts or AdGuard-style domain list. Only blocking domain rules are kept;
         unsupported lines are counted in the preview.
       </p>
-      <p>
-        <input id="filter-path" placeholder="/path/to/list.txt" size="40" />
-        <input id="filter-name" placeholder="Name" size="16" />
+      <div class="row">
+        <input id="filter-path" placeholder="/path/to/list.txt" size="40" aria-label="Filter list file path" />
+        <input id="filter-name" placeholder="Name" size="16" aria-label="Filter list name" />
         <button id="filter-preview-btn">Preview</button>
         <button id="filter-apply-btn">Import</button>
-      </p>
+      </div>
       <p id="filter-status" role="status"></p>
       <p id="rules-size" class="hint"></p>
       <div id="filter-preview"></div>
@@ -152,7 +154,7 @@
         SMS permission.
       </p>
       <p>
-        <input id="keyword-input" type="text" placeholder="e.g. judi online" />
+        <input id="keyword-input" type="text" placeholder="e.g. judi online" aria-label="Keyword or phrase to watch" />
         <button id="keyword-add-btn">Watch</button>
       </p>
       <ul id="keywords-list"></ul>
@@ -166,7 +168,7 @@
         as "blocked" in the call log. Outgoing calls, emergency calls included, are never touched.
       </p>
       <p>
-        <input id="call-blocked-input" type="tel" placeholder="e.g. +62 812 3456 7890" />
+        <input id="call-blocked-input" type="tel" placeholder="e.g. +62 812 3456 7890" aria-label="Phone number to block" />
         <button id="call-block-btn">Block</button>
       </p>
       <ul id="call-blocked-list"></ul>
@@ -177,7 +179,7 @@
         </label>
       </p>
       <p>
-        <input id="call-allowed-input" type="tel" placeholder="e.g. +62 812 3456 7890" />
+        <input id="call-allowed-input" type="tel" placeholder="e.g. +62 812 3456 7890" aria-label="Phone number to allow" />
         <button id="call-allow-btn">Allow</button>
       </p>
       <ul id="call-allowed-list"></ul>
@@ -189,9 +191,9 @@
         child's phone clock; a range that crosses midnight ends the next day.
       </p>
       <p>
-        <input id="downtime-start" type="time" />
+        <input id="downtime-start" type="time" aria-label="Downtime start time" />
         to
-        <input id="downtime-end" type="time" />
+        <input id="downtime-end" type="time" aria-label="Downtime end time" />
         <label><input id="downtime-active" type="checkbox" checked /> Active</label>
       </p>
       <p id="downtime-days">
@@ -206,27 +208,27 @@
       <p><button id="downtime-add-btn">Add downtime</button></p>
       <ul id="downtime-list"></ul>
       <p>
-        <input id="always-allowed-input" type="text" placeholder="e.g. com.android.dialer" />
+        <input id="always-allowed-input" type="text" placeholder="e.g. com.android.dialer" aria-label="App package always allowed" />
         <button id="always-allowed-btn">Always allow</button>
       </p>
       <ul id="always-allowed-list"></ul>
 
       <h2>Daily time limits</h2>
       <p>
-        <input id="time-limit-pkg-input" type="text" placeholder="e.g. com.instagram.android" />
-        <input id="time-limit-min-input" type="number" min="0" max="1440" step="1" placeholder="minutes/day" />
+        <input id="time-limit-pkg-input" type="text" placeholder="e.g. com.instagram.android" aria-label="App package for time limit" />
+        <input id="time-limit-min-input" type="number" min="0" max="1440" step="1" placeholder="minutes/day" aria-label="Daily minutes limit" />
         <button id="time-limit-add-btn">Set limit</button>
       </p>
       <ul id="time-limits-list"></ul>
 
       <h2>Geofence zones</h2>
-      <p>
-        <input id="zone-name-input" type="text" placeholder="name (e.g. School)" />
-        <input id="zone-lat-input" type="number" step="any" placeholder="latitude" />
-        <input id="zone-lon-input" type="number" step="any" placeholder="longitude" />
-        <input id="zone-radius-input" type="number" min="1" placeholder="radius (m)" />
+      <div class="row">
+        <input id="zone-name-input" type="text" placeholder="name (e.g. School)" aria-label="Zone name" />
+        <input id="zone-lat-input" type="number" step="any" placeholder="latitude" aria-label="Zone latitude" />
+        <input id="zone-lon-input" type="number" step="any" placeholder="longitude" aria-label="Zone longitude" />
+        <input id="zone-radius-input" type="number" min="1" placeholder="radius (m)" aria-label="Zone radius in meters" />
         <button id="zone-add-btn">Add zone</button>
-      </p>
+      </div>
       <ul id="zones-list"></ul>
 
       <h2>Geofence events</h2>
@@ -237,16 +239,20 @@
       <ul id="domain-history-list"></ul>
 
       <h2>Backup</h2>
-      <p>
+      <div class="row">
         <input id="backup-path" placeholder="file path (e.g. ~/pagari-backup.opg)" size="36" aria-label="Backup file path" />
         <input id="backup-passphrase" type="password" placeholder="backup passphrase" autocomplete="off" aria-label="Backup passphrase" />
         <button id="backup-export">Export</button>
         <button id="backup-import">Import</button>
-        <span id="backup-status"></span>
-      </p>
+        <span id="backup-status" role="status"></span>
+      </div>
+
+      <h2>Silent mode</h2>
+      <p>Hides Pagari Saja's own indicator. Android's system indicator stays visible.</p>
+      <p><button id="silent-mode-btn">Turn on</button> <span id="silent-mode-status"></span></p>
 
       <h2>Data retention</h2>
-      <p>
+      <div class="row">
         <select id="retention-kind" aria-label="Record kind">
           <option value="event">Events</option>
           <option value="domain">Website history</option>
@@ -259,8 +265,8 @@
         <button id="retention-save">Save</button>
         <button id="retention-prune">Prune now</button>
         <button id="delete-all-records">Delete all child data</button>
-        <span id="retention-status"></span>
-      </p>
+        <span id="retention-status" role="status"></span>
+      </div>
 
       <h2>Report</h2>
       <p><select id="report-device" aria-label="Device for the report"></select></p>
@@ -290,7 +296,7 @@
 
       <h2>Emergency SMS number</h2>
       <p>
-        <input id="emergency-contact" type="tel" placeholder="+62 812 3456 7890" />
+        <input id="emergency-contact" type="tel" placeholder="+62 812 3456 7890" aria-label="Emergency SMS number" />
         <button id="emergency-contact-save">Save</button>
       </p>
       <p class="hint">The child's phone texts this number when an SOS cannot reach this dashboard.</p>

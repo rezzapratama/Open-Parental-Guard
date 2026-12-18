@@ -28,7 +28,8 @@ pub use pairing::{
     PairingTicket, TicketState, PAIRING_TTL_MS,
 };
 pub use session::{
-    establish_session_id, session_nonce, ConsentKind, ConsentRecord, Session, SessionError,
+    establish_session_id, grant_silent_mode, revoke_silent_mode, session_nonce, silent_mode_active,
+    ConsentKind, ConsentRecord, Session, SessionError,
 };
 pub use storage::{
     ImportReport, MigrationReport, Record, RecordInput, RecordKind, Report, ReportCount, Storage,

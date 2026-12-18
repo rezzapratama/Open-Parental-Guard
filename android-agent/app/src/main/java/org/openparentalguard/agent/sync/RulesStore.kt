@@ -26,6 +26,9 @@ object RulesStore {
 
     fun rules(): FamilyRules? = engine?.rules()
 
+    /** Mode senyap dari aturan terakhir; indikator OS tidak pernah disembunyikan. */
+    val silentMode: Boolean get() = engine?.rules()?.silentMode ?: false
+
     /** Zones from the last accepted /rules payload; evaluated locally per fix. */
     @Volatile
     var zones: List<Zone> = emptyList()

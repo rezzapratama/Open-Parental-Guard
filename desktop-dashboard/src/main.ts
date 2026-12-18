@@ -758,6 +758,14 @@ async function refreshDeviceList() {
   );
 }
 
+async function refreshSilentMode() {
+  const active = await invoke<boolean>("get_silent_mode");
+  const button = document.querySelector<HTMLButtonElement>("#silent-mode-btn");
+  const status = document.querySelector("#silent-mode-status");
+  if (button) button.textContent = active ? "Turn off" : "Turn on";
+  if (status) status.textContent = active ? "On, consent recorded." : "Off.";
+}
+
 async function refreshAuditLog() {
   const entries = await invoke<
     { action: string; actor: string; summary: string; time_ms: number }[]
@@ -1427,6 +1435,10 @@ async function refreshSos() {
       li.textContent = `${when} — ${names.get(alert.token) ?? "unpaired device"}${where} `;
       const dismissBtn = document.createElement("button");
       dismissBtn.textContent = "Dismiss";
+      dismissBtn.setAttribute(
+        "aria-label",
+        `Dismiss SOS from ${names.get(alert.token) ?? "unpaired device"} at ${when}`,
+      );
       dismissBtn.addEventListener("click", async () => {
         await invoke("dismiss_sos", { id: alert.id });
         refreshSos();
@@ -1582,6 +1594,7 @@ function refreshAll() {
   refreshAuditLog();
   refreshLocationMap();
   refreshReport();
+  refreshSilentMode();
   refreshBlockedDomains();
   refreshAppCatalog();
   refreshFilterSubscriptions();
@@ -1625,6 +1638,12 @@ window.addEventListener("DOMContentLoaded", () => {
   document.querySelector("#backup-import")?.addEventListener("click", () => runBackup(true));
   document.querySelector("#map-device")?.addEventListener("change", () => refreshLocationMap());
   document.querySelector("#report-device")?.addEventListener("change", () => refreshReport());
+  document.querySelector("#silent-mode-btn")?.addEventListener("click", async () => {
+    const active = await invoke<boolean>("get_silent_mode");
+    await invoke("set_silent_mode", { enabled: !active });
+    refreshSilentMode();
+    refreshAuditLog();
+  });
   document.querySelector("#map-clear-history")?.addEventListener("click", async () => {
     const select = document.querySelector<HTMLSelectElement>("#map-device");
     const token = select?.value;

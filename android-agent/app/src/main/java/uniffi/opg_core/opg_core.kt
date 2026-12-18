@@ -4342,7 +4342,11 @@ data class FamilyRules (
     /**
      * Pengecualian sementara dari orang tua. Aditif: klien lama mengabaikannya.
      */
-    var `appExceptions`: List<TemporaryException>
+    var `appExceptions`: List<TemporaryException>, 
+    /**
+     * Mode senyap dengan consent wali tercatat. Indikator OS tetap tampil.
+     */
+    var `silentMode`: kotlin.Boolean
 ) {
     
     companion object
@@ -4363,6 +4367,7 @@ public object FfiConverterTypeFamilyRules: FfiConverterRustBuffer<FamilyRules> {
             FfiConverterSequenceTypeDowntimeSchedule.read(buf),
             FfiConverterSequenceString.read(buf),
             FfiConverterSequenceTypeTemporaryException.read(buf),
+            FfiConverterBoolean.read(buf),
         )
     }
 
@@ -4375,7 +4380,8 @@ public object FfiConverterTypeFamilyRules: FfiConverterRustBuffer<FamilyRules> {
             FfiConverterTypeCapabilities.allocationSize(value.`capabilities`) +
             FfiConverterSequenceTypeDowntimeSchedule.allocationSize(value.`downtime`) +
             FfiConverterSequenceString.allocationSize(value.`alwaysAllowed`) +
-            FfiConverterSequenceTypeTemporaryException.allocationSize(value.`appExceptions`)
+            FfiConverterSequenceTypeTemporaryException.allocationSize(value.`appExceptions`) +
+            FfiConverterBoolean.allocationSize(value.`silentMode`)
     )
 
     override fun write(value: FamilyRules, buf: ByteBuffer) {
@@ -4388,6 +4394,7 @@ public object FfiConverterTypeFamilyRules: FfiConverterRustBuffer<FamilyRules> {
             FfiConverterSequenceTypeDowntimeSchedule.write(value.`downtime`, buf)
             FfiConverterSequenceString.write(value.`alwaysAllowed`, buf)
             FfiConverterSequenceTypeTemporaryException.write(value.`appExceptions`, buf)
+            FfiConverterBoolean.write(value.`silentMode`, buf)
     }
 }
 
