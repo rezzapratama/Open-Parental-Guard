@@ -86,3 +86,6 @@ service-account*.json
 *.db
 *.sqlite
 *.sqlite3
+
+# Graphify local tool config
+.graphifyrc
