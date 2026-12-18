@@ -18,7 +18,13 @@ const FIRST_LOCKOUT_SECS: u64 = 30;
 const MAX_LOCKOUT_SECS: u64 = 3600;
 
 /// The commands the page may call while the dashboard is locked.
-const OPEN_COMMANDS: &[&str] = &["lock_status", "create_passphrase", "unlock_dashboard"];
+const OPEN_COMMANDS: &[&str] = &[
+    "lock_status",
+    "create_passphrase",
+    "unlock_dashboard",
+    "recovery_status",
+    "recover_dashboard",
+];
 
 pub fn command_allowed(command: &str, unlocked: bool) -> bool {
     unlocked || OPEN_COMMANDS.contains(&command)
@@ -33,6 +39,9 @@ struct Stored {
     failed_attempts: u32,
     #[serde(default)]
     locked_until: u64,
+    /// Hash of the one-time recovery code. Cleared when the code is used.
+    #[serde(default)]
+    recovery_hash: Option<String>,
 }
 
 #[derive(Serialize, Debug, PartialEq)]
@@ -191,6 +200,69 @@ impl DashboardLock {
         let hash = Self::hash(replacement)?;
         self.check(current, now)?;
         self.store_hash(hash)
+    }
+
+    pub fn recovery_available(&self) -> bool {
+        self.stored.recovery_hash.is_some()
+    }
+
+    /// Creates a one-time recovery code. Returns it once; only the hash is kept.
+    pub fn create_recovery(&mut self) -> Result<String, String> {
+        if !self.unlocked {
+            return Err("The dashboard is locked.".to_string());
+        }
+        let mut raw = [0u8; 8];
+        getrandom::fill(&mut raw).map_err(|_| "Could not create a recovery code.".to_string())?;
+        let code = raw
+            .chunks(2)
+            .map(|pair| format!("{:02X}{:02X}", pair[0], pair[1]))
+            .collect::<Vec<_>>()
+            .join("-");
+        let hash = Argon2::default()
+            .hash_password(code.as_bytes())
+            .map(|hash| hash.to_string())
+            .map_err(|_| "Could not store the recovery code.".to_string())?;
+        self.stored.recovery_hash = Some(hash);
+        self.save()
+            .map_err(|_| "Could not save the recovery code.".to_string())?;
+        Ok(code)
+    }
+
+    /// Sets a new passphrase with the one-time recovery code. The code is spent.
+    pub fn recover(&mut self, code: &str, new_passphrase: &str, now: u64) -> Result<(), String> {
+        if self.corrupt {
+            return Err(
+                "The dashboard lock file is unreadable. Restore it, or delete it if you accept losing the passphrase."
+                    .to_string(),
+            );
+        }
+        if now < self.stored.locked_until {
+            return Err(format!(
+                "Too many wrong attempts. Try again in {} s.",
+                self.stored.locked_until - now
+            ));
+        }
+        let Some(recovery_hash) = self.stored.recovery_hash.clone() else {
+            return Err("No recovery code was created.".to_string());
+        };
+        let hash = Self::hash(new_passphrase)?;
+        if Argon2::default()
+            .verify_password(code.as_bytes(), recovery_hash.as_str())
+            .is_err()
+        {
+            self.stored.failed_attempts += 1;
+            if self.stored.failed_attempts >= FREE_ATTEMPTS {
+                self.stored.locked_until = now + lockout_secs(self.stored.failed_attempts);
+            }
+            let _ = self.save();
+            return Err("Wrong recovery code.".to_string());
+        }
+        self.stored.recovery_hash = None;
+        self.stored.failed_attempts = 0;
+        self.stored.locked_until = 0;
+        self.store_hash(hash)?;
+        self.unlocked = true;
+        Ok(())
     }
 }
 
@@ -390,6 +462,26 @@ mod tests {
         lock.lock();
         assert!(lock.unlock("battery staple", NOW).is_err());
         assert!(lock.unlock("correct horse", NOW).is_ok());
+    }
+
+    #[test]
+    fn a_recovery_code_resets_the_passphrase_once() {
+        let (file, mut lock) = with_passphrase("recovery");
+        let code = lock.create_recovery().unwrap();
+        assert!(lock.recovery_available());
+        lock.lock();
+        assert_eq!(
+            lock.recover("SALAH-SALAH", "frasa baru", NOW),
+            Err("Wrong recovery code.".to_string())
+        );
+        lock.recover(&code, "frasa baru", NOW).unwrap();
+        assert!(!lock.recovery_available());
+        assert!(lock.unlock("frasa baru", NOW).is_ok());
+        lock.lock();
+        assert!(lock.recover(&code, "frasa lain", NOW).is_err());
+        drop(lock);
+        let reloaded = DashboardLock::load(file);
+        assert!(!reloaded.recovery_available());
     }
 
     #[test]

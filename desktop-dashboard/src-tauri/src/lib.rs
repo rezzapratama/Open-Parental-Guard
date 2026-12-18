@@ -752,6 +752,27 @@ fn lock_dashboard(lock: tauri::State<SharedLock>) {
 }
 
 #[tauri::command]
+fn recovery_status(lock: tauri::State<SharedLock>) -> bool {
+    lock.lock().unwrap().recovery_available()
+}
+
+#[tauri::command]
+fn create_recovery_code(lock: tauri::State<SharedLock>) -> Result<String, String> {
+    lock.lock().unwrap().create_recovery()
+}
+
+#[tauri::command]
+fn recover_dashboard(
+    code: String,
+    new_passphrase: String,
+    lock: tauri::State<SharedLock>,
+) -> Result<(), String> {
+    lock.lock()
+        .unwrap()
+        .recover(&code, &new_passphrase, pairing::now_secs())
+}
+
+#[tauri::command]
 fn change_passphrase(
     current: String,
     replacement: String,
@@ -834,6 +855,9 @@ fn commands<R: tauri::Runtime>(invoke: tauri::ipc::Invoke<R>) -> bool {
         unlock_dashboard,
         lock_dashboard,
         change_passphrase,
+        recovery_status,
+        create_recovery_code,
+        recover_dashboard,
         get_pairing_info,
         set_remote_config,
         list_paired_devices,

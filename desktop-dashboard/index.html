@@ -24,7 +24,16 @@
       </form>
       <p id="lock-error" role="alert"></p>
       <p id="lock-sos" class="sos-banner" hidden></p>
-      <p>Lupa? Frasa sandi tidak bisa dipulihkan. Tanpa frasa sandi atau cadangan, data anak tidak bisa dibuka.</p>
+      <p>Lupa? Frasa sandi tidak bisa dipulihkan tanpa kode pemulihan. Tanpa keduanya, data anak tidak bisa dibuka.</p>
+      <details id="lock-recovery-panel" hidden>
+        <summary>Pulihkan dengan kode pemulihan</summary>
+        <p>
+          <input id="lock-recovery-code" type="text" placeholder="kode pemulihan" aria-label="Kode pemulihan" autocomplete="off" />
+          <input id="lock-recovery-new" type="password" autocomplete="new-password" placeholder="frasa sandi baru" aria-label="Frasa sandi baru" />
+          <button id="lock-recovery-btn" type="button">Pulihkan</button>
+        </p>
+        <p id="lock-recovery-error" role="alert"></p>
+      </details>
     </section>
 
     <main id="main-content" class="container" hidden>
@@ -411,6 +420,11 @@
         <button id="passphrase-change-btn">Ubah</button>
       </p>
       <p id="passphrase-change-result" role="status"></p>
+      <p>
+        <button id="recovery-create-btn" type="button">Buat kode pemulihan</button>
+        <span id="recovery-create-result" role="status"></span>
+      </p>
+      <p class="hint">Kode pemulihan dipakai sekali jika frasa sandi lupa. Simpan di tempat aman.</p>
       </details>
     </main>
   </body>

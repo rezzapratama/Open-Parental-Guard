@@ -436,6 +436,11 @@ async function showLockScreen() {
   byId("lock-submit").textContent = status.configured ? "Buka kunci" : "Buat frasa sandi";
   byId("lock-error").textContent =
     status.retry_after_secs > 0 ? `Terlalu banyak frasa sandi salah. Coba lagi dalam ${status.retry_after_secs} detik.` : "";
+  const recoveryPanel = byId("lock-recovery-panel");
+  recoveryPanel.hidden = !(await invoke<boolean>("recovery_status").catch(() => false));
+  byId("lock-recovery-error").textContent = "";
+  byId<HTMLInputElement>("lock-recovery-code").value = "";
+  byId<HTMLInputElement>("lock-recovery-new").value = "";
   const input = byId<HTMLInputElement>("lock-passphrase");
   input.value = "";
   input.focus();
@@ -639,6 +644,34 @@ async function changePassphrase() {
   } catch (e) {
     result.textContent = fail("Mengubah frasa sandi", e);
   }
+}
+
+async function createRecoveryCode() {
+  const result = byId("recovery-create-result");
+  try {
+    const code = await invoke<string>("create_recovery_code");
+    const strong = document.createElement("strong");
+    strong.textContent = code;
+    result.replaceChildren("Kode baru (tampil sekali): ", strong);
+  } catch (e) {
+    result.textContent = fail("Membuat kode pemulihan", e);
+  }
+}
+
+async function recoverDashboard() {
+  const code = byId<HTMLInputElement>("lock-recovery-code");
+  const next = byId<HTMLInputElement>("lock-recovery-new");
+  const error = byId("lock-recovery-error");
+  try {
+    await invoke("recover_dashboard", { code: code.value.trim(), newPassphrase: next.value });
+  } catch (e) {
+    error.textContent = fail("Memulihkan dasbor", e);
+    return;
+  }
+  code.value = "";
+  next.value = "";
+  error.textContent = "";
+  showDashboard();
 }
 
 function statusParts(status: DeviceStatus | undefined): string[] {
@@ -2347,6 +2380,8 @@ window.addEventListener("DOMContentLoaded", () => {
   byId<HTMLFormElement>("lock-form").addEventListener("submit", submitLockForm);
   byId("lock-btn").addEventListener("click", lockNow);
   byId("passphrase-change-btn").addEventListener("click", changePassphrase);
+  byId("recovery-create-btn").addEventListener("click", createRecoveryCode);
+  byId("lock-recovery-btn").addEventListener("click", recoverDashboard);
   document.querySelector("#passphrase-reveal")?.addEventListener("change", (e) => {
     const show = (e.target as HTMLInputElement).checked;
     for (const id of ["passphrase-current", "passphrase-new", "passphrase-repeat"]) {
