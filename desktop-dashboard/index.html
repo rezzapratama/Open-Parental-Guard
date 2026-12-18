@@ -9,7 +9,7 @@
   </head>
 
   <body>
-  <a class="skip-link" href="#main-content">Lewati ke konten</a>
+  <a id="skip-link" class="skip-link" href="#main-content">Lewati ke konten</a>
     <section id="lock-screen" class="container" hidden>
       <h1>Pagari Saja</h1>
       <form id="lock-form">
@@ -17,57 +17,54 @@
         <p>
           <input id="lock-passphrase" type="password" autocomplete="current-password" placeholder="frasa sandi" aria-label="Frasa sandi" />
           <input id="lock-confirm" type="password" autocomplete="new-password" placeholder="ulangi frasa sandi" aria-label="Ulangi frasa sandi" hidden />
+          <label><input id="lock-reveal" type="checkbox" /> Tampilkan</label>
           <button id="lock-submit" type="submit">Buka kunci</button>
         </p>
+        <p id="lock-caps" class="hint" hidden>Huruf besar aktif.</p>
       </form>
       <p id="lock-error" role="alert"></p>
-      <p>Lupa? Lihat "Frasa sandi dasbor" di README dasbor.</p>
+      <p id="lock-sos" class="sos-banner" hidden></p>
+      <p>Lupa? Frasa sandi tidak bisa dipulihkan. Tanpa frasa sandi atau cadangan, data anak tidak bisa dibuka.</p>
     </section>
 
     <main id="main-content" class="container" hidden>
     <div id="sos-banner" class="sos-banner" role="alert" hidden>
       <strong>⚠️ SOS dari ponsel anak</strong>
       <ul id="sos-list"></ul>
+      <button id="sos-dismiss-all" type="button">Tutup semua</button>
     </div>
       <h1>Pagari Saja</h1>
+      <p class="privacy-line">Local-first: data anak diproses di perangkat Anda, bukan di server developer. Kunci E2E tidak pernah meninggalkan perangkat.</p>
       <section class="status-summary" aria-label="Status anak">
-        <div class="status-card"><span class="status-label">Perangkat</span><strong id="summary-devices">...</strong></div>
-        <div class="status-card"><span class="status-label">Waktu layar hari ini</span><strong id="summary-usage">...</strong></div>
-        <div class="status-card"><span class="status-label">Permintaan pengecualian</span><strong id="summary-exceptions">...</strong></div>
-        <div class="status-card"><span class="status-label">Kesehatan agen</span><strong id="summary-agent">...</strong></div>
-        <div class="status-card"><span class="status-label">SOS</span><strong id="summary-sos">...</strong></div>
+        <button class="status-card" type="button" data-target="group-status"><span class="status-label">Perangkat</span><strong id="summary-devices">...</strong></button>
+        <button class="status-card" type="button" data-target="group-activity"><span class="status-label">Waktu layar hari ini</span><strong id="summary-usage">...</strong></button>
+        <button class="status-card" type="button" data-target="group-queue"><span class="status-label">Permintaan pengecualian</span><strong id="summary-exceptions">...</strong></button>
+        <button class="status-card" type="button" data-target="group-status"><span class="status-label">Kesehatan agen</span><strong id="summary-agent">...</strong></button>
+        <button class="status-card" type="button" data-target="group-status"><span class="status-label">SOS</span><strong id="summary-sos">...</strong></button>
       </section>
       <nav class="section-index" aria-label="Bagian dasbor">
-        <a href="#group-status">Status</a>
-        <a href="#group-queue">Antrean</a>
+        <a href="#group-status">Perangkat</a>
+        <a href="#group-connection">Koneksi</a>
+        <a href="#group-queue">Permintaan</a>
         <a href="#group-rules">Aturan</a>
         <a href="#group-activity">Aktivitas</a>
         <a href="#group-settings">Pengaturan</a>
       </nav>
-      <p id="save-error" role="alert" hidden></p>
-      <p>
-        Di perangkat Android, buka aplikasi agen lalu masukkan:
-      </p>
-      <p>
-        Alamat: <strong id="pairing-address">...</strong><br />
-        Kode: <strong id="pairing-code">...</strong>
-      </p>
-      <p>
-        Path jarak jauh (opsional):
-        <input id="remote-host" placeholder="alamat dasbor (LAN atau Tailscale)" aria-label="Host jarak jauh" size="24" />
-        <input id="remote-key" type="password" placeholder="kunci auth" aria-label="Kunci auth jarak jauh" autocomplete="off" />
-        <button id="remote-save">Simpan</button>
-        <span id="remote-status" role="status"></span>
+      <p id="save-error" role="alert" hidden>
+        <span id="save-error-text"></span>
+        <button id="save-error-retry" type="button">Coba lagi</button>
+        <button id="save-error-close" type="button">Tutup</button>
       </p>
       <button id="refresh-btn">Muat ulang</button>
       <button id="lock-btn">Kunci</button>
+      <span id="last-updated" class="hint" role="status"></span>
 
       <details class="group" id="group-status" open>
-        <summary>Status</summary>
+        <summary>Perangkat &amp; koneksi</summary>
       <h2>Perangkat terpasang</h2>
       <ul id="device-list"></ul>
       <p>
-        Mode Device Owner opsional membuat agen tidak bisa dicopot atau dihentikan paksa di ponsel anak. Mode ini butuh ponsel yang baru di-reset pabrik (lihat docs/device-owner.md). Melepas pasangan ponsel akan membebaskannya.
+        Mode Device Owner opsional membuat agen tidak bisa dicopot atau dihentikan paksa di ponsel anak. Mode ini butuh ponsel yang baru di-reset pabrik dan penyiapan lewat adb. Melepas pasangan ponsel akan membebaskannya.
       </p>
 
       <h2>Fitur pemantauan</h2>
@@ -99,34 +96,43 @@
       </dialog>
 
       </details>
-      <details class="group" id="group-queue" open>
-        <summary>Antrean</summary>
+      <details class="group" id="group-connection" open>
+        <summary>Koneksi</summary>
+        <p class="hint">Alamat dan kode untuk memasangkan ponsel anak. Path jarak jauh hanya perlu bila dasbor dihubungkan lewat Tailscale.</p>
+      <details id="pairing-details" open>
+        <summary>Pasangkan perangkat</summary>
+        <ol>
+          <li>Buka aplikasi agen di ponsel anak.</li>
+          <li>Masukkan alamat dan kode di bawah.</li>
+          <li>Setujui pemasangan di ponsel anak.</li>
+        </ol>
+        <p>
+          Alamat: <strong id="pairing-address">...</strong>
+          <button id="copy-address-btn" type="button">Salin</button><br />
+          Kode: <strong id="pairing-code">...</strong>
+          <button id="copy-code-btn" type="button">Salin</button>
+        </p>
+      </details>
+      <p>
+        Path jarak jauh (opsional):
+        <input id="remote-host" placeholder="alamat dasbor (LAN atau Tailscale)" aria-label="Host jarak jauh" size="24" />
+        <input id="remote-key" type="password" placeholder="kunci auth" aria-label="Kunci auth jarak jauh" autocomplete="off" />
+        <button id="remote-save">Simpan</button>
+        <span id="remote-status" role="status"></span>
+      </p>
+      </details>
+
+      <details class="group" id="group-queue">
+        <summary>Permintaan</summary>
       <h2>Permintaan pengecualian</h2>
       <p>Permintaan dari ponsel anak. Menyetujui butuh dasbor ini terbuka.</p>
       <ul id="exception-requests-list"></ul>
 
-      <h2>Panggilan masuk</h2>
-      <p>
-        Tolak panggilan dari nomor tertentu, atau biarkan hanya nomor terdaftar yang berdering. Diterapkan di ponsel setelah aplikasi agen diizinkan menyaring panggilan (tombol di aplikasi agen). Panggilan yang ditolak tampil sebagai "diblokir" di log panggilan. Panggilan keluar, termasuk darurat, tidak pernah disentuh.
-      </p>
-      <p>
-        <input id="call-blocked-input" type="tel" placeholder="mis. +62 812 3456 7890" aria-label="Nomor telepon yang diblokir" />
-        <button id="call-block-btn">Blokir</button>
-      </p>
-      <ul id="call-blocked-list"></ul>
-      <p>
-        <label>
-          <input id="call-allowed-only" type="checkbox" />
-          Hanya nomor ini yang boleh menelepon (nomor tersembunyi juga ditolak)
-        </label>
-      </p>
-      <p>
-        <input id="call-allowed-input" type="tel" placeholder="mis. +62 812 3456 7890" aria-label="Nomor telepon yang diizinkan" />
-        <button id="call-allow-btn">Izinkan</button>
-      </p>
-      <ul id="call-allowed-list"></ul>
-      <p id="call-allowed-warning" hidden>Belum ada nomor yang diizinkan: semua panggilan masuk ditolak.</p>
-
+      </details>
+      <details class="group" id="group-rules">
+        <summary>Aturan</summary>
+        <p class="hint">Aturan di grup ini berlaku untuk semua perangkat yang terpasang.</p>
+        <p class="hint">Tiga sumber aturan: daftar langsung (package/domain spesifik), katalog aplikasi (domain aplikasi), dan daftar filter (domain eksternal). Periksa ketiganya sebelum menambah aturan ganda.</p>
       <h2>Peringatan kata kunci</h2>
       <p>
         Dapatkan peringatan saat salah satu kata atau frasa ini diketik, tampil di layar, atau ada di SMS di ponsel anak. Dicocokkan di ponsel: hanya kata, aplikasi atau nomor SMS, dan waktu yang datang ke sini, bukan teksnya. Hanya kata utuh; huruf besar-kecil dan aksen diabaikan. SMS butuh izin SMS dari agen.
@@ -139,9 +145,28 @@
       <h3>Peringatan terbaru</h3>
       <ul id="keyword-alerts-list"></ul>
 
-      </details>
-      <details class="group" id="group-rules">
-        <summary>Aturan</summary>
+      <h2>Panggilan masuk</h2>
+      <p>
+        Tolak panggilan dari nomor tertentu, atau biarkan hanya nomor terdaftar yang berdering. Diterapkan di ponsel setelah aplikasi agen diizinkan menyaring panggilan (tombol di aplikasi agen). Panggilan yang ditolak tampil sebagai "diblokir" di log panggilan. Panggilan keluar, termasuk darurat, tidak pernah disentuh.
+      </p>
+      <p>
+        <input id="call-blocked-input" type="tel" placeholder="mis. +62 812 3456 7890" aria-label="Nomor telepon yang diblokir" />
+        <button id="call-block-btn">Blokir</button>
+      </p>
+      <ul id="call-blocked-list"></ul>
+      <fieldset class="segmented">
+        <legend>Mode panggilan masuk</legend>
+        <label><input type="radio" name="call-mode" value="block" /> Blokir nomor di daftar</label>
+        <label><input type="radio" name="call-mode" value="allow" /> Hanya izinkan nomor di daftar</label>
+      </fieldset>
+      <p id="call-mode-hint" class="hint"></p>
+      <p>
+        <input id="call-allowed-input" type="tel" placeholder="mis. +62 812 3456 7890" aria-label="Nomor telepon yang diizinkan" />
+        <button id="call-allow-btn">Izinkan</button>
+      </p>
+      <ul id="call-allowed-list"></ul>
+      <p id="call-allowed-warning" hidden>Belum ada nomor yang diizinkan: semua panggilan masuk ditolak.</p>
+
       <h2>Aplikasi diblokir</h2>
       <p>
         <input id="block-app-input" type="text" placeholder="mis. com.example.app" aria-label="Package aplikasi yang diblokir" />
@@ -160,6 +185,7 @@
       <p>
         Blokir satu aplikasi atau kategori utuh. Domainnya ditambahkan ke daftar blokir ponsel saat aturan disinkronkan. Aplikasi kustom hanya tersimpan di dasbor ini sampai Anda mengekspornya.
       </p>
+      <input id="catalog-search" type="search" placeholder="Cari aplikasi" aria-label="Cari aplikasi di katalog" />
       <div id="app-category-toggles"></div>
       <ul id="app-catalog-list"></ul>
       <p>
@@ -169,11 +195,14 @@
         <input id="custom-app-domains" placeholder="example.com, cdn.example.com" size="32" aria-label="Domain aplikasi kustom" />
         <button id="custom-app-save-btn">Simpan aplikasi</button>
       </p>
-      <p>
-        <button id="app-catalog-export-btn">Ekspor katalog</button>
-        <button id="app-catalog-import-btn">Impor katalog</button>
-      </p>
-      <textarea id="app-catalog-json" rows="5" cols="80" placeholder="JSON katalog untuk ekspor atau impor" aria-label="JSON katalog"></textarea>
+      <details class="advanced">
+        <summary>JSON lanjutan</summary>
+        <p>
+          <button id="app-catalog-export-btn">Ekspor katalog</button>
+          <button id="app-catalog-import-btn">Impor katalog</button>
+        </p>
+        <textarea id="app-catalog-json" rows="5" cols="80" placeholder="JSON katalog untuk ekspor atau impor" aria-label="JSON katalog"></textarea>
+      </details>
       <p id="app-catalog-status" role="status"></p>
 
       <h2>Daftar filter</h2>
@@ -229,9 +258,10 @@
       <h2>Zona lokasi</h2>
       <div class="row">
         <input id="zone-name-input" type="text" placeholder="nama (mis. Sekolah)" aria-label="Nama zona" />
-        <input id="zone-lat-input" type="number" step="any" placeholder="lintang" aria-label="Lintang zona" />
-        <input id="zone-lon-input" type="number" step="any" placeholder="bujur" aria-label="Bujur zona" />
+        <input id="zone-lat-input" type="number" step="any" placeholder="mis. -6.2000" aria-label="Lintang zona" />
+        <input id="zone-lon-input" type="number" step="any" placeholder="mis. 106.8167" aria-label="Bujur zona" />
         <input id="zone-radius-input" type="number" min="1" placeholder="radius (m)" aria-label="Radius zona dalam meter" />
+        <button id="zone-use-last-btn" type="button">Isi dari lokasi terakhir</button>
         <button id="zone-add-btn">Tambah zona</button>
       </div>
       <ul id="zones-list"></ul>
@@ -239,6 +269,7 @@
       </details>
       <details class="group" id="group-activity">
         <summary>Aktivitas</summary>
+        <p class="hint">Bagian dengan pemilih perangkat berlaku untuk perangkat itu; sisanya menggabungkan semua perangkat.</p>
       <h2>Peristiwa zona</h2>
       <ul id="geofence-events-list"></ul>
 
@@ -263,9 +294,11 @@
         <span id="map-permission"></span>
         <button id="map-clear-history">Hapus riwayat</button>
       </p>
-      <svg id="location-map" viewbox="0 0 400 260" width="400" height="260" role="img" aria-label="Peta lokasi terakhir anak dan zona aman"></svg>
+      <svg id="location-map" viewBox="0 0 400 260" width="400" height="260" role="img" aria-label="Peta lokasi terakhir anak dan zona aman"></svg>
+      <p class="hint">Skema posisi relatif, bukan peta jalan.</p>
 
       <h2>Log audit</h2>
+      <input id="audit-filter" type="search" placeholder="Saring log audit" aria-label="Saring log audit" />
       <ul id="audit-log-list"></ul>
 
       <h2>Notifikasi</h2>
@@ -311,8 +344,12 @@
         <input id="retention-days" type="number" min="1" max="3650" value="30" aria-label="Hari retensi" />
         <button id="retention-save">Simpan</button>
         <button id="retention-prune">Pangkas sekarang</button>
-        <button id="delete-all-records">Hapus semua data anak</button>
         <span id="retention-status" role="status"></span>
+      </div>
+      <div class="danger-zone">
+        <h3>Zona bahaya</h3>
+        <p>Menghapus semua data anak tidak bisa dibatalkan.</p>
+        <button id="delete-all-records" class="danger">Hapus semua data anak</button>
       </div>
 
       <h2>Nomor SMS darurat</h2>
@@ -328,6 +365,7 @@
         <input id="passphrase-current" type="password" autocomplete="current-password" placeholder="frasa sandi saat ini" aria-label="Frasa sandi saat ini" />
         <input id="passphrase-new" type="password" autocomplete="new-password" placeholder="frasa sandi baru" aria-label="Frasa sandi baru" />
         <input id="passphrase-repeat" type="password" autocomplete="new-password" placeholder="ulangi frasa sandi baru" aria-label="Ulangi frasa sandi baru" />
+        <label><input id="passphrase-reveal" type="checkbox" /> Tampilkan</label>
         <button id="passphrase-change-btn">Ubah</button>
       </p>
       <p id="passphrase-change-result" role="status"></p>
