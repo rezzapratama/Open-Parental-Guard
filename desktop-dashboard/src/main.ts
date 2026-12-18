@@ -2694,6 +2694,9 @@ window.addEventListener("DOMContentLoaded", () => {
   document.querySelector("#filter-apply-btn")?.addEventListener("click", async () => {
     const path = document.querySelector<HTMLInputElement>("#filter-path")?.value.trim();
     const name = document.querySelector<HTMLInputElement>("#filter-name")?.value.trim();
+    const category = document
+      .querySelector<HTMLInputElement>("#filter-category")
+      ?.value.trim();
     if (!path || !name) {
       setFilterStatus("Path dan nama wajib diisi.");
       return;
@@ -2709,6 +2712,7 @@ window.addEventListener("DOMContentLoaded", () => {
       const sub = await invoke<FilterSubscription>("apply_filter_import", {
         path,
         name,
+        category,
         replace,
       });
       setFilterStatus(`${sub.name} (${sub.id}) diimpor.`);

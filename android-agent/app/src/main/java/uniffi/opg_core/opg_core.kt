@@ -4225,7 +4225,11 @@ public object FfiConverterTypeDnsQuestion: FfiConverterRustBuffer<DnsQuestion> {
 data class DomainDecision (
     var `blocked`: kotlin.Boolean, 
     var `host`: kotlin.String, 
-    var `matchedDomain`: kotlin.String?
+    var `matchedDomain`: kotlin.String?, 
+    /**
+     * Label kategori domain yang cocok, bila orang tua memberinya. Aditif.
+     */
+    var `category`: kotlin.String?
 ) {
     
     companion object
@@ -4240,19 +4244,22 @@ public object FfiConverterTypeDomainDecision: FfiConverterRustBuffer<DomainDecis
             FfiConverterBoolean.read(buf),
             FfiConverterString.read(buf),
             FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalString.read(buf),
         )
     }
 
     override fun allocationSize(value: DomainDecision) = (
             FfiConverterBoolean.allocationSize(value.`blocked`) +
             FfiConverterString.allocationSize(value.`host`) +
-            FfiConverterOptionalString.allocationSize(value.`matchedDomain`)
+            FfiConverterOptionalString.allocationSize(value.`matchedDomain`) +
+            FfiConverterOptionalString.allocationSize(value.`category`)
     )
 
     override fun write(value: DomainDecision, buf: ByteBuffer) {
             FfiConverterBoolean.write(value.`blocked`, buf)
             FfiConverterString.write(value.`host`, buf)
             FfiConverterOptionalString.write(value.`matchedDomain`, buf)
+            FfiConverterOptionalString.write(value.`category`, buf)
     }
 }
 
@@ -4343,6 +4350,10 @@ data class FamilyRules (
     var `blockedPackages`: List<kotlin.String>, 
     var `timeLimits`: Map<kotlin.String, kotlin.UInt>, 
     var `blockedDomains`: List<kotlin.String>, 
+    /**
+     * Domain ke label kategori untuk halaman blokir. Aditif.
+     */
+    var `domainCategories`: Map<kotlin.String, kotlin.String>, 
     var `keywords`: List<kotlin.String>, 
     var `callRules`: CallRules, 
     var `capabilities`: Capabilities, 
@@ -4386,6 +4397,7 @@ public object FfiConverterTypeFamilyRules: FfiConverterRustBuffer<FamilyRules> {
             FfiConverterSequenceString.read(buf),
             FfiConverterMapStringUInt.read(buf),
             FfiConverterSequenceString.read(buf),
+            FfiConverterMapStringString.read(buf),
             FfiConverterSequenceString.read(buf),
             FfiConverterTypeCallRules.read(buf),
             FfiConverterTypeCapabilities.read(buf),
@@ -4404,6 +4416,7 @@ public object FfiConverterTypeFamilyRules: FfiConverterRustBuffer<FamilyRules> {
             FfiConverterSequenceString.allocationSize(value.`blockedPackages`) +
             FfiConverterMapStringUInt.allocationSize(value.`timeLimits`) +
             FfiConverterSequenceString.allocationSize(value.`blockedDomains`) +
+            FfiConverterMapStringString.allocationSize(value.`domainCategories`) +
             FfiConverterSequenceString.allocationSize(value.`keywords`) +
             FfiConverterTypeCallRules.allocationSize(value.`callRules`) +
             FfiConverterTypeCapabilities.allocationSize(value.`capabilities`) +
@@ -4421,6 +4434,7 @@ public object FfiConverterTypeFamilyRules: FfiConverterRustBuffer<FamilyRules> {
             FfiConverterSequenceString.write(value.`blockedPackages`, buf)
             FfiConverterMapStringUInt.write(value.`timeLimits`, buf)
             FfiConverterSequenceString.write(value.`blockedDomains`, buf)
+            FfiConverterMapStringString.write(value.`domainCategories`, buf)
             FfiConverterSequenceString.write(value.`keywords`, buf)
             FfiConverterTypeCallRules.write(value.`callRules`, buf)
             FfiConverterTypeCapabilities.write(value.`capabilities`, buf)
@@ -6952,6 +6966,45 @@ public object FfiConverterMapStringUInt: FfiConverterRustBuffer<Map<kotlin.Strin
         value.forEach { (k, v) ->
             FfiConverterString.write(k, buf)
             FfiConverterUInt.write(v, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterMapStringString: FfiConverterRustBuffer<Map<kotlin.String, kotlin.String>> {
+    override fun read(buf: ByteBuffer): Map<kotlin.String, kotlin.String> {
+        val len = buf.getInt()
+        return buildMap<kotlin.String, kotlin.String>(len) {
+            repeat(len) {
+                val k = FfiConverterString.read(buf)
+                val v = FfiConverterString.read(buf)
+                this[k] = v
+            }
+        }
+    }
+
+    override fun allocationSize(value: Map<kotlin.String, kotlin.String>): ULong {
+        val spaceForMapSize = 4UL
+        val spaceForChildren = value.map { (k, v) ->
+            FfiConverterString.allocationSize(k) +
+            FfiConverterString.allocationSize(v)
+        }.sum()
+        return spaceForMapSize + spaceForChildren
+    }
+
+    override fun write(value: Map<kotlin.String, kotlin.String>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        // The parens on `(k, v)` here ensure we're calling the right method,
+        // which is important for compatibility with older android devices.
+        // Ref https://blog.danlew.net/2017/03/16/kotlin-puzzler-whose-line-is-it-anyways/
+        value.forEach { (k, v) ->
+            FfiConverterString.write(k, buf)
+            FfiConverterString.write(v, buf)
         }
     }
 }

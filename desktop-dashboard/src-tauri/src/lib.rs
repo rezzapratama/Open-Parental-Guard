@@ -174,13 +174,16 @@ fn preview_filter_import(
 fn apply_filter_import(
     path: String,
     name: String,
+    category: Option<String>,
     replace: bool,
     state: tauri::State<Arc<SharedSyncState>>,
 ) -> Result<FilterSubscription, String> {
-    state
-        .lock()
-        .unwrap()
-        .apply_filter_import(&path, &name, replace)
+    state.lock().unwrap().apply_filter_import(
+        &path,
+        &name,
+        category.as_deref().unwrap_or(""),
+        replace,
+    )
 }
 
 #[tauri::command]

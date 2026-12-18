@@ -299,7 +299,13 @@ class AppMonitorAccessibilityService : AccessibilityService() {
             Log.d(TAG, "Blocking restricted site: ${decision.host}")
             performGlobalAction(GLOBAL_ACTION_BACK)
             val host = decision.matchedDomain ?: decision.host
-            Toast.makeText(this, "Site blocked by Parental Guard: $host", Toast.LENGTH_SHORT).show()
+            val category = decision.category
+            val label = if (category.isNullOrEmpty()) {
+                "Site blocked by Parental Guard: $host"
+            } else {
+                "Site blocked by Parental Guard: $host ($category)"
+            }
+            Toast.makeText(this, label, Toast.LENGTH_SHORT).show()
         }
     }
 

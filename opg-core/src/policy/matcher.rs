@@ -4,7 +4,7 @@
 //! JVM, dan dashboard.
 
 use crate::policy::model::{CallDecision, CallReason, CallRules, DomainDecision};
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use unicode_normalization::char::is_combining_mark;
 use unicode_normalization::UnicodeNormalization;
 use unicode_script::{Script, UnicodeScript};
@@ -42,10 +42,19 @@ pub fn extract_host(text: &str) -> String {
 #[derive(Clone, Debug, Default)]
 pub struct DomainMatcher {
     domains: HashSet<String>,
+    categories: HashMap<String, String>,
 }
 
 impl DomainMatcher {
     pub fn new(blocked: &[String]) -> Self {
+        Self::with_categories(blocked, &HashMap::new())
+    }
+
+    pub fn with_categories(blocked: &[String], categories: &HashMap<String, String>) -> Self {
+        let categories = categories
+            .iter()
+            .map(|(domain, label)| (domain.trim().to_lowercase(), label.clone()))
+            .collect();
         let domains = blocked
             .iter()
             .filter_map(|raw| {
@@ -57,7 +66,10 @@ impl DomainMatcher {
                 (!domain.is_empty()).then(|| domain.to_string())
             })
             .collect();
-        Self { domains }
+        Self {
+            domains,
+            categories,
+        }
     }
 
     pub fn is_empty(&self) -> bool {
@@ -86,10 +98,14 @@ impl DomainMatcher {
     pub fn check_domain(&self, text: &str) -> DomainDecision {
         let host = extract_host(text);
         let matched_domain = self.matches(&host);
+        let category = matched_domain
+            .as_ref()
+            .and_then(|domain| self.categories.get(domain).cloned());
         DomainDecision {
             blocked: matched_domain.is_some(),
             host,
             matched_domain,
+            category,
         }
     }
 }
@@ -442,6 +458,16 @@ mod tests {
         assert!(decision.blocked);
         assert_eq!(decision.matched_domain.as_deref(), Some("example.com"));
         assert_eq!(decision.host, "example.com");
+    }
+
+    #[test]
+    fn a_matched_domain_carries_its_category() {
+        let blocked = words(&["example.com"]);
+        let categories = HashMap::from([("example.com".to_string(), "adult".to_string())]);
+        let matcher = DomainMatcher::with_categories(&blocked, &categories);
+        let decision = matcher.check_domain("https://m.example.com/x");
+        assert_eq!(decision.category.as_deref(), Some("adult"));
+        assert_eq!(matcher.check_domain("other.test").category, None);
     }
 
     #[test]

@@ -601,6 +601,8 @@ struct FilterMeta {
     imported_at_ms: u64,
     hash: String,
     enabled: bool,
+    #[serde(default)]
+    category: String,
     report: ImportReport,
     generation: u64,
     chunks: u32,
@@ -616,6 +618,11 @@ impl FilterMeta {
             imported_at_ms: self.imported_at_ms,
             hash: self.hash,
             enabled: self.enabled,
+            category: if self.category.is_empty() {
+                "filter".to_string()
+            } else {
+                self.category
+            },
             blocked,
             report: self.report,
         }
@@ -822,6 +829,31 @@ impl SyncState {
         Ok(domains)
     }
 
+    /// Label kategori per domain efektif. Urutan menang: manual, katalog, langganan.
+    pub fn effective_domain_categories(&self) -> Result<HashMap<String, String>, String> {
+        let mut categories = HashMap::new();
+        for subscription in &self.filter_subscriptions {
+            if !subscription.enabled {
+                continue;
+            }
+            let label = if subscription.category.is_empty() {
+                "filter"
+            } else {
+                subscription.category.as_str()
+            };
+            for domain in &subscription.blocked {
+                categories.insert(domain.clone(), label.to_string());
+            }
+        }
+        for (domain, label) in self.catalog()?.expand_categories(&self.app_selection) {
+            categories.insert(domain, label);
+        }
+        for domain in &self.blocked_domains {
+            categories.insert(domain.clone(), "manual".to_string());
+        }
+        Ok(categories)
+    }
+
     /// Muat metadata dan potongan domain. Record rusak ditandai dan dilewati.
     fn load_filters(&mut self) {
         for name in self.store.filter_names() {
@@ -876,6 +908,7 @@ impl SyncState {
                 imported_at_ms: subscription.imported_at_ms,
                 hash: subscription.hash.clone(),
                 enabled: subscription.enabled,
+                category: subscription.category.clone(),
                 report: subscription.report.clone(),
                 generation,
                 chunks: u32::try_from(chunks.len()).map_err(|_| "too many filter chunks")?,
@@ -928,11 +961,16 @@ impl SyncState {
         &mut self,
         path: &str,
         name: &str,
+        category: &str,
         replace: bool,
     ) -> Result<FilterSubscription, String> {
         let name = name.trim();
         if name.is_empty() || name.chars().count() > 64 {
             return Err("filter name must be 1-64 characters".into());
+        }
+        let category = category.trim();
+        if category.chars().count() > 32 {
+            return Err("filter category must be at most 32 characters".into());
         }
         let input = fs::read(path).map_err(|e| format!("could not read filter file: {e}"))?;
         let parsed = filterlist::parse_filter(&input).map_err(|e| e.to_string())?;
@@ -967,6 +1005,11 @@ impl SyncState {
             imported_at_ms: now_ms(),
             hash,
             enabled,
+            category: if category.is_empty() {
+                "filter".to_string()
+            } else {
+                category.to_string()
+            },
             blocked: parsed.blocked,
             report: parsed.report,
         };
@@ -2350,6 +2393,7 @@ struct RulesResponse {
     blocked_packages: Vec<String>,
     time_limits: HashMap<String, u64>,
     blocked_domains: Vec<String>,
+    domain_categories: HashMap<String, String>,
     keywords: Vec<String>,
     call_rules: CallRules,
     capabilities: Capabilities,
@@ -2387,10 +2431,12 @@ pub fn handle_rules(
 
 fn try_rules_json(s: &SyncState, device: &str) -> Result<String, String> {
     let blocked_domains = s.effective_domains()?;
+    let domain_categories = s.effective_domain_categories()?;
     serde_json::to_string(&RulesResponse {
         blocked_packages: s.blocked_packages.clone(),
         time_limits: s.time_limits.clone(),
         blocked_domains,
+        domain_categories,
         keywords: s.keywords.clone(),
         call_rules: s.call_rules.clone(),
         capabilities: s.capabilities.clone(),
@@ -2717,6 +2763,7 @@ mod tests {
             blocked_packages: vec!["com.android.chrome".into()],
             time_limits: HashMap::new(),
             blocked_domains: vec![],
+            domain_categories: HashMap::new(),
             keywords: vec!["judi online".into()],
             call_rules: CallRules {
                 blocked: vec!["+6281".into()],
@@ -2740,7 +2787,7 @@ mod tests {
         .unwrap();
         assert_eq!(
             json,
-            r#"{"blocked_packages":["com.android.chrome"],"time_limits":{},"blocked_domains":[],"keywords":["judi online"],"call_rules":{"blocked":["+6281"],"allowed":["+6282"],"allowed_only":true},"capabilities":{"location":false,"comms":false,"keywords":false,"web":false,"web_history":false,"notifications":false,"data_usage":false},"downtime":[],"always_allowed":[],"zones":[],"emergency_contact":"","app_exceptions":[],"silent_mode":false,"chat_evidence_consent":false,"chat_evidence_wipe_before_ms":0,"message_content_consent":false,"remote_session_consent":false}"#
+            r#"{"blocked_packages":["com.android.chrome"],"time_limits":{},"blocked_domains":[],"domain_categories":{},"keywords":["judi online"],"call_rules":{"blocked":["+6281"],"allowed":["+6282"],"allowed_only":true},"capabilities":{"location":false,"comms":false,"keywords":false,"web":false,"web_history":false,"notifications":false,"data_usage":false},"downtime":[],"always_allowed":[],"zones":[],"emergency_contact":"","app_exceptions":[],"silent_mode":false,"chat_evidence_consent":false,"chat_evidence_wipe_before_ms":0,"message_content_consent":false,"remote_session_consent":false}"#
         );
     }
 
@@ -2752,6 +2799,7 @@ mod tests {
             blocked_packages: vec![],
             time_limits: limits,
             blocked_domains: vec![],
+            domain_categories: HashMap::new(),
             keywords: vec![],
             call_rules: CallRules::default(),
             capabilities: Capabilities::default(),
@@ -2771,7 +2819,7 @@ mod tests {
         .unwrap();
         assert_eq!(
             json,
-            r#"{"blocked_packages":[],"time_limits":{"com.instagram.android":30},"blocked_domains":[],"keywords":[],"call_rules":{"blocked":[],"allowed":[],"allowed_only":false},"capabilities":{"location":false,"comms":false,"keywords":false,"web":false,"web_history":false,"notifications":false,"data_usage":false},"downtime":[],"always_allowed":[],"zones":[],"emergency_contact":"","app_exceptions":[],"silent_mode":false,"chat_evidence_consent":false,"chat_evidence_wipe_before_ms":0,"message_content_consent":false,"remote_session_consent":false}"#
+            r#"{"blocked_packages":[],"time_limits":{"com.instagram.android":30},"blocked_domains":[],"domain_categories":{},"keywords":[],"call_rules":{"blocked":[],"allowed":[],"allowed_only":false},"capabilities":{"location":false,"comms":false,"keywords":false,"web":false,"web_history":false,"notifications":false,"data_usage":false},"downtime":[],"always_allowed":[],"zones":[],"emergency_contact":"","app_exceptions":[],"silent_mode":false,"chat_evidence_consent":false,"chat_evidence_wipe_before_ms":0,"message_content_consent":false,"remote_session_consent":false}"#
         );
     }
 
@@ -2788,7 +2836,15 @@ mod tests {
         assert!(!rules.contains("missing"));
         assert!(opg_core::policy::parse::parse_rules_json(&rules).is_ok());
         s.set_blocked_domains(vec!["tiktok.com".into()]).unwrap();
-        assert_eq!(rules_json(&s).matches("\"tiktok.com\"").count(), 1);
+        let parsed = opg_core::policy::parse::parse_rules_json(&rules_json(&s)).unwrap();
+        assert_eq!(
+            parsed
+                .blocked_domains
+                .iter()
+                .filter(|domain| *domain == "tiktok.com")
+                .count(),
+            1
+        );
         let _ = fs::remove_dir_all(&dir);
     }
 
@@ -2798,10 +2854,12 @@ mod tests {
         let path = dir.join("list.txt");
         fs::write(&path, "||ads.example^\n@@||allow.example^\n").unwrap();
         let path = path.to_str().unwrap();
-        let sub = s.apply_filter_import(path, "Daftar", false).unwrap();
+        let sub = s.apply_filter_import(path, "Daftar", "ads", false).unwrap();
         assert_eq!(sub.report.skipped.exception, 1);
-        assert!(s.apply_filter_import(path, "Daftar", false).is_err());
-        let replaced = s.apply_filter_import(path, "Daftar baru", true).unwrap();
+        assert!(s.apply_filter_import(path, "Daftar", "ads", false).is_err());
+        let replaced = s
+            .apply_filter_import(path, "Daftar baru", "ads", true)
+            .unwrap();
         assert_eq!(replaced.id, sub.id);
         let mut reloaded = load_or_init(&dir);
         assert_eq!(reloaded.filter_subscriptions.len(), 1);
@@ -2819,7 +2877,7 @@ mod tests {
         let path = dir.join("a.txt");
         fs::write(&path, "||ads.example^\n||manual.example^\n").unwrap();
         let sub = s
-            .apply_filter_import(path.to_str().unwrap(), "A", false)
+            .apply_filter_import(path.to_str().unwrap(), "A", "", false)
             .unwrap();
         let domains = s.effective_domains().unwrap();
         assert_eq!(domains.iter().filter(|d| *d == "manual.example").count(), 1);
@@ -2839,7 +2897,7 @@ mod tests {
         let path = dir.join("only-exception.txt");
         fs::write(&path, "@@||allow.example^\n").unwrap();
         let sub = s
-            .apply_filter_import(path.to_str().unwrap(), "Pengecualian", false)
+            .apply_filter_import(path.to_str().unwrap(), "Pengecualian", "", false)
             .unwrap();
         assert!(sub.blocked.is_empty());
         assert!(!s
@@ -2851,11 +2909,26 @@ mod tests {
     }
 
     #[test]
+    fn filter_category_reaches_the_rules_payload() {
+        let (mut s, dir) = fresh_state("domain-categories");
+        let path = dir.join("list.txt");
+        fs::write(&path, "||ads.example^\n").unwrap();
+        s.apply_filter_import(path.to_str().unwrap(), "Iklan", "ads", false)
+            .unwrap();
+        let rules = rules_json(&s);
+        assert!(
+            rules.contains(r#""domain_categories":{"ads.example":"ads"}"#),
+            "{rules}"
+        );
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
     fn one_corrupt_filter_record_leaves_the_others() {
         let (mut s, dir) = fresh_state("filter-corrupt");
         let path = dir.join("good.txt");
         fs::write(&path, "||good.example^\n").unwrap();
-        s.apply_filter_import(path.to_str().unwrap(), "Bagus", false)
+        s.apply_filter_import(path.to_str().unwrap(), "Bagus", "", false)
             .unwrap();
         s.store.save("filter-bad.json", &"bukan langganan").unwrap();
         let reloaded = load_or_init(&dir);
@@ -2952,6 +3025,7 @@ mod tests {
             blocked_packages: vec![],
             time_limits: HashMap::new(),
             blocked_domains: vec!["example.com".into()],
+            domain_categories: HashMap::new(),
             keywords: vec![],
             call_rules: CallRules::default(),
             capabilities: Capabilities::default(),
@@ -2971,7 +3045,7 @@ mod tests {
         .unwrap();
         assert_eq!(
             json,
-            r#"{"blocked_packages":[],"time_limits":{},"blocked_domains":["example.com"],"keywords":[],"call_rules":{"blocked":[],"allowed":[],"allowed_only":false},"capabilities":{"location":false,"comms":false,"keywords":false,"web":false,"web_history":false,"notifications":false,"data_usage":false},"downtime":[],"always_allowed":[],"zones":[],"emergency_contact":"","app_exceptions":[],"silent_mode":false,"chat_evidence_consent":false,"chat_evidence_wipe_before_ms":0,"message_content_consent":false,"remote_session_consent":false}"#
+            r#"{"blocked_packages":[],"time_limits":{},"blocked_domains":["example.com"],"domain_categories":{},"keywords":[],"call_rules":{"blocked":[],"allowed":[],"allowed_only":false},"capabilities":{"location":false,"comms":false,"keywords":false,"web":false,"web_history":false,"notifications":false,"data_usage":false},"downtime":[],"always_allowed":[],"zones":[],"emergency_contact":"","app_exceptions":[],"silent_mode":false,"chat_evidence_consent":false,"chat_evidence_wipe_before_ms":0,"message_content_consent":false,"remote_session_consent":false}"#
         );
     }
 

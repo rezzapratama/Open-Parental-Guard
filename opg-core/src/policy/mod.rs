@@ -40,7 +40,8 @@ impl PolicyEngine {
     /// Ganti seluruh aturan. Payload tidak valid tidak mengubah snapshot.
     pub fn replace_rules_json(&self, json: String) -> Result<(), PolicyError> {
         let rules = parse_rules_json(&json)?;
-        let domain_matcher = DomainMatcher::new(&rules.blocked_domains);
+        let domain_matcher =
+            DomainMatcher::with_categories(&rules.blocked_domains, &rules.domain_categories);
         let mut state = self.lock();
         state.rules = rules;
         state.domain_matcher = domain_matcher;
@@ -144,6 +145,7 @@ impl PolicyEngine {
                     blocked: !always_allowed,
                     host,
                     matched_domain: None,
+                    category: None,
                 }
             }
             None => decision,
@@ -190,6 +192,20 @@ mod tests {
             .replace_rules_json(r#"{"keywords": ["judi"]}"#.into())
             .expect("payload valid harus diterima");
         assert_eq!(engine.rules().keywords, vec!["judi"]);
+    }
+
+    #[test]
+    fn domain_categories_reach_the_decision() {
+        let engine = PolicyEngine::new();
+        engine
+            .replace_rules_json(
+                r#"{"blocked_domains": ["porno.example"], "domain_categories": {"porno.example": "adult"}}"#
+                    .into(),
+            )
+            .expect("payload valid harus diterima");
+        let decision = engine.check_domain("m.porno.example".into());
+        assert!(decision.blocked);
+        assert_eq!(decision.category.as_deref(), Some("adult"));
     }
 
     #[test]

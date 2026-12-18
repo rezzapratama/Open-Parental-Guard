@@ -14,6 +14,8 @@ pub struct FamilyRules {
     pub blocked_packages: Vec<String>,
     pub time_limits: HashMap<String, u32>,
     pub blocked_domains: Vec<String>,
+    /// Domain ke label kategori untuk halaman blokir. Aditif.
+    pub domain_categories: HashMap<String, String>,
     pub keywords: Vec<String>,
     pub call_rules: CallRules,
     pub capabilities: Capabilities,
@@ -116,6 +118,8 @@ pub struct DomainDecision {
     pub blocked: bool,
     pub host: String,
     pub matched_domain: Option<String>,
+    /// Label kategori domain yang cocok, bila orang tua memberinya. Aditif.
+    pub category: Option<String>,
 }
 
 /// Alasan keputusan panggilan masuk.

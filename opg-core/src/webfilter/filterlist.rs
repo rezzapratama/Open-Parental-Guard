@@ -20,6 +20,9 @@ pub struct FilterSubscription {
     pub imported_at_ms: u64,
     pub hash: String,
     pub enabled: bool,
+    /// Label kategori untuk halaman blokir. Berkas lama menjadi "filter".
+    #[serde(default)]
+    pub category: String,
     pub blocked: Vec<String>,
     pub report: ImportReport,
 }
@@ -358,6 +361,7 @@ mod tests {
             imported_at_ms: 1_765_000_000_000,
             hash: "sha256:abc".into(),
             enabled: true,
+            category: "ads".into(),
             blocked: vec!["ads.example.com".into()],
             report: ImportReport {
                 total_lines: 2,

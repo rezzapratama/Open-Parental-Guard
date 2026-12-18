@@ -235,16 +235,27 @@ impl AppCatalog {
 
     /// Gabungkan aplikasi dan kategori terpilih menjadi domain unik terurut.
     pub fn expand(&self, selection: &AppSelection) -> Vec<String> {
+        let mut domains: Vec<String> = self.expand_categories(selection).into_keys().collect();
+        domains.sort();
+        domains
+    }
+
+    /// Seperti `expand`, tetapi setiap domain membawa label kategori aplikasinya.
+    pub fn expand_categories(&self, selection: &AppSelection) -> HashMap<String, String> {
         let apps: BTreeSet<&str> = selection.blocked_apps.iter().map(String::as_str).collect();
         let categories: BTreeSet<AppCategory> =
             selection.blocked_categories.iter().copied().collect();
-        let mut domains = BTreeSet::new();
+        let mut domains = HashMap::new();
         for entry in &self.entries {
             if apps.contains(entry.id.as_str()) || categories.contains(&entry.category) {
-                domains.extend(entry.domains.iter().cloned());
+                for domain in &entry.domains {
+                    domains
+                        .entry(domain.clone())
+                        .or_insert_with(|| entry.category.as_str().to_string());
+                }
             }
         }
-        domains.into_iter().collect()
+        domains
     }
 
     /// ID pilihan yang tidak ada di katalog.
@@ -364,6 +375,10 @@ mod tests {
             vec!["chat.com", "game.com", "shared.com"]
         );
         assert_eq!(catalog.unknown_app_ids(&selection), vec!["missing"]);
+        let categories = catalog.expand_categories(&selection);
+        assert_eq!(categories["chat.com"], "messaging");
+        assert_eq!(categories["game.com"], "games");
+        assert_eq!(categories["shared.com"], "messaging");
     }
 
     #[test]
