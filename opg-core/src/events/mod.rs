@@ -30,6 +30,9 @@ pub struct NotificationMeta {
 /// Satu baris metadata SMS. Tidak ada field untuk isi pesan.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct SmsMeta {
+    /// Id baris di penyedia SMS. Dipakai untuk meminta isi satu pesan.
+    #[serde(default)]
+    pub id: String,
     pub address: String,
     /// received atau sent.
     pub kind: String,
@@ -63,11 +66,15 @@ pub fn valid_package(package: &str) -> bool {
 impl SmsMeta {
     /// Bentuk metadata dari kolom yang diizinkan saja.
     pub fn new(
+        id: &str,
         address: &str,
         kind: &str,
         time_ms: u64,
         blocked: bool,
     ) -> Result<Self, EventsError> {
+        if id.is_empty() || id.len() > 64 || !id.chars().all(|c| c.is_ascii_digit()) {
+            return Err(EventsError::InvalidRequest);
+        }
         if kind != "received" && kind != "sent" {
             return Err(EventsError::InvalidKind);
         }
@@ -76,6 +83,7 @@ impl SmsMeta {
             return Err(EventsError::InvalidAddress);
         }
         Ok(Self {
+            id: id.to_string(),
             address: address.to_string(),
             kind: kind.to_string(),
             time_ms,
@@ -326,7 +334,7 @@ mod tests {
 
     #[test]
     fn sms_meta_has_no_content_keys() {
-        let meta = SmsMeta::new("+6281", "received", 5, true).unwrap();
+        let meta = SmsMeta::new("1", "+6281", "received", 5, true).unwrap();
         let value = serde_json::to_value(&meta).unwrap();
         let mut keys: Vec<&str> = value
             .as_object()
@@ -335,27 +343,39 @@ mod tests {
             .map(String::as_str)
             .collect();
         keys.sort_unstable();
-        assert_eq!(keys, vec!["address", "blocked", "kind", "time_ms"]);
+        assert_eq!(keys, vec!["address", "blocked", "id", "kind", "time_ms"]);
         for forbidden in ["text", "title", "body", "message", "content", "subject"] {
             assert!(!value.as_object().unwrap().contains_key(forbidden));
         }
     }
 
     #[test]
+    fn sms_meta_rejects_non_numeric_id() {
+        assert_eq!(
+            SmsMeta::new("", "+6281", "received", 5, false),
+            Err(EventsError::InvalidRequest)
+        );
+        assert_eq!(
+            SmsMeta::new("a/b", "+6281", "received", 5, false),
+            Err(EventsError::InvalidRequest)
+        );
+    }
+
+    #[test]
     fn sms_meta_rejects_unknown_kind_and_bad_address() {
         assert_eq!(
-            SmsMeta::new("+6281", "draft", 5, false),
+            SmsMeta::new("1", "+6281", "draft", 5, false),
             Err(EventsError::InvalidKind)
         );
         assert_eq!(
-            SmsMeta::new("  ", "received", 5, false),
+            SmsMeta::new("1", "  ", "received", 5, false),
             Err(EventsError::InvalidAddress)
         );
         assert_eq!(
-            SmsMeta::new("+62\n81", "received", 5, false),
+            SmsMeta::new("1", "+62\n81", "received", 5, false),
             Err(EventsError::InvalidAddress)
         );
-        assert!(SmsMeta::new("+6281", "sent", 5, false).is_ok());
+        assert!(SmsMeta::new("1", "+6281", "sent", 5, false).is_ok());
     }
 
     #[test]

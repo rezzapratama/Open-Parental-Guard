@@ -32,7 +32,13 @@ data class SosEvent(val id: String, val timeMs: Long, val lat: Double?, val lon:
 data class CallEntry(val number: String, val name: String, val kind: String, val timeMs: Long, val durationSec: Long)
 
 /** One SMS row. Deliberately has no field for the message text. */
-data class SmsEntry(val address: String, val kind: String, val timeMs: Long, val blocked: Boolean = false)
+data class SmsEntry(val id: String, val address: String, val kind: String, val timeMs: Long, val blocked: Boolean = false)
+
+/** Satu permintaan orang tua untuk menampilkan isi satu pesan. */
+data class PendingContentRequest(val id: String, val kind: String, val recordId: String, val expiresAtMs: Long)
+
+/** Satu isi pesan yang dikirim balik sekali. Isi tidak pernah disimpan. */
+data class ContentResult(val id: String, val ok: Boolean, val text: String, val truncated: Boolean)
 
 data class Contact(val name: String, val number: String)
 
@@ -93,6 +99,7 @@ object SyncProtocol {
         exceptionRequests: List<ExceptionRequests.Request> = emptyList(),
         dataUsage: List<AppDataUsage> = emptyList(),
         blockedCategories: Map<String, Int> = emptyMap(),
+        contentResult: ContentResult? = null,
     ): String {
         val weekly = JSONObject()
         for ((pkg, ms) in weeklyUsage) weekly.put(pkg, ms)
@@ -196,6 +203,13 @@ object SyncProtocol {
             }))
         }
         if (blockedCategories.isNotEmpty()) body.put("blocked_categories", JSONObject(blockedCategories))
+        if (contentResult != null) {
+            body.put(
+                "content_result",
+                JSONObject().put("id", contentResult.id).put("ok", contentResult.ok)
+                    .put("text", contentResult.text).put("truncated", contentResult.truncated),
+            )
+        }
         return body.toString()
     }
 
@@ -228,7 +242,7 @@ object SyncProtocol {
         )
         .put(
             "sms",
-            JSONArray(c.sms.map { JSONObject().put("address", it.address).put("kind", it.kind).put("time_ms", it.timeMs).put("blocked", it.blocked) }),
+            JSONArray(c.sms.map { JSONObject().put("id", it.id).put("address", it.address).put("kind", it.kind).put("time_ms", it.timeMs).put("blocked", it.blocked) }),
         )
         .put("contacts", JSONArray(c.contacts.map { JSONObject().put("name", it.name).put("number", it.number) }))
 
@@ -293,8 +307,47 @@ object SyncProtocol {
     }
 
     /** Absent key -> no call rules: every call rings. */
-    fun parseCallRules(json: String): CallRules {
-        val obj = JSONObject(json).optJSONObject("call_rules") ?: return CallRules()
+    /** The pending reveal request in the rules payload, or null when there is none. */
+    fun parseContentRequest(json: String): PendingContentRequest? {
+        val obj = JSONObject(json).optJSONObject("content_request") ?: return null
+        val id = obj.optString("id")
+        val kind = obj.optString("kind")
+        val recordId = obj.optString("record_id")
+        val expires = obj.optLong("expires_at_ms")
+        if (!CONTENT_ID.matches(id) || !CONTENT_ID.matches(recordId)) return null
+        if (kind != "sms" && kind != "notification") return null
+        if (expires <= 0) return null
+        return PendingContentRequest(id, kind, recordId, expires)
+    }
+
+    /** Maximum characters of a revealed body kept in one result. */
+    const val MAX_CONTENT_CHARS = 4096
+    private val CONTENT_ID = Regex("^[A-Za-z0-9._:-]{1,64}$")
+
+    /** Wraps a body, cutting it to the shared limit. */
+    fun contentResult(id: String, text: String): ContentResult =
+        ContentResult(id, true, text.take(MAX_CONTENT_CHARS), text.length > MAX_CONTENT_CHARS)
+
+    /** Refusal without any body. */
+    fun refusedContentResult(id: String): ContentResult = ContentResult(id, false, "", false)
+
+    /**
+     * Decides one reveal. Returns null without a request. The body comes from
+     * [textFor] only when consent is active and the request has not expired.
+     */
+    fun revealResult(
+        request: PendingContentRequest?,
+        consent: Boolean,
+        nowMs: Long,
+        textFor: (PendingContentRequest) -> String?,
+    ): ContentResult? {
+        request ?: return null
+        if (!consent || request.expiresAtMs <= nowMs) return refusedContentResult(request.id)
+        val text = textFor(request) ?: return refusedContentResult(request.id)
+        return contentResult(request.id, text)
+    }
+
+    fun parseCallRules(json: String): CallRules {        val obj = JSONObject(json).optJSONObject("call_rules") ?: return CallRules()
         fun strings(key: String): Set<String> {
             val arr = obj.optJSONArray(key) ?: return emptySet()
             return (0 until arr.length()).map { arr.getString(it) }.toSet()

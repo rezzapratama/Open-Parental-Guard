@@ -27,6 +27,8 @@ pub struct FamilyRules {
     pub chat_evidence_consent: bool,
     /// Hapus bukti obrolan yang lebih lama dari waktu ini. Idempoten.
     pub chat_evidence_wipe_before_ms: u64,
+    /// Opsi orang tua untuk menampilkan isi satu pesan atas permintaan. Aditif.
+    pub message_content_consent: bool,
 }
 
 /// Aturan panggilan masuk.

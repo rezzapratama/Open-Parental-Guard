@@ -16,7 +16,7 @@ pub const CONTENT_REQUEST_TTL_MS: u64 = 5 * 60_000;
 /// Batas isi pesan yang dikirim balik.
 pub const MAX_CONTENT_CHARS: usize = 4_096;
 /// Batas panjang id permintaan dan id record.
-pub const MAX_CONTENT_ID_LEN: usize = 64;
+pub const MAX_CONTENT_ID_LEN: usize = 200;
 
 /// Jenis sumber isi pesan.
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
@@ -39,6 +39,9 @@ impl ContentKind {
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct ContentRequest {
     pub id: String,
+    /// Token perangkat tujuan. Perangkat lain tidak menerima permintaan ini.
+    #[serde(default)]
+    pub device: String,
     pub kind: ContentKind,
     pub record_id: String,
     pub requested_at_ms: u64,
@@ -49,15 +52,17 @@ impl ContentRequest {
     /// Membuat permintaan yang berakhir 5 menit setelah `now_ms`.
     pub fn new(
         id: &str,
+        device: &str,
         kind: ContentKind,
         record_id: &str,
         now_ms: u64,
     ) -> Result<Self, EventsError> {
-        if !valid_id(id) || !valid_id(record_id) {
+        if !valid_id(id) || !valid_id(device) || !valid_id(record_id) {
             return Err(EventsError::InvalidRequest);
         }
         Ok(Self {
             id: id.to_string(),
+            device: device.to_string(),
             kind,
             record_id: record_id.to_string(),
             requested_at_ms: now_ms,
@@ -71,7 +76,7 @@ impl ContentRequest {
     }
 
     pub fn validate(&self) -> Result<(), EventsError> {
-        if !valid_id(&self.id) || !valid_id(&self.record_id) {
+        if !valid_id(&self.id) || !valid_id(&self.device) || !valid_id(&self.record_id) {
             return Err(EventsError::InvalidRequest);
         }
         if self.expires_at_ms <= self.requested_at_ms
@@ -162,7 +167,7 @@ mod tests {
 
     #[test]
     fn request_expires_after_ttl() {
-        let r = ContentRequest::new("req_1", ContentKind::Sms, "sms:1", 1_000).unwrap();
+        let r = ContentRequest::new("req_1", "dev_1", ContentKind::Sms, "sms:1", 1_000).unwrap();
         assert!(!r.is_active(999));
         assert!(r.is_active(1_000));
         assert!(r.is_active(1_000 + CONTENT_REQUEST_TTL_MS - 1));
@@ -171,7 +176,7 @@ mod tests {
 
     #[test]
     fn reveal_needs_credential_consent_and_active_request() {
-        let r = ContentRequest::new("req_1", ContentKind::Sms, "sms:1", 1_000).unwrap();
+        let r = ContentRequest::new("req_1", "dev_1", ContentKind::Sms, "sms:1", 1_000).unwrap();
         let c = consent(ConsentKind::MessageContent, 0, None);
         assert!(!content_allowed(false, Some(&c), &r, 2_000));
         assert!(!content_allowed(true, None, &r, 2_000));
@@ -198,16 +203,24 @@ mod tests {
     }
 
     #[test]
+    fn request_needs_a_device() {
+        assert_eq!(
+            ContentRequest::new("req_1", "", ContentKind::Sms, "sms:1", 0),
+            Err(EventsError::InvalidRequest)
+        );
+    }
+
+    #[test]
     fn invalid_ids_and_windows_are_refused() {
         assert_eq!(
-            ContentRequest::new("a/b", ContentKind::Sms, "sms:1", 0),
+            ContentRequest::new("a/b", "dev_1", ContentKind::Sms, "sms:1", 0),
             Err(EventsError::InvalidRequest)
         );
         assert_eq!(
-            ContentRequest::new("req_1", ContentKind::Sms, "", 0),
+            ContentRequest::new("req_1", "dev_1", ContentKind::Sms, "", 0),
             Err(EventsError::InvalidRequest)
         );
-        let mut r = ContentRequest::new("req_1", ContentKind::Sms, "sms:1", 0).unwrap();
+        let mut r = ContentRequest::new("req_1", "dev_1", ContentKind::Sms, "sms:1", 0).unwrap();
         r.expires_at_ms = CONTENT_REQUEST_TTL_MS + 1;
         assert_eq!(r.validate(), Err(EventsError::InvalidRequest));
     }

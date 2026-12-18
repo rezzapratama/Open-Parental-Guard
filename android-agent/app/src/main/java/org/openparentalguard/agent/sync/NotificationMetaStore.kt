@@ -23,11 +23,11 @@ object NotificationMetaStore {
     }
 
     /** One more notification from [packageName]; only [muted] is read from it. */
-    fun record(context: Context, packageName: String, muted: Boolean) {
+    fun record(context: Context, packageName: String, muted: Boolean, nowMs: Long = System.currentTimeMillis()) {
         val app = context.applicationContext
         synchronized(this) {
             val q = queue(app)
-            if (q.record(packageName, muted, System.currentTimeMillis().toULong())) save(app, q)
+            if (q.record(packageName, muted, nowMs.toULong())) save(app, q)
         }
     }
 

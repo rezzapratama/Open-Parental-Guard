@@ -197,6 +197,7 @@ object SyncClient {
         // Only while the parent has both web and history on.
         val visits = if (caps.web && caps.webHistory) DomainHistoryStore.pending(context) else null
         val notifications = if (caps.notifications) NotificationMetaStore.pending(context) else null
+        val contentResult = revealContent(context)
         BypassMonitor.check(context)
         TamperMonitor.check(context)
         val body = SyncProtocol.statusBody(
@@ -211,6 +212,7 @@ object SyncClient {
             exceptionRequests = exceptionRequests,
             dataUsage = if (caps.dataUsage) DataUsageReader.today(context) else emptyList(),
             blockedCategories = blockedCategories,
+            contentResult = contentResult,
         )
         OutputStreamWriter(conn.outputStream).use { it.write(body) }
         conn.inputStream.use { it.readBytes() }
@@ -226,6 +228,27 @@ object SyncClient {
         SosSender.delivered(context, sos.size)
         if (visits != null) DomainHistoryStore.delivered(context)
         if (notifications != null) NotificationMetaStore.delivered(context)
+        if (contentResult != null) RulesStore.markContentAnswered(contentResult.id)
+    }
+
+    /**
+     * Answers the one pending reveal request. The body lives only in this
+     * value, never on disk beyond the encrypted notification store.
+     */
+    private fun revealContent(context: Context): ContentResult? {
+        val request = RulesStore.contentRequest
+        val result = SyncProtocol.revealResult(
+            request,
+            RulesStore.messageContentConsent,
+            System.currentTimeMillis(),
+        ) { pending ->
+            when (pending.kind) {
+                "sms" -> CommsReader.readMessageBody(context, pending.recordId)
+                "notification" -> NotificationContentStore.read(context, pending.recordId)
+                else -> null
+            }
+        }
+        return result
     }
 
     /**
@@ -296,6 +319,7 @@ object SyncClient {
         ExceptionRequests.clear(context)
         BlockedCategories.clear(context)
         ChatEvidenceStore.deleteAll(context)
+        NotificationContentStore.deleteAll(context)
         Log.i(TAG, "Unpaired by the parent: rules lifted, Device Owner tier released")
     }
 
@@ -307,6 +331,7 @@ object SyncClient {
     private fun applyRules(json: String, context: Context): Boolean {
         val wasLoaded = RulesStore.rulesLoaded
         val before = RulesStore.capabilities
+        val contentBefore = RulesStore.messageContentConsent
         val accepted = RulesStore.replace(json)
         if (!accepted) {
             Log.w(TAG, "Rules rejected; keeping the last good set")
@@ -316,6 +341,7 @@ object SyncClient {
         EnforcementFailures.resolve("rules_rejected")
         RulesStore.rulesLoaded = true
         ChatEvidenceStore.deleteBefore(context, RulesStore.chatEvidenceWipeBeforeMs)
+        if (contentBefore && !RulesStore.messageContentConsent) NotificationContentStore.deleteAll(context)
         if (!wasLoaded || RulesStore.capabilities != before) SyncForegroundService.showNotice(context)
         return true
     }

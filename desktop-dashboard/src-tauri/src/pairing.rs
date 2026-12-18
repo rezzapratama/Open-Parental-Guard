@@ -421,7 +421,7 @@ fn route(
         }
     } else if url.starts_with("/rules") && *method == tiny_http::Method::Get {
         match crate::sync::parse_token_from_query(url) {
-            Some(t) if token_is_valid(pairing, &t) => crate::sync::handle_rules(sync),
+            Some(t) if token_is_valid(pairing, &t) => crate::sync::handle_rules(sync, &t),
             Some(t) => match pairing.lock().unwrap().release_reply(&t) {
                 Some(body) => tiny_http::Response::from_string(body).with_status_code(410),
                 None => tiny_http::Response::from_string("unauthorized").with_status_code(401),

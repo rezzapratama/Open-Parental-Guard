@@ -19,6 +19,7 @@ import org.openparentalguard.agent.sync.Contact
 import org.openparentalguard.agent.sync.KeywordAlert
 import org.openparentalguard.agent.sync.LocationFix
 import org.openparentalguard.agent.sync.SmsEntry
+import org.openparentalguard.agent.sync.PendingContentRequest
 import org.openparentalguard.agent.sync.SyncProtocol
 import uniffi.opg_core.EnforcementFailure
 
@@ -266,11 +267,11 @@ class ProtocolTest {
 
     @Test
     fun smsMetadataCarriesTheBlockedFlagButNoBody() {
-        val comms = CommsSnapshot(emptyList(), listOf(SmsEntry("+6281", "received", 5L, true)), emptyList())
+        val comms = CommsSnapshot(emptyList(), listOf(SmsEntry("1", "+6281", "received", 5L, true)), emptyList())
         val entry = JSONObject(SyncProtocol.statusBody("tok", "com.x", 1L, 0L, emptyMap(), comms = comms))
             .getJSONObject("comms").getJSONArray("sms").getJSONObject(0)
         assertTrue(entry.getBoolean("blocked"))
-        assertEquals(setOf("address", "kind", "time_ms", "blocked"), entry.keys().asSequence().toSet())
+        assertEquals(setOf("id", "address", "kind", "time_ms", "blocked"), entry.keys().asSequence().toSet())
     }
 
     @Test
@@ -337,7 +338,7 @@ class ProtocolTest {
     fun statusBodySerializesCommsMetadataOnly() {
         val comms = CommsSnapshot(
             calls = listOf(CallEntry("+6281", "Mom", "missed", 1_700_000_000_000L, 0L)),
-            sms = listOf(SmsEntry("+6282", "received", 1_700_000_100_000L)),
+            sms = listOf(SmsEntry("2", "+6282", "received", 1_700_000_100_000L)),
             contacts = listOf(Contact("Mom", "+6281")),
         )
         val obj = JSONObject(SyncProtocol.statusBody("tok", "com.x", 1700L, 42L, emptyMap(), comms = comms))
@@ -350,13 +351,13 @@ class ProtocolTest {
         assertEquals(0L, call.getLong("duration_s"))
         // Exactly these keys: an SMS entry has nowhere to put message text.
         val sms = obj.getJSONArray("sms").getJSONObject(0)
-        assertEquals(setOf("address", "kind", "time_ms", "blocked"), sms.keys().asSequence().toSet())
+        assertEquals(setOf("id", "address", "kind", "time_ms", "blocked"), sms.keys().asSequence().toSet())
         assertEquals("Mom", obj.getJSONArray("contacts").getJSONObject(0).getString("name"))
     }
 
     @Test
     fun smsQueryNeverAsksForMessageText() {
-        assertEquals(setOf("address", "type", "date"), CommsReader.SMS_PROJECTION.toSet())
+        assertEquals(setOf("_id", "address", "type", "date"), CommsReader.SMS_PROJECTION.toSet())
     }
 
     @Test
@@ -433,5 +434,41 @@ class ProtocolTest {
         assertNull(PairingProtocol.pinForPairing(token = null, certPin = null))
         assertNull(PairingProtocol.pinForPairing(token = null, certPin = "stale")) // released: the old pin is moot
         assertNull(PairingProtocol.pinForPairing(token = "tok", certPin = null)) // pre-TLS: can no longer sync
+    }
+
+    @Test
+    fun contentRequestIsParsedAndValidated() {
+        val json = """{"content_request":{"id":"req_1","device":"dev_1","kind":"sms","record_id":"sms:42","requested_at_ms":1000,"expires_at_ms":301000}}"""
+        val request = SyncProtocol.parseContentRequest(json)
+        assertEquals("req_1", request?.id)
+        assertEquals("sms:42", request?.recordId)
+        assertNull(SyncProtocol.parseContentRequest("{}"))
+        assertNull(SyncProtocol.parseContentRequest("""{"content_request":{"id":"a/b","kind":"sms","record_id":"sms:1","expires_at_ms":1}}"""))
+        assertNull(SyncProtocol.parseContentRequest("""{"content_request":{"id":"req_1","kind":"other","record_id":"sms:1","expires_at_ms":1}}"""))
+        assertNull(SyncProtocol.parseContentRequest("""{"content_request":{"id":"req_1","kind":"sms","record_id":"sms:1","expires_at_ms":0}}"""))
+    }
+
+    @Test
+    fun revealResultHonorsConsentExpiryAndMissingText() {
+        val request = PendingContentRequest("req_1", "sms", "sms:42", expiresAtMs = 2_000)
+        assertNull(SyncProtocol.revealResult(null, true, 1_000) { "x" })
+        assertFalse(SyncProtocol.revealResult(request, false, 1_000) { "x" }!!.ok)
+        assertFalse(SyncProtocol.revealResult(request, true, 2_000) { "x" }!!.ok)
+        assertFalse(SyncProtocol.revealResult(request, true, 1_000) { null }!!.ok)
+        val ok = SyncProtocol.revealResult(request, true, 1_000) { "isi" }!!
+        assertTrue(ok.ok)
+        assertEquals("isi", ok.text)
+    }
+
+    @Test
+    fun contentResultIsCappedAndRefusalHasNoText() {
+        val long = "x".repeat(SyncProtocol.MAX_CONTENT_CHARS + 1)
+        val result = SyncProtocol.contentResult("req_1", long)
+        assertTrue(result.truncated)
+        assertEquals(SyncProtocol.MAX_CONTENT_CHARS, result.text.length)
+        assertFalse(SyncProtocol.contentResult("req_1", "short").truncated)
+        val refused = SyncProtocol.refusedContentResult("req_1")
+        assertFalse(refused.ok)
+        assertTrue(refused.text.isEmpty())
     }
 }
