@@ -28,6 +28,7 @@ import org.openparentalguard.agent.sync.SyncClient
 import org.openparentalguard.agent.sync.UsageLedger
 import org.openparentalguard.agent.sync.UsageStatsReader
 import org.openparentalguard.agent.sync.weekdayOf
+import org.openparentalguard.agent.ui.BlockActivity
 import uniffi.opg_core.AppAction
 
 /**
@@ -47,6 +48,8 @@ class AppMonitorAccessibilityService : AccessibilityService() {
     // Enforcement reads a day of usage events; off the main thread, so screen events never wait on it.
     private val enforcer = HandlerThread("enforce").apply { start() }
     private val enforcerHandler = Handler(enforcer.looper)
+    // Enforcer thread only: kapan peringatan terakhir tampil per aplikasi.
+    private val warnedAt = HashMap<String, Long>()
     private var screenReceiverOn = false // main thread only
 
     // Catches what no window event announces: the daily budget running out mid-session,
@@ -170,12 +173,27 @@ class AppMonitorAccessibilityService : AccessibilityService() {
         )
         if (decision.action != AppAction.CLOSE) return false
         Log.d(TAG, "Sending $pkg home: ${decision.reason}")
+        warnIfDue(pkg, usedMs)
+        startActivity(BlockActivity.intent(this, decision.reason.toString().lowercase()))
         if (performGlobalAction(GLOBAL_ACTION_HOME)) {
             EnforcementFailures.resolve("home_failed", pkg)
         } else {
             EnforcementFailures.report("home_failed", pkg)
         }
         return true
+    }
+
+    /** Peringatan 5 menit sebelum batas, paling sering sekali per 5 menit per aplikasi. */
+    private fun warnIfDue(pkg: String, usedMs: Long) {
+        val engine = RulesStore.policy ?: return
+        if (!engine.warningDue(pkg, usedMs.toULong())) return
+        val now = SystemClock.elapsedRealtime()
+        val last = warnedAt[pkg]
+        if (last != null && now - last < WARN_INTERVAL_MS) return
+        warnedAt[pkg] = now
+        handler.post {
+            Toast.makeText(this, "Waktu aplikasi ini tinggal 5 menit.", Toast.LENGTH_LONG).show()
+        }
     }
 
     /** Matches the active window's text against the keywords; queues alerts, never the text. */
@@ -259,6 +277,7 @@ class AppMonitorAccessibilityService : AccessibilityService() {
         private const val SCAN_DELAY_MS = 1_500L
         private const val WINDOWS_SETTLE_MS = 300L
         private const val RECHECK_MS = 15_000L
+        private const val WARN_INTERVAL_MS = 5 * 60_000L
 
         // Bounds one scan on huge screens (long feeds); a normal screen has a few hundred.
         private const val MAX_SCAN_NODES = 2_000

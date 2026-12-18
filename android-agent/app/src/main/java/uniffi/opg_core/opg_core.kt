@@ -842,6 +842,16 @@ internal interface UniffiForeignFutureCompleteVoid : com.sun.jna.Callback {
 
 
 
+
+
+
+
+
+
+
+
+
+
 // A JNA Library to expose the extern-C FFI definitions.
 // This is an implementation detail which will be called internally by the public API.
 
@@ -905,8 +915,14 @@ internal interface UniffiLib : Library {
     ): Unit
     fun uniffi_opg_core_fn_method_policyengine_decide_app(`ptr`: Pointer,`package`: RustBuffer.ByValue,`usedMsToday`: Long,`localMinute`: Int,`weekday`: RustBuffer.ByValue,`monotonicMs`: Long,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
+    fun uniffi_opg_core_fn_method_policyengine_decide_app_at(`ptr`: Pointer,`package`: RustBuffer.ByValue,`usedMsToday`: Long,`localMinute`: Int,`weekday`: RustBuffer.ByValue,`monotonicMs`: Long,`nowMs`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
     fun uniffi_opg_core_fn_method_policyengine_find_keywords(`ptr`: Pointer,`text`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
+    fun uniffi_opg_core_fn_method_policyengine_grant_exception(`ptr`: Pointer,`package`: RustBuffer.ByValue,`nowMs`: Long,`durationMs`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    ): Unit
+    fun uniffi_opg_core_fn_method_policyengine_has_exception(`ptr`: Pointer,`package`: RustBuffer.ByValue,`nowMs`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    ): Byte
     fun uniffi_opg_core_fn_method_policyengine_number_blocked(`ptr`: Pointer,`number`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): Byte
     fun uniffi_opg_core_fn_method_policyengine_replace_rules_json(`ptr`: Pointer,`json`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
@@ -915,6 +931,8 @@ internal interface UniffiLib : Library {
     ): RustBuffer.ByValue
     fun uniffi_opg_core_fn_method_policyengine_should_reject_call(`ptr`: Pointer,`number`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
+    fun uniffi_opg_core_fn_method_policyengine_warning_due(`ptr`: Pointer,`package`: RustBuffer.ByValue,`usedMsToday`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    ): Byte
     fun uniffi_opg_core_fn_clone_storage(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
     ): Pointer
     fun uniffi_opg_core_fn_free_storage(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
@@ -1000,6 +1018,8 @@ internal interface UniffiLib : Library {
     fun uniffi_opg_core_fn_func_validate_downtime(`schedules`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
     fun uniffi_opg_core_fn_func_validate_zone(`zone`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): Unit
+    fun uniffi_opg_core_fn_func_verify_signature(`publicKey`: RustBuffer.ByValue,`message`: RustBuffer.ByValue,`signature`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
     fun ffi_opg_core_rustbuffer_alloc(`size`: Long,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
@@ -1145,6 +1165,8 @@ internal interface UniffiLib : Library {
     ): Short
     fun uniffi_opg_core_checksum_func_validate_zone(
     ): Short
+    fun uniffi_opg_core_checksum_func_verify_signature(
+    ): Short
     fun uniffi_opg_core_checksum_method_geofenceevaluator_evaluate(
     ): Short
     fun uniffi_opg_core_checksum_method_geofenceevaluator_load_state_json(
@@ -1171,7 +1193,13 @@ internal interface UniffiLib : Library {
     ): Short
     fun uniffi_opg_core_checksum_method_policyengine_decide_app(
     ): Short
+    fun uniffi_opg_core_checksum_method_policyengine_decide_app_at(
+    ): Short
     fun uniffi_opg_core_checksum_method_policyengine_find_keywords(
+    ): Short
+    fun uniffi_opg_core_checksum_method_policyengine_grant_exception(
+    ): Short
+    fun uniffi_opg_core_checksum_method_policyengine_has_exception(
     ): Short
     fun uniffi_opg_core_checksum_method_policyengine_number_blocked(
     ): Short
@@ -1180,6 +1208,8 @@ internal interface UniffiLib : Library {
     fun uniffi_opg_core_checksum_method_policyengine_rules(
     ): Short
     fun uniffi_opg_core_checksum_method_policyengine_should_reject_call(
+    ): Short
+    fun uniffi_opg_core_checksum_method_policyengine_warning_due(
     ): Short
     fun uniffi_opg_core_checksum_method_storage_append(
     ): Short
@@ -1298,6 +1328,9 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
     if (lib.uniffi_opg_core_checksum_func_validate_zone() != 51510.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if (lib.uniffi_opg_core_checksum_func_verify_signature() != 5495.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if (lib.uniffi_opg_core_checksum_method_geofenceevaluator_evaluate() != 3983.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
@@ -1337,7 +1370,16 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
     if (lib.uniffi_opg_core_checksum_method_policyengine_decide_app() != 56626.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if (lib.uniffi_opg_core_checksum_method_policyengine_decide_app_at() != 19106.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if (lib.uniffi_opg_core_checksum_method_policyengine_find_keywords() != 31462.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_opg_core_checksum_method_policyengine_grant_exception() != 45201.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_opg_core_checksum_method_policyengine_has_exception() != 19384.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_opg_core_checksum_method_policyengine_number_blocked() != 61289.toShort()) {
@@ -1350,6 +1392,9 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_opg_core_checksum_method_policyengine_should_reject_call() != 46255.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_opg_core_checksum_method_policyengine_warning_due() != 29645.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_opg_core_checksum_method_storage_append() != 4150.toShort()) {
@@ -2514,9 +2559,24 @@ public interface PolicyEngineInterface {
     fun `decideApp`(`package`: kotlin.String, `usedMsToday`: kotlin.ULong, `localMinute`: kotlin.UInt, `weekday`: Weekday, `monotonicMs`: kotlin.ULong): AppDecision
     
     /**
+     * Keputusan dengan waktu dinding, sehingga pengecualian sementara berlaku.
+     */
+    fun `decideAppAt`(`package`: kotlin.String, `usedMsToday`: kotlin.ULong, `localMinute`: kotlin.UInt, `weekday`: Weekday, `monotonicMs`: kotlin.ULong, `nowMs`: kotlin.ULong): AppDecision
+    
+    /**
      * Kata kunci asli yang cocok dengan teks, tanpa duplikat.
      */
     fun `findKeywords`(`text`: kotlin.String): List<kotlin.String>
+    
+    /**
+     * Beri pengecualian sementara untuk satu paket.
+     */
+    fun `grantException`(`package`: kotlin.String, `nowMs`: kotlin.ULong, `durationMs`: kotlin.ULong)
+    
+    /**
+     * true jika ada pengecualian aktif.
+     */
+    fun `hasException`(`package`: kotlin.String, `nowMs`: kotlin.ULong): kotlin.Boolean
     
     /**
      * Nomor ada di daftar blokir panggilan; dipakai juga untuk menandai SMS.
@@ -2537,6 +2597,11 @@ public interface PolicyEngineInterface {
      * Keputusan untuk satu nomor panggilan masuk.
      */
     fun `shouldRejectCall`(`number`: kotlin.String?): CallDecision
+    
+    /**
+     * Peringatan 5 menit sebelum batas harian habis.
+     */
+    fun `warningDue`(`package`: kotlin.String, `usedMsToday`: kotlin.ULong): kotlin.Boolean
     
     companion object
 }
@@ -2678,6 +2743,21 @@ open class PolicyEngine: Disposable, AutoCloseable, PolicyEngineInterface {
 
     
     /**
+     * Keputusan dengan waktu dinding, sehingga pengecualian sementara berlaku.
+     */override fun `decideAppAt`(`package`: kotlin.String, `usedMsToday`: kotlin.ULong, `localMinute`: kotlin.UInt, `weekday`: Weekday, `monotonicMs`: kotlin.ULong, `nowMs`: kotlin.ULong): AppDecision {
+            return FfiConverterTypeAppDecision.lift(
+    callWithPointer {
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_opg_core_fn_method_policyengine_decide_app_at(
+        it, FfiConverterString.lower(`package`),FfiConverterULong.lower(`usedMsToday`),FfiConverterUInt.lower(`localMinute`),FfiConverterTypeWeekday.lower(`weekday`),FfiConverterULong.lower(`monotonicMs`),FfiConverterULong.lower(`nowMs`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
      * Kata kunci asli yang cocok dengan teks, tanpa duplikat.
      */override fun `findKeywords`(`text`: kotlin.String): List<kotlin.String> {
             return FfiConverterSequenceString.lift(
@@ -2685,6 +2765,36 @@ open class PolicyEngine: Disposable, AutoCloseable, PolicyEngineInterface {
     uniffiRustCall() { _status ->
     UniffiLib.INSTANCE.uniffi_opg_core_fn_method_policyengine_find_keywords(
         it, FfiConverterString.lower(`text`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * Beri pengecualian sementara untuk satu paket.
+     */
+    @Throws(PolicyException::class)override fun `grantException`(`package`: kotlin.String, `nowMs`: kotlin.ULong, `durationMs`: kotlin.ULong)
+        = 
+    callWithPointer {
+    uniffiRustCallWithError(PolicyException) { _status ->
+    UniffiLib.INSTANCE.uniffi_opg_core_fn_method_policyengine_grant_exception(
+        it, FfiConverterString.lower(`package`),FfiConverterULong.lower(`nowMs`),FfiConverterULong.lower(`durationMs`),_status)
+}
+    }
+    
+    
+
+    
+    /**
+     * true jika ada pengecualian aktif.
+     */override fun `hasException`(`package`: kotlin.String, `nowMs`: kotlin.ULong): kotlin.Boolean {
+            return FfiConverterBoolean.lift(
+    callWithPointer {
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_opg_core_fn_method_policyengine_has_exception(
+        it, FfiConverterString.lower(`package`),FfiConverterULong.lower(`nowMs`),_status)
 }
     }
     )
@@ -2745,6 +2855,21 @@ open class PolicyEngine: Disposable, AutoCloseable, PolicyEngineInterface {
     uniffiRustCall() { _status ->
     UniffiLib.INSTANCE.uniffi_opg_core_fn_method_policyengine_should_reject_call(
         it, FfiConverterOptionalString.lower(`number`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * Peringatan 5 menit sebelum batas harian habis.
+     */override fun `warningDue`(`package`: kotlin.String, `usedMsToday`: kotlin.ULong): kotlin.Boolean {
+            return FfiConverterBoolean.lift(
+    callWithPointer {
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_opg_core_fn_method_policyengine_warning_due(
+        it, FfiConverterString.lower(`package`),FfiConverterULong.lower(`usedMsToday`),_status)
 }
     }
     )
@@ -5046,6 +5171,12 @@ sealed class CryptoException: kotlin.Exception() {
             get() = ""
     }
     
+    class BadSignature(
+        ) : CryptoException() {
+        override val message
+            get() = ""
+    }
+    
 
     companion object ErrorHandler : UniffiRustCallStatusErrorHandler<CryptoException> {
         override fun lift(error_buf: RustBuffer.ByValue): CryptoException = FfiConverterTypeCryptoError.lift(error_buf)
@@ -5067,6 +5198,7 @@ public object FfiConverterTypeCryptoError : FfiConverterRustBuffer<CryptoExcepti
             3 -> CryptoException.BadPublicKey()
             4 -> CryptoException.Encrypt()
             5 -> CryptoException.Decrypt()
+            6 -> CryptoException.BadSignature()
             else -> throw RuntimeException("invalid error enum value, something is very wrong!!")
         }
     }
@@ -5093,6 +5225,10 @@ public object FfiConverterTypeCryptoError : FfiConverterRustBuffer<CryptoExcepti
                 // Add the size for the Int that specifies the variant plus the size needed for all fields
                 4UL
             )
+            is CryptoException.BadSignature -> (
+                // Add the size for the Int that specifies the variant plus the size needed for all fields
+                4UL
+            )
         }
     }
 
@@ -5116,6 +5252,10 @@ public object FfiConverterTypeCryptoError : FfiConverterRustBuffer<CryptoExcepti
             }
             is CryptoException.Decrypt -> {
                 buf.putInt(5)
+                Unit
+            }
+            is CryptoException.BadSignature -> {
+                buf.putInt(6)
                 Unit
             }
         }.let { /* this makes the `when` an expression, which ensures it is exhaustive */ }
@@ -5465,6 +5605,12 @@ sealed class PolicyException: kotlin.Exception() {
             get() = ""
     }
     
+    class InvalidException(
+        ) : PolicyException() {
+        override val message
+            get() = ""
+    }
+    
 
     companion object ErrorHandler : UniffiRustCallStatusErrorHandler<PolicyException> {
         override fun lift(error_buf: RustBuffer.ByValue): PolicyException = FfiConverterTypePolicyError.lift(error_buf)
@@ -5485,6 +5631,7 @@ public object FfiConverterTypePolicyError : FfiConverterRustBuffer<PolicyExcepti
             2 -> PolicyException.InvalidShape()
             3 -> PolicyException.InvalidValue()
             4 -> PolicyException.InvalidSchedule()
+            5 -> PolicyException.InvalidException()
             else -> throw RuntimeException("invalid error enum value, something is very wrong!!")
         }
     }
@@ -5504,6 +5651,10 @@ public object FfiConverterTypePolicyError : FfiConverterRustBuffer<PolicyExcepti
                 4UL
             )
             is PolicyException.InvalidSchedule -> (
+                // Add the size for the Int that specifies the variant plus the size needed for all fields
+                4UL
+            )
+            is PolicyException.InvalidException -> (
                 // Add the size for the Int that specifies the variant plus the size needed for all fields
                 4UL
             )
@@ -5528,6 +5679,10 @@ public object FfiConverterTypePolicyError : FfiConverterRustBuffer<PolicyExcepti
                 buf.putInt(4)
                 Unit
             }
+            is PolicyException.InvalidException -> {
+                buf.putInt(5)
+                Unit
+            }
         }.let { /* this makes the `when` an expression, which ensures it is exhaustive */ }
     }
 
@@ -5536,7 +5691,7 @@ public object FfiConverterTypePolicyError : FfiConverterRustBuffer<PolicyExcepti
 
 
 /**
- * The six kinds of data the store keeps. Never message text or media.
+ * The kinds of data the store keeps. Never message text or media.
  */
 
 enum class RecordKind {
@@ -5546,7 +5701,31 @@ enum class RecordKind {
     LOCATION,
     DOMAIN,
     KEYWORD,
-    ENFORCEMENT_FAILURE;
+    ENFORCEMENT_FAILURE,
+    PARENT_DEVICE,
+    CHILD_DEVICE,
+    PAIRING,
+    PROTECTION_PROFILE,
+    POLICY_RULE,
+    FILTER_LIST,
+    APP_POLICY,
+    USAGE_RECORD,
+    BLOCKED_EVENT,
+    ALERT,
+    LOCATION_SNAPSHOT,
+    GEOFENCE,
+    SOS_EVENT,
+    NOTIFICATION_RECORD,
+    COMMUNICATION_RECORD,
+    REMOTE_SESSION,
+    CONSENT_RECORD,
+    RECOVERY_CODE,
+    DATA_USAGE_RECORD,
+    LOCATION_HISTORY,
+    KEYWORD_RULE,
+    KEYWORD_MATCH,
+    CHAT_EVIDENCE,
+    CALL_BLOCK_RULE;
     companion object
 }
 
@@ -6598,6 +6777,19 @@ public object FfiConverterMapStringUInt: FfiConverterRustBuffer<Map<kotlin.Strin
     uniffiRustCallWithError(LocationException) { _status ->
     UniffiLib.INSTANCE.uniffi_opg_core_fn_func_validate_zone(
         FfiConverterTypeZone.lower(`zone`),_status)
+}
+    
+    
+
+        /**
+         * Verifikasi tanda tangan Ed25519 atas `message` dengan `public_key` (32 byte).
+         * Gagal tertutup: kunci atau tanda tangan yang salah bentuk ditolak.
+         */
+    @Throws(CryptoException::class) fun `verifySignature`(`publicKey`: kotlin.ByteArray, `message`: kotlin.ByteArray, `signature`: kotlin.ByteArray)
+        = 
+    uniffiRustCallWithError(CryptoException) { _status ->
+    UniffiLib.INSTANCE.uniffi_opg_core_fn_func_verify_signature(
+        FfiConverterByteArray.lower(`publicKey`),FfiConverterByteArray.lower(`message`),FfiConverterByteArray.lower(`signature`),_status)
 }
     
     
