@@ -49,6 +49,63 @@ pub enum PairingError {
     BadMessage,
     #[error("kode pairing tak cocok")]
     CodeMismatch,
+    #[error("kode pairing kedaluwarsa")]
+    Expired,
+    #[error("kode pairing sudah dipakai")]
+    AlreadyRedeemed,
+}
+
+/// Kode pairing berlaku satu kali selama 10 menit.
+pub const PAIRING_TTL_MS: u64 = 10 * 60 * 1000;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TicketState {
+    Active,
+    Expired,
+    Redeemed,
+}
+
+/// Tiket kode sekali pakai. Satu tiket per perangkat anak; orang tua boleh
+/// membuat banyak tiket berurutan untuk memasangkan beberapa anak.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PairingTicket {
+    code: String,
+    created_at_ms: u64,
+    redeemed: bool,
+}
+
+impl PairingTicket {
+    pub fn new(code: impl Into<String>, now_ms: u64) -> Self {
+        Self {
+            code: code.into(),
+            created_at_ms: now_ms,
+            redeemed: false,
+        }
+    }
+
+    pub fn state(&self, now_ms: u64) -> TicketState {
+        if self.redeemed {
+            TicketState::Redeemed
+        } else if now_ms.saturating_sub(self.created_at_ms) >= PAIRING_TTL_MS {
+            TicketState::Expired
+        } else {
+            TicketState::Active
+        }
+    }
+
+    /// Pakai kode sekali. Gagal jika kedaluwarsa, sudah dipakai, atau salah.
+    pub fn redeem(&mut self, code: &str, now_ms: u64) -> Result<(), PairingError> {
+        match self.state(now_ms) {
+            TicketState::Redeemed => return Err(PairingError::AlreadyRedeemed),
+            TicketState::Expired => return Err(PairingError::Expired),
+            TicketState::Active => {}
+        }
+        if code != self.code {
+            return Err(PairingError::CodeMismatch);
+        }
+        self.redeemed = true;
+        Ok(())
+    }
 }
 
 /// Perangkat lawan yang berhasil dipasangkan (dipercaya).
@@ -318,5 +375,44 @@ mod tests {
         // reset setelah sukses.
         a.reset();
         assert_eq!(a.check(0), AttemptVerdict::Allow);
+    }
+
+    #[test]
+    fn tiket_pairing_kedaluwarsa_setelah_10_menit() {
+        let mut ticket = PairingTicket::new("123456", 1_000);
+        assert_eq!(ticket.state(1_000), TicketState::Active);
+        assert_eq!(
+            ticket.state(1_000 + PAIRING_TTL_MS - 1),
+            TicketState::Active
+        );
+        assert_eq!(ticket.state(1_000 + PAIRING_TTL_MS), TicketState::Expired);
+        assert_eq!(
+            ticket.redeem("123456", 1_000 + PAIRING_TTL_MS),
+            Err(PairingError::Expired)
+        );
+    }
+
+    #[test]
+    fn tiket_pairing_sekali_pakai() {
+        let mut ticket = PairingTicket::new("123456", 0);
+        assert_eq!(ticket.redeem("000000", 1), Err(PairingError::CodeMismatch));
+        // kode salah tidak menghabiskan tiket.
+        assert_eq!(ticket.state(2), TicketState::Active);
+        ticket.redeem("123456", 2).unwrap();
+        assert_eq!(ticket.state(3), TicketState::Redeemed);
+        assert_eq!(
+            ticket.redeem("123456", 3),
+            Err(PairingError::AlreadyRedeemed)
+        );
+    }
+
+    #[test]
+    fn banyak_tiket_untuk_banyak_anak() {
+        let mut first = PairingTicket::new("111111", 0);
+        let mut second = PairingTicket::new("222222", 0);
+        first.redeem("111111", 1).unwrap();
+        second.redeem("222222", 1).unwrap();
+        assert_eq!(first.state(2), TicketState::Redeemed);
+        assert_eq!(second.state(2), TicketState::Redeemed);
     }
 }

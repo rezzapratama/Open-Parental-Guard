@@ -11,6 +11,7 @@ import java.net.DatagramPacket
 import java.net.DatagramSocket
 import java.net.InetAddress
 import java.net.InetSocketAddress
+import org.openparentalguard.agent.sync.BlockedCategories
 import org.openparentalguard.agent.sync.DomainHistoryStore
 import org.openparentalguard.agent.sync.RulesStore
 import org.openparentalguard.agent.sync.WebFilterState
@@ -96,6 +97,7 @@ class WebFilterService : VpnService() {
         }
         tun = descriptor
         running = true
+        isRunning = true
         WebFilterState.set(WebFilterState.ACTIVE)
         worker = Thread { loop(descriptor) }.apply {
             name = "web-filter"
@@ -106,6 +108,7 @@ class WebFilterService : VpnService() {
 
     private fun stopFilter() {
         running = false
+        isRunning = false
         worker?.interrupt()
         worker = null
         tun?.close()
@@ -140,8 +143,11 @@ class WebFilterService : VpnService() {
         }
         // The parent turned history on or off; the store decides.
         DomainHistoryStore.record(this, question.name, System.currentTimeMillis())
-        val blocked = RulesStore.policy?.checkDomain(question.name)?.blocked ?: false
+        val blocked = RulesStore.policy
+            ?.checkDomainWithList(question.name, RulesStore.blockedDomains.isNotEmpty())
+            ?.blocked ?: true
         if (blocked) {
+            BlockedCategories.record(this, "web_blocked")
             val reply = dnsNxdomain(query.payload) ?: return null
             return buildUdpReply(query, reply)
         }
@@ -241,6 +247,7 @@ class WebFilterService : VpnService() {
 
     override fun onDestroy() {
         running = false
+        isRunning = false
         tun?.close()
         tun = null
         WebFilterState.set(WebFilterState.OFF)
@@ -248,6 +255,11 @@ class WebFilterService : VpnService() {
     }
 
     companion object {
+        /** True while the tunnel thread owns the VPN interface. */
+        @Volatile
+        var isRunning = false
+            private set
+
         /** Starts the filter; SyncClient calls this once consent exists. */
         fun start(context: Context) {
             context.startService(

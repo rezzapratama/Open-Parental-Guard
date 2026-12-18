@@ -59,6 +59,13 @@
             </intent-filter>
         </activity>
 
+        <!-- Explains a closed app; never opens the blocked app behind it. -->
+        <activity
+            android:name=".ui.BlockActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:theme="@android:style/Theme.DeviceDefault.Light.NoActionBar" />
+
         <!-- Detects the foreground app to enforce screen-time / app-block rules.
              User must enable this manually in Settings > Accessibility. -->
         <service

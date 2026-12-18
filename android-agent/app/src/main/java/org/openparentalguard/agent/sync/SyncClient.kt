@@ -49,6 +49,8 @@ object SyncClient {
         // Every fix feeds the local zone evaluator; queued events ride the next push.
         LocationTracker.onFix = { fix -> GeofenceStore.evaluate(app, fix) }
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        // Retensi bukti obrolan: sekali per proses, di luar thread sync.
+        Thread { ChatEvidenceStore.prune(app) }.start()
         Thread {
             while (true) {
                 var policiesApplied = false
@@ -108,7 +110,8 @@ object SyncClient {
                 // failure or urgent work, and sleeps after idle. Starting joins the
                 // tailnet and blocks for seconds; acceptable on the sync thread.
                 val urgent =
-                    SosSender.pending(context).isNotEmpty() || KeywordAlerts.pending(context).isNotEmpty()
+                    SosSender.pending(context).isNotEmpty() || KeywordAlerts.pending(context).isNotEmpty() ||
+                        ExceptionRequests.pending(context).isNotEmpty()
                 val online = NetworkState.isOnline(context)
                 when (remote.tick(remoteEnabled, urgent, online, RemoteNode.status() != "off")) {
                     RemoteSupervisor.Action.START -> {
@@ -184,6 +187,8 @@ object SyncClient {
         if (RulesStore.rulesLoaded && !caps.notifications) NotificationMetaStore.clear(context)
         val comms = if (Consent.commsDue(pushes, caps)) CommsReader.read(context) else null
         val alerts = KeywordAlerts.pending(context)
+        val exceptionRequests = ExceptionRequests.pending(context)
+        val blockedCategories = BlockedCategories.pending(context)
         // Present (even empty) while location is on: tells the dashboard the phone
         // evaluates zones itself. Null keeps the old dashboard-side evaluation.
         val geofence = if (caps.location) GeofenceStore.pending(context) else null
@@ -192,6 +197,8 @@ object SyncClient {
         // Only while the parent has both web and history on.
         val visits = if (caps.web && caps.webHistory) DomainHistoryStore.pending(context) else null
         val notifications = if (caps.notifications) NotificationMetaStore.pending(context) else null
+        BypassMonitor.check(context)
+        TamperMonitor.check(context)
         val body = SyncProtocol.statusBody(
             token, fg, System.currentTimeMillis() / 1000, usageMs, weekly,
             Consent.location(LocationTracker.lastFix, caps),
@@ -201,6 +208,9 @@ object SyncClient {
             webStatus = WebFilterState.status,
             domainVisits = visits,
             notificationMeta = notifications,
+            exceptionRequests = exceptionRequests,
+            dataUsage = if (caps.dataUsage) DataUsageReader.today(context) else emptyList(),
+            blockedCategories = blockedCategories,
         )
         OutputStreamWriter(conn.outputStream).use { it.write(body) }
         conn.inputStream.use { it.readBytes() }
@@ -210,6 +220,8 @@ object SyncClient {
         // Same for alerts. If the response is lost after the dashboard stored them,
         // they are resent; the dashboard drops the duplicates.
         KeywordAlerts.delivered(context, alerts)
+        ExceptionRequests.delivered(context, exceptionRequests)
+        BlockedCategories.delivered(context, blockedCategories)
         if (geofence != null) GeofenceStore.delivered(context, geofence.size)
         SosSender.delivered(context, sos.size)
         if (visits != null) DomainHistoryStore.delivered(context)
@@ -281,6 +293,9 @@ object SyncClient {
         GeofenceStore.clear(context)
         SosSender.clear(context)
         KeywordAlerts.delivered(context, KeywordAlerts.pending(context))
+        ExceptionRequests.clear(context)
+        BlockedCategories.clear(context)
+        ChatEvidenceStore.deleteAll(context)
         Log.i(TAG, "Unpaired by the parent: rules lifted, Device Owner tier released")
     }
 
@@ -300,6 +315,7 @@ object SyncClient {
         }
         EnforcementFailures.resolve("rules_rejected")
         RulesStore.rulesLoaded = true
+        ChatEvidenceStore.deleteBefore(context, RulesStore.chatEvidenceWipeBeforeMs)
         if (!wasLoaded || RulesStore.capabilities != before) SyncForegroundService.showNotice(context)
         return true
     }

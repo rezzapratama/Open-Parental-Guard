@@ -101,6 +101,8 @@ pub enum FilterListError {
     InvalidVersion,
     #[error("berkas filter bukan UTF-8 valid")]
     InvalidEncoding,
+    #[error("tanda tangan berkas filter tidak valid")]
+    BadSignature,
 }
 
 fn is_zero(value: &u32) -> bool {
@@ -242,6 +244,26 @@ pub struct ParsedFilter {
     /// Domain unik dalam urutan kemunculan pertama.
     pub blocked: Vec<String>,
     pub report: ImportReport,
+}
+
+/// Umur maksimum daftar filter sebelum dianggap basi.
+pub const MAX_LIST_AGE_MS: u64 = 7 * 24 * 60 * 60 * 1000;
+
+/// Daftar filter basi. Daftar basi tetap dipakai, tetapi orang tua diberi tahu.
+pub fn is_stale(imported_at_ms: u64, now_ms: u64, max_age_ms: u64) -> bool {
+    now_ms.saturating_sub(imported_at_ms) > max_age_ms
+}
+
+/// Verifikasi tanda tangan lalu parse berkas filter. Tanpa tanda tangan sah,
+/// tidak ada domain yang diterima.
+pub fn parse_signed_filter(
+    input: &[u8],
+    public_key: &[u8],
+    signature: &[u8],
+) -> Result<ParsedFilter, FilterListError> {
+    crate::crypto::verify_signature(public_key.to_vec(), input.to_vec(), signature.to_vec())
+        .map_err(|_| FilterListError::BadSignature)?;
+    parse_filter(input)
 }
 
 /// Parse seluruh berkas filter dan tegakkan batas ukuran serta jumlah domain.

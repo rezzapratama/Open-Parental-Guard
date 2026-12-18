@@ -18,6 +18,7 @@ use chacha20poly1305::{
     aead::{Aead, KeyInit, Payload},
     Key, XChaCha20Poly1305, XNonce,
 };
+use ed25519_dalek::{Signature, VerifyingKey};
 use hkdf::Hkdf;
 use rand::{rngs::OsRng, RngCore};
 use sha2::Sha256;
@@ -29,7 +30,7 @@ const KEY_LEN: usize = 32;
 /// Pemisah domain HKDF; ganti bila format sesi berubah tak-kompatibel.
 const HKDF_INFO: &[u8] = b"opg-core/v1 e2e directional keys";
 
-#[derive(Debug, thiserror::Error, uniffi::Error)]
+#[derive(Debug, thiserror::Error, uniffi::Error, PartialEq, Eq)]
 pub enum CryptoError {
     #[error("secret lokal harus 32 byte")]
     BadLocalKey,
@@ -41,6 +42,8 @@ pub enum CryptoError {
     Encrypt,
     #[error("data tersegel rusak, kunci salah, atau autentikasi gagal")]
     Decrypt,
+    #[error("tanda tangan tidak valid atau bukan untuk pesan ini")]
+    BadSignature,
 }
 
 /// Keypair perangkat. `secret` menyeberang FFI sebagai plaintext pada tiap
@@ -157,6 +160,28 @@ pub fn generate_keypair() -> KeyPair {
         public: public.to_bytes().to_vec(),
         secret: secret.to_bytes().to_vec(),
     }
+}
+
+/// Verifikasi tanda tangan Ed25519 atas `message` dengan `public_key` (32 byte).
+/// Gagal tertutup: kunci atau tanda tangan yang salah bentuk ditolak.
+#[uniffi::export]
+pub fn verify_signature(
+    public_key: Vec<u8>,
+    message: Vec<u8>,
+    signature: Vec<u8>,
+) -> Result<(), CryptoError> {
+    let key: [u8; 32] = public_key
+        .as_slice()
+        .try_into()
+        .map_err(|_| CryptoError::BadPeerKey)?;
+    let sig: [u8; 64] = signature
+        .as_slice()
+        .try_into()
+        .map_err(|_| CryptoError::BadSignature)?;
+    let verifying = VerifyingKey::from_bytes(&key).map_err(|_| CryptoError::BadPeerKey)?;
+    verifying
+        .verify_strict(&message, &Signature::from_bytes(&sig))
+        .map_err(|_| CryptoError::BadSignature)
 }
 
 /// Segel `plaintext` dari `sender` untuk `recipient_public`, mengautentikasi `aad`.
@@ -373,5 +398,38 @@ mod tests {
             vec![0u8; NONCE_LEN],
         );
         assert!(matches!(r, Err(CryptoError::Decrypt)));
+    }
+
+    #[test]
+    fn tanda_tangan_valid_diterima_yang_lain_ditolak() {
+        use ed25519_dalek::{Signer, SigningKey};
+
+        let signing = SigningKey::from_bytes(&[7u8; 32]);
+        let public = signing.verifying_key().to_bytes().to_vec();
+        let message = b"daftar filter v1".to_vec();
+        let signature = signing.sign(&message).to_bytes().to_vec();
+
+        assert_eq!(
+            super::verify_signature(public.clone(), message.clone(), signature.clone()),
+            Ok(())
+        );
+        assert_eq!(
+            super::verify_signature(public.clone(), b"lain".to_vec(), signature.clone()),
+            Err(CryptoError::BadSignature)
+        );
+        let mut tampered = signature;
+        tampered[0] ^= 1;
+        assert_eq!(
+            super::verify_signature(public.clone(), message.clone(), tampered),
+            Err(CryptoError::BadSignature)
+        );
+        assert_eq!(
+            super::verify_signature(vec![0; 31], message.clone(), vec![0; 64]),
+            Err(CryptoError::BadPeerKey)
+        );
+        assert_eq!(
+            super::verify_signature(public, message, vec![0; 63]),
+            Err(CryptoError::BadSignature)
+        );
     }
 }

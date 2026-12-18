@@ -26,6 +26,18 @@ object RulesStore {
 
     fun rules(): FamilyRules? = engine?.rules()
 
+    /** Mode senyap dari aturan terakhir; indikator OS tidak pernah disembunyikan. */
+    val silentMode: Boolean get() = engine?.rules()?.silentMode ?: false
+
+    /** Consent bukti obrolan AI dari aturan terakhir. */
+    val chatEvidenceConsent: Boolean get() = engine?.rules()?.chatEvidenceConsent ?: false
+
+    /** Waktu cut-off hapus bukti obrolan dari orang tua; 0 berarti tidak ada. */
+    val chatEvidenceWipeBeforeMs: ULong get() = engine?.rules()?.chatEvidenceWipeBeforeMs ?: 0uL
+
+    /** Store lokal terenkripsi yang sama dengan aturan, untuk modul lain. */
+    fun sharedStorage(context: Context): Storage? = store(context)
+
     /** Zones from the last accepted /rules payload; evaluated locally per fix. */
     @Volatile
     var zones: List<Zone> = emptyList()
@@ -151,6 +163,10 @@ object RulesStore {
 
     /** Domains (and their subdomains) to block in supported browsers. */
     val blockedDomains: Set<String> get() = rules()?.blockedDomains?.toSet() ?: emptySet()
+
+    /** Pengecualian sementara dari orang tua: aplikasi diizinkan sampai kedaluwarsa. */
+    val appExceptions: List<uniffi.opg_core.TemporaryException>
+        get() = rules()?.appExceptions ?: emptyList()
 
     /** Words and phrases to alert the parent about when typed, on screen, or in an SMS. */
     val keywords: Set<String>

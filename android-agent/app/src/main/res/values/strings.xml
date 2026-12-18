@@ -2,4 +2,12 @@
 <resources>
     <string name="app_name">Pagari Saja</string>
     <string name="accessibility_service_description">Lets Pagari Saja see which app is open and read the text on screen, to enforce the app limits and website blocks a parent set, and to alert the parent when a word they chose is typed or shown. Only the word, the app and the time reach the parent, never the text itself.</string>
+    <!-- Halaman blokir. Bahasa Indonesia adalah bawaan; values-en berisi versi Inggris. -->
+    <string name="block_title">Akses dibatasi</string>
+    <string name="block_hint">Minta orang tua memberi izin tambahan bila diperlukan.</string>
+    <string name="block_request_exception">Minta pengecualian</string>
+    <string name="block_request_exception_description">Kirim permintaan pengecualian kepada orang tua</string>
+    <string name="block_request_sent">Permintaan terkirim</string>
+    <string name="block_request_sent_hint">Permintaan sudah dikirim ke orang tua. Tunggu persetujuan.</string>
+    <string name="block_home">Kembali ke beranda</string>
 </resources>

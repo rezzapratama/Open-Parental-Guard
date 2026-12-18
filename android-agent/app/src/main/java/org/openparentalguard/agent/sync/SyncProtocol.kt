@@ -67,6 +67,7 @@ data class Capabilities(
     val web: Boolean = false,
     val webHistory: Boolean = false,
     val notifications: Boolean = false,
+    val dataUsage: Boolean = false,
 )
 
 object SyncProtocol {
@@ -89,6 +90,9 @@ object SyncProtocol {
         webStatus: String? = null,
         domainVisits: List<WebVisit>? = null,
         notificationMeta: List<NotificationMeta>? = null,
+        exceptionRequests: List<ExceptionRequests.Request> = emptyList(),
+        dataUsage: List<AppDataUsage> = emptyList(),
+        blockedCategories: Map<String, Int> = emptyMap(),
     ): String {
         val weekly = JSONObject()
         for ((pkg, ms) in weeklyUsage) weekly.put(pkg, ms)
@@ -182,6 +186,16 @@ object SyncProtocol {
         }
         if (comms != null) body.put("comms", commsJson(comms))
         if (keywordAlerts.isNotEmpty()) body.put("keyword_alerts", keywordAlertsJson(keywordAlerts))
+        if (exceptionRequests.isNotEmpty()) body.put("exception_requests", ExceptionRequests.queueJson(exceptionRequests))
+        if (dataUsage.isNotEmpty()) {
+            body.put("data_usage", JSONArray(dataUsage.map {
+                JSONObject().put("package", it.packageName)
+                    .put("mobile_bytes", it.mobileBytes)
+                    .put("wifi_bytes", it.wifiBytes)
+                    .put("time_ms", it.timeMs)
+            }))
+        }
+        if (blockedCategories.isNotEmpty()) body.put("blocked_categories", JSONObject(blockedCategories))
         return body.toString()
     }
 
@@ -293,6 +307,7 @@ object SyncProtocol {
         val obj = JSONObject(json).optJSONObject("capabilities") ?: return Capabilities()
         return Capabilities(
             obj.optBoolean("location"), obj.optBoolean("comms"), obj.optBoolean("keywords"), obj.optBoolean("web"), obj.optBoolean("web_history"), obj.optBoolean("notifications"),
+            dataUsage = obj.optBoolean("data_usage"),
         )
     }
 

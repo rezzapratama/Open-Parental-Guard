@@ -1,74 +1,88 @@
 <!doctype html>
-<html lang="en">
+<html lang="id">
   <head>
     <meta charset="UTF-8" />
     <link rel="stylesheet" href="/src/styles.css" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Pagari Saja — Dashboard</title>
+    <title>Pagari Saja — Dasbor</title>
     <script type="module" src="/src/main.ts" defer></script>
   </head>
 
   <body>
+  <a id="skip-link" class="skip-link" href="#main-content">Lewati ke konten</a>
     <section id="lock-screen" class="container" hidden>
       <h1>Pagari Saja</h1>
       <form id="lock-form">
         <p id="lock-prompt"></p>
         <p>
-          <input id="lock-passphrase" type="password" autocomplete="current-password" placeholder="passphrase" aria-label="Passphrase" />
-          <input id="lock-confirm" type="password" autocomplete="new-password" placeholder="repeat the passphrase" aria-label="Repeat the passphrase" hidden />
-          <button id="lock-submit" type="submit">Unlock</button>
+          <input id="lock-passphrase" type="password" autocomplete="current-password" placeholder="frasa sandi" aria-label="Frasa sandi" />
+          <input id="lock-confirm" type="password" autocomplete="new-password" placeholder="ulangi frasa sandi" aria-label="Ulangi frasa sandi" hidden />
+          <label><input id="lock-reveal" type="checkbox" /> Tampilkan</label>
+          <button id="lock-submit" type="submit">Buka kunci</button>
         </p>
+        <p id="lock-caps" class="hint" hidden>Huruf besar aktif.</p>
       </form>
       <p id="lock-error" role="alert"></p>
-      <p>Forgot it? See "Dashboard passphrase" in the dashboard's README.</p>
+      <p id="lock-sos" class="sos-banner" hidden></p>
+      <p>Lupa? Frasa sandi tidak bisa dipulihkan. Tanpa frasa sandi atau cadangan, data anak tidak bisa dibuka.</p>
     </section>
 
-    <main class="container" hidden>
-    <div id="sos-banner" class="sos-banner" hidden>
-      <strong>⚠️ SOS from the child's phone</strong>
+    <main id="main-content" class="container" hidden>
+    <div id="sos-banner" class="sos-banner" role="alert" hidden>
+      <strong>⚠️ SOS dari ponsel anak</strong>
       <ul id="sos-list"></ul>
+      <button id="sos-dismiss-all" type="button">Tutup semua</button>
     </div>
       <h1>Pagari Saja</h1>
-      <p id="save-error" role="alert" hidden></p>
-      <p>
-        On the Android device, open the agent app and enter:
+      <p class="privacy-line">Local-first: data anak diproses di perangkat Anda, bukan di server developer. Kunci E2E tidak pernah meninggalkan perangkat.</p>
+      <section class="status-summary" aria-label="Status anak">
+        <button class="status-card" type="button" data-target="group-status"><span class="status-label">Perangkat</span><strong id="summary-devices">...</strong></button>
+        <button class="status-card" type="button" data-target="group-activity"><span class="status-label">Waktu layar hari ini</span><strong id="summary-usage">...</strong></button>
+        <button class="status-card" type="button" data-target="group-queue"><span class="status-label">Permintaan pengecualian</span><strong id="summary-exceptions">...</strong></button>
+        <button class="status-card" type="button" data-target="group-status"><span class="status-label">Kesehatan agen</span><strong id="summary-agent">...</strong></button>
+        <button class="status-card" type="button" data-target="group-status"><span class="status-label">SOS</span><strong id="summary-sos">...</strong></button>
+      </section>
+      <nav class="section-index" aria-label="Bagian dasbor">
+        <a href="#group-status">Perangkat</a>
+        <a href="#group-connection">Koneksi</a>
+        <a href="#group-queue">Permintaan</a>
+        <a href="#group-rules">Aturan</a>
+        <a href="#group-activity">Aktivitas</a>
+        <a href="#group-settings">Pengaturan</a>
+      </nav>
+      <p id="save-error" role="alert" hidden>
+        <span id="save-error-text"></span>
+        <button id="save-error-retry" type="button">Coba lagi</button>
+        <button id="save-error-close" type="button">Tutup</button>
       </p>
-      <p>
-        Address: <strong id="pairing-address">...</strong><br />
-        Code: <strong id="pairing-code">...</strong>
-      </p>
-      <p>
-        Remote path (optional):
-        <input id="remote-host" placeholder="dashboard tailnet address" aria-label="Remote host" size="24" />
-        <input id="remote-key" type="password" placeholder="auth key" aria-label="Remote auth key" autocomplete="off" />
-        <button id="remote-save">Save</button>
-        <span id="remote-status"></span>
-      </p>
-      <button id="refresh-btn">Refresh</button>
-      <button id="lock-btn">Lock</button>
+      <button id="refresh-btn">Muat ulang</button>
+      <button id="lock-btn">Kunci</button>
+      <select id="global-device" aria-label="Saring tampilan per perangkat">
+        <option value="">Semua perangkat</option>
+      </select>
+      <span id="last-updated" class="hint" role="status"></span>
 
-      <h2>Paired devices</h2>
+      <details class="group" id="group-status" open>
+        <summary>Perangkat &amp; koneksi <span class="stamp" data-stamp="status"></span></summary>
+      <h2>Perangkat terpasang</h2>
       <ul id="device-list"></ul>
       <p>
-        Optional Device Owner mode makes the agent impossible to uninstall or force-stop on the
-        child's phone; it needs a freshly reset phone (see docs/device-owner.md). Unpairing a phone
-        releases it.
+        Mode Device Owner opsional membuat agen tidak bisa dicopot atau dihentikan paksa di ponsel anak. Mode ini butuh ponsel yang baru di-reset pabrik dan penyiapan lewat adb. Melepas pasangan ponsel akan membebaskannya.
       </p>
 
-      <h2>Monitoring features</h2>
+      <h2>Fitur pemantauan</h2>
       <p>
-        Location, the call &amp; SMS log and keyword alerts stay off until you turn them on here.
-        The child's phone always shows a notice listing the ones that are on.
+        Lokasi, log panggilan &amp; SMS, dan peringatan kata kunci tetap mati sampai Anda menyalakannya di sini. Ponsel anak selalu menampilkan pemberitahuan yang mencantumkan fitur yang aktif.
       </p>
       <ul id="capabilities-list"></ul>
       <dialog id="disclosure-dialog" aria-labelledby="disclosure-title">
         <form method="dialog">
           <h2 id="disclosure-title"></h2>
-          <p><strong>What this collects:</strong> <span id="disclosure-collects"></span></p>
-          <p><strong>What the child sees:</strong> <span id="disclosure-child"></span></p>
+          <p><strong>Yang dikumpulkan:</strong> <span id="disclosure-collects"></span></p>
+          <p><strong>Yang dilihat anak:</strong> <span id="disclosure-child"></span></p>
           <p>
-            <button value="cancel">Cancel</button>
-            <button id="disclosure-confirm" value="confirm">Turn on</button>
+            <button value="cancel">Batal</button>
+            <button id="disclosure-confirm" value="confirm">Nyalakan</button>
           </p>
         </form>
       </dialog>
@@ -78,195 +92,294 @@
           <h2 id="unpair-title"></h2>
           <p id="unpair-text"></p>
           <p>
-            <button value="cancel">Cancel</button>
-            <button value="confirm">Unpair</button>
+            <button value="cancel">Batal</button>
+            <button value="confirm">Lepas pasangan</button>
           </p>
         </form>
       </dialog>
 
-      <h2>Blocked apps</h2>
+      </details>
+      <details class="group" id="group-connection" open>
+        <summary>Koneksi <span class="stamp" data-stamp="connection"></span></summary>
+        <p class="hint">Alamat dan kode untuk memasangkan ponsel anak. Path jarak jauh hanya perlu bila dasbor dihubungkan lewat Tailscale.</p>
+      <details id="pairing-details" open>
+        <summary>Pasangkan perangkat</summary>
+        <ol>
+          <li>Buka aplikasi agen di ponsel anak.</li>
+          <li>Masukkan alamat dan kode di bawah.</li>
+          <li>Setujui pemasangan di ponsel anak.</li>
+        </ol>
+        <p>
+          Alamat: <strong id="pairing-address">...</strong>
+          <button id="copy-address-btn" type="button">Salin</button><br />
+          Kode: <strong id="pairing-code">...</strong>
+          <button id="copy-code-btn" type="button">Salin</button>
+        </p>
+        <div id="pairing-qr" class="pairing-qr" role="img" aria-label="Kode QR berisi alamat dan kode pairing"></div>
+      </details>
       <p>
-        <input id="block-app-input" type="text" placeholder="e.g. com.example.app" />
-        <button id="block-app-add-btn">Block</button>
+        Path jarak jauh (opsional):
+        <input id="remote-host" placeholder="alamat dasbor (LAN atau Tailscale)" aria-label="Host jarak jauh" size="24" />
+        <input id="remote-key" type="password" placeholder="kunci auth" aria-label="Kunci auth jarak jauh" autocomplete="off" />
+        <button id="remote-save">Simpan</button>
+        <span id="remote-status" role="status"></span>
+      </p>
+      </details>
+
+      <details class="group" id="group-queue">
+        <summary>Permintaan <span class="stamp" data-stamp="queue"></span></summary>
+      <h2>Permintaan pengecualian</h2>
+      <p>Permintaan dari ponsel anak. Menyetujui butuh dasbor ini terbuka.</p>
+      <ul id="exception-requests-list"></ul>
+
+      </details>
+      <details class="group" id="group-rules">
+        <summary>Aturan <span class="stamp" data-stamp="rules"></span></summary>
+        <p class="hint">Aturan di grup ini berlaku untuk semua perangkat yang terpasang.</p>
+        <p class="hint">Tiga sumber aturan: daftar langsung (package/domain spesifik), katalog aplikasi (domain aplikasi), dan daftar filter (domain eksternal). Periksa ketiganya sebelum menambah aturan ganda.</p>
+      <h2>Peringatan kata kunci</h2>
+      <p>
+        Dapatkan peringatan saat salah satu kata atau frasa ini diketik, tampil di layar, atau ada di SMS di ponsel anak. Dicocokkan di ponsel: hanya kata, aplikasi atau nomor SMS, dan waktu yang datang ke sini, bukan teksnya. Hanya kata utuh; huruf besar-kecil dan aksen diabaikan. SMS butuh izin SMS dari agen.
+      </p>
+      <p>
+        <input id="keyword-input" type="text" placeholder="mis. judi online" aria-label="Kata kunci atau frasa yang dipantau" />
+        <button id="keyword-add-btn">Pantau</button>
+      </p>
+      <ul id="keywords-list"></ul>
+      <h3>Peringatan terbaru</h3>
+      <ul id="keyword-alerts-list"></ul>
+
+      <h2>Panggilan masuk</h2>
+      <p>
+        Tolak panggilan dari nomor tertentu, atau biarkan hanya nomor terdaftar yang berdering. Diterapkan di ponsel setelah aplikasi agen diizinkan menyaring panggilan (tombol di aplikasi agen). Panggilan yang ditolak tampil sebagai "diblokir" di log panggilan. Panggilan keluar, termasuk darurat, tidak pernah disentuh.
+      </p>
+      <p>
+        <input id="call-blocked-input" type="tel" placeholder="mis. +62 812 3456 7890" aria-label="Nomor telepon yang diblokir" />
+        <button id="call-block-btn">Blokir</button>
+      </p>
+      <ul id="call-blocked-list"></ul>
+      <fieldset class="segmented">
+        <legend>Mode panggilan masuk</legend>
+        <label><input type="radio" name="call-mode" value="block" /> Blokir nomor di daftar</label>
+        <label><input type="radio" name="call-mode" value="allow" /> Hanya izinkan nomor di daftar</label>
+      </fieldset>
+      <p id="call-mode-hint" class="hint"></p>
+      <p>
+        <input id="call-allowed-input" type="tel" placeholder="mis. +62 812 3456 7890" aria-label="Nomor telepon yang diizinkan" />
+        <button id="call-allow-btn">Izinkan</button>
+      </p>
+      <ul id="call-allowed-list"></ul>
+      <p id="call-allowed-warning" hidden>Belum ada nomor yang diizinkan: semua panggilan masuk ditolak.</p>
+
+      <h2>Aplikasi diblokir</h2>
+      <p>
+        <input id="block-app-input" type="text" placeholder="mis. com.example.app" aria-label="Package aplikasi yang diblokir" />
+        <button id="block-app-add-btn">Blokir</button>
       </p>
       <ul id="blocked-apps-list"></ul>
 
-      <h2>Blocked websites</h2>
+      <h2>Situs web diblokir</h2>
       <p>
-        <input id="block-domain-input" type="text" placeholder="e.g. example.com" />
-        <button id="block-domain-add-btn">Block</button>
+        <input id="block-domain-input" type="text" placeholder="mis. example.com" aria-label="Domain yang diblokir" />
+        <button id="block-domain-add-btn">Blokir</button>
       </p>
       <ul id="blocked-domains-list"></ul>
 
-      <h2>App catalog</h2>
+      <h2>Katalog aplikasi</h2>
       <p>
-        Block a whole app or category. Its domains are added to the phone's blocked list when rules
-        sync. A custom app stays only in this dashboard until you export it.
+        Blokir satu aplikasi atau kategori utuh. Domainnya ditambahkan ke daftar blokir ponsel saat aturan disinkronkan. Aplikasi kustom hanya tersimpan di dasbor ini sampai Anda mengekspornya.
       </p>
+      <input id="catalog-search" type="search" placeholder="Cari aplikasi" aria-label="Cari aplikasi di katalog" />
       <div id="app-category-toggles"></div>
       <ul id="app-catalog-list"></ul>
       <p>
-        <input id="custom-app-id" placeholder="id (e.g. my-app)" />
-        <input id="custom-app-name" placeholder="Name" />
-        <select id="custom-app-category" aria-label="App category"></select>
-        <input id="custom-app-domains" placeholder="example.com, cdn.example.com" size="32" />
-        <button id="custom-app-save-btn">Save app</button>
+        <input id="custom-app-id" placeholder="id (mis. aplikasi-saya)" aria-label="ID aplikasi kustom" />
+        <input id="custom-app-name" placeholder="Nama" aria-label="Nama aplikasi kustom" />
+        <select id="custom-app-category" aria-label="Kategori aplikasi"></select>
+        <input id="custom-app-domains" placeholder="example.com, cdn.example.com" size="32" aria-label="Domain aplikasi kustom" />
+        <button id="custom-app-save-btn">Simpan aplikasi</button>
       </p>
-      <p>
-        <button id="app-catalog-export-btn">Export catalog</button>
-        <button id="app-catalog-import-btn">Import catalog</button>
-      </p>
-      <textarea
-        id="app-catalog-json"
-        rows="5"
-        cols="80"
-        placeholder="Catalog JSON for export or import"
-      ></textarea>
+      <details class="advanced">
+        <summary>JSON lanjutan</summary>
+        <p>
+          <button id="app-catalog-export-btn">Ekspor katalog</button>
+          <button id="app-catalog-import-btn">Impor katalog</button>
+        </p>
+        <textarea id="app-catalog-json" rows="5" cols="80" placeholder="JSON katalog untuk ekspor atau impor" aria-label="JSON katalog"></textarea>
+      </details>
       <p id="app-catalog-status" role="status"></p>
 
-      <h2>Filter lists</h2>
+      <h2>Daftar filter</h2>
       <p>
-        Import a local hosts or AdGuard-style domain list. Only blocking domain rules are kept;
-        unsupported lines are counted in the preview.
+        Impor daftar domain lokal bergaya hosts atau AdGuard. Hanya aturan domain pemblokiran yang disimpan; baris yang tidak didukung dihitung di pratinjau.
       </p>
-      <p>
-        <input id="filter-path" placeholder="/path/to/list.txt" size="40" />
-        <input id="filter-name" placeholder="Name" size="16" />
-        <button id="filter-preview-btn">Preview</button>
-        <button id="filter-apply-btn">Import</button>
-      </p>
+      <div class="row">
+        <input id="filter-path" placeholder="/path/ke/daftar.txt" size="40" aria-label="Path file daftar filter" />
+        <input id="filter-name" placeholder="Nama" size="16" aria-label="Nama daftar filter" />
+        <button id="filter-preview-btn">Pratinjau</button>
+        <button id="filter-apply-btn">Impor</button>
+      </div>
       <p id="filter-status" role="status"></p>
       <p id="rules-size" class="hint"></p>
       <div id="filter-preview"></div>
       <ul id="filter-list"></ul>
 
-      <h2>Keyword alerts</h2>
+      <h2>Jam blokir</h2>
       <p>
-        Get an alert when one of these words or phrases is typed, shown on screen or in an SMS on the
-        child's phone. Matched on the phone: only the word, the app or SMS number and the time come
-        here, never the text. Whole words only; case and accents are ignored. SMS needs the agent's
-        SMS permission.
+        Blokir sebagian besar aplikasi selama jam ini. Aplikasi yang selalu diizinkan tetap berjalan. Waktu memakai jam ponsel anak; rentang yang melewati tengah malam berakhir besoknya.
       </p>
       <p>
-        <input id="keyword-input" type="text" placeholder="e.g. judi online" />
-        <button id="keyword-add-btn">Watch</button>
-      </p>
-      <ul id="keywords-list"></ul>
-      <h3>Recent alerts</h3>
-      <ul id="keyword-alerts-list"></ul>
-
-      <h2>Incoming calls</h2>
-      <p>
-        Reject calls from some numbers, or let only listed numbers ring. Enforced on the phone once
-        the agent app is allowed to screen calls (a button in the agent app). A rejected call shows
-        as "blocked" in the call log. Outgoing calls, emergency calls included, are never touched.
-      </p>
-      <p>
-        <input id="call-blocked-input" type="tel" placeholder="e.g. +62 812 3456 7890" />
-        <button id="call-block-btn">Block</button>
-      </p>
-      <ul id="call-blocked-list"></ul>
-      <p>
-        <label>
-          <input id="call-allowed-only" type="checkbox" />
-          Only these numbers may call (hidden numbers are rejected too)
-        </label>
-      </p>
-      <p>
-        <input id="call-allowed-input" type="tel" placeholder="e.g. +62 812 3456 7890" />
-        <button id="call-allow-btn">Allow</button>
-      </p>
-      <ul id="call-allowed-list"></ul>
-      <p id="call-allowed-warning" hidden>No number is allowed yet: every incoming call is rejected.</p>
-
-      <h2>Downtime</h2>
-      <p>
-        Block most apps during these hours. Always-allowed apps keep working. Times use the
-        child's phone clock; a range that crosses midnight ends the next day.
-      </p>
-      <p>
-        <input id="downtime-start" type="time" />
-        to
-        <input id="downtime-end" type="time" />
-        <label><input id="downtime-active" type="checkbox" checked /> Active</label>
+        <input id="downtime-start" type="time" aria-label="Waktu mulai jam blokir" />
+        sampai
+        <input id="downtime-end" type="time" aria-label="Waktu selesai jam blokir" />
+        <label><input id="downtime-active" type="checkbox" checked /> Aktif</label>
       </p>
       <p id="downtime-days">
-        <label><input type="checkbox" value="mon" checked /> Mon</label>
-        <label><input type="checkbox" value="tue" /> Tue</label>
-        <label><input type="checkbox" value="wed" /> Wed</label>
-        <label><input type="checkbox" value="thu" /> Thu</label>
-        <label><input type="checkbox" value="fri" /> Fri</label>
-        <label><input type="checkbox" value="sat" /> Sat</label>
-        <label><input type="checkbox" value="sun" /> Sun</label>
+        <label><input type="checkbox" value="mon" checked /> Sen</label>
+        <label><input type="checkbox" value="tue" /> Sel</label>
+        <label><input type="checkbox" value="wed" /> Rab</label>
+        <label><input type="checkbox" value="thu" /> Kam</label>
+        <label><input type="checkbox" value="fri" /> Jum</label>
+        <label><input type="checkbox" value="sat" /> Sab</label>
+        <label><input type="checkbox" value="sun" /> Min</label>
       </p>
-      <p><button id="downtime-add-btn">Add downtime</button></p>
+      <p><button id="downtime-add-btn">Tambah jam blokir</button></p>
       <ul id="downtime-list"></ul>
       <p>
-        <input id="always-allowed-input" type="text" placeholder="e.g. com.android.dialer" />
-        <button id="always-allowed-btn">Always allow</button>
+        <input id="always-allowed-input" type="text" placeholder="mis. com.android.dialer" aria-label="Package aplikasi yang selalu diizinkan" />
+        <button id="always-allowed-btn">Selalu izinkan</button>
       </p>
       <ul id="always-allowed-list"></ul>
 
-      <h2>Daily time limits</h2>
+      <h2>Batas waktu harian</h2>
       <p>
-        <input id="time-limit-pkg-input" type="text" placeholder="e.g. com.instagram.android" />
-        <input id="time-limit-min-input" type="number" min="0" max="1440" step="1" placeholder="minutes/day" />
-        <button id="time-limit-add-btn">Set limit</button>
+        <input id="time-limit-pkg-input" type="text" placeholder="mis. com.instagram.android" aria-label="Package aplikasi untuk batas waktu" />
+        <input id="time-limit-min-input" type="number" min="0" max="1440" step="1" placeholder="menit/hari" aria-label="Batas menit harian" />
+        <button id="time-limit-add-btn">Atur batas</button>
       </p>
       <ul id="time-limits-list"></ul>
 
-      <h2>Geofence zones</h2>
-      <p>
-        <input id="zone-name-input" type="text" placeholder="name (e.g. School)" />
-        <input id="zone-lat-input" type="number" step="any" placeholder="latitude" />
-        <input id="zone-lon-input" type="number" step="any" placeholder="longitude" />
-        <input id="zone-radius-input" type="number" min="1" placeholder="radius (m)" />
-        <button id="zone-add-btn">Add zone</button>
-      </p>
+      <h2>Zona lokasi</h2>
+      <div class="row">
+        <input id="zone-name-input" type="text" placeholder="nama (mis. Sekolah)" aria-label="Nama zona" />
+        <input id="zone-lat-input" type="number" step="any" placeholder="mis. -6.2000" aria-label="Lintang zona" />
+        <input id="zone-lon-input" type="number" step="any" placeholder="mis. 106.8167" aria-label="Bujur zona" />
+        <input id="zone-radius-input" type="number" min="1" placeholder="radius (m)" aria-label="Radius zona dalam meter" />
+        <button id="zone-use-last-btn" type="button">Isi dari lokasi terakhir</button>
+        <button id="zone-add-btn">Tambah zona</button>
+      </div>
       <ul id="zones-list"></ul>
 
-      <h2>Geofence events</h2>
+      </details>
+      <details class="group" id="group-activity">
+        <summary>Aktivitas <span class="stamp" data-stamp="activity"></span></summary>
+        <p class="hint">Bagian dengan pemilih perangkat berlaku untuk perangkat itu; sisanya menggabungkan semua perangkat.</p>
+      <h2>Peristiwa zona</h2>
       <ul id="geofence-events-list"></ul>
 
-      <h2>Web history</h2>
-      <p><button id="domain-history-clear">Clear all web history</button></p>
+      <h2>Riwayat web</h2>
+      <p><button id="domain-history-clear">Hapus semua riwayat web</button></p>
       <ul id="domain-history-list"></ul>
 
-      <h2>Backup</h2>
-      <p>
-        <input id="backup-path" placeholder="file path (e.g. ~/pagari-backup.opg)" size="36" aria-label="Backup file path" />
-        <input id="backup-passphrase" type="password" placeholder="backup passphrase" autocomplete="off" aria-label="Backup passphrase" />
-        <button id="backup-export">Export</button>
-        <button id="backup-import">Import</button>
-        <span id="backup-status"></span>
-      </p>
+      <h2>Laporan</h2>
+      <p><select id="report-device" aria-label="Perangkat untuk laporan"></select></p>
+      <h3>Pemakaian aplikasi minggu ini</h3>
+      <ul id="report-usage"></ul>
+      <h3>Pemakaian data hari ini</h3>
+      <ul id="report-data-usage"></ul>
+      <h3>Blokir per kategori</h3>
+      <ul id="report-categories"></ul>
+      <h3>Peringatan</h3>
+      <ul id="report-alerts"></ul>
 
-      <h2>Notifications</h2>
+      <h2>Peta lokasi</h2>
+      <p>
+        <select id="map-device" aria-label="Perangkat"><option value="">Semua perangkat</option></select>
+        <span id="map-permission"></span>
+        <button id="map-clear-history">Hapus riwayat</button>
+      </p>
+      <svg id="location-map" viewBox="0 0 400 260" width="400" height="260" role="img" aria-label="Peta lokasi terakhir anak dan zona aman"></svg>
+      <ul class="map-legend">
+        <li><span class="legend-dot" style="background:#16a34a"></span> Lokasi terakhir</li>
+        <li><span class="legend-dot" style="background:#6b7280"></span> Sampel riwayat</li>
+        <li><span class="legend-dot" style="background:#f59e0b"></span> Tidak tepercaya</li>
+        <li><span class="legend-dot legend-ring"></span> Zona aman</li>
+      </ul>
+      <p id="map-detail" class="hint" role="status">Pilih titik di peta untuk melihat detailnya.</p>
+      <p class="hint">Skema posisi relatif, bukan peta jalan.</p>
+
+      <h2>Log audit</h2>
+      <input id="audit-filter" type="search" placeholder="Saring log audit" aria-label="Saring log audit" />
+      <ul id="audit-log-list"></ul>
+
+      <h2>Notifikasi</h2>
       <ul id="notification-list"></ul>
 
-      <h2>Emergency SMS number</h2>
-      <p>
-        <input id="emergency-contact" type="tel" placeholder="+62 812 3456 7890" />
-        <button id="emergency-contact-save">Save</button>
-      </p>
-      <p class="hint">The child's phone texts this number when an SOS cannot reach this dashboard.</p>
-
-      <h2>Weekly activity</h2>
+      <h2>Aktivitas mingguan</h2>
       <div id="weekly-report"></div>
 
-      <h2>Calls, SMS and contacts</h2>
-      <p>Who and when only. Message text never leaves the phone.</p>
+      <h2>Panggilan, SMS, dan kontak</h2>
+      <p>Hanya siapa dan kapan. Isi pesan tidak pernah meninggalkan ponsel.</p>
       <div id="comms-report"></div>
 
-      <h2>Dashboard passphrase</h2>
-      <p>Asked every time the dashboard opens and after 5 minutes without use.</p>
+      </details>
+      <details class="group" id="group-settings">
+        <summary>Pengaturan <span class="stamp" data-stamp="settings"></span></summary>
+      <h2>Cadangan</h2>
+      <div class="row">
+        <input id="backup-passphrase" type="password" placeholder="frasa sandi cadangan" autocomplete="off" aria-label="Frasa sandi cadangan" />
+        <button id="backup-export">Ekspor</button>
+        <button id="backup-import">Impor</button>
+        <span id="backup-status" role="status"></span>
+      </div>
+
+      <h2>Mode senyap</h2>
+      <p>Menyembunyikan indikator Pagari Saja. Indikator sistem Android tetap terlihat.</p>
+      <p><button id="silent-mode-btn">Nyalakan</button> <span id="silent-mode-status"></span></p>
+
+      <h2>Bukti chat AI</h2>
+      <p>Tangkapan layar hanya disimpan saat kata yang dipantau muncul di aplikasi chat AI, dan hanya dengan persetujuan.</p>
+      <p><button id="chat-evidence-btn">Nyalakan</button> <span id="chat-evidence-status"></span></p>
+
+      <h2>Retensi data</h2>
+      <div class="row">
+        <select id="retention-kind" aria-label="Jenis catatan">
+          <option value="event">Peristiwa</option>
+          <option value="domain">Riwayat situs web</option>
+          <option value="keyword">Kecocokan kata kunci</option>
+          <option value="location">Riwayat lokasi</option>
+          <option value="notification_record">Metadata notifikasi</option>
+          <option value="data_usage_record">Pemakaian data</option>
+        </select>
+        <input id="retention-days" type="number" min="1" max="3650" value="30" aria-label="Hari retensi" />
+        <button id="retention-save">Simpan</button>
+        <button id="retention-prune">Pangkas sekarang</button>
+        <span id="retention-status" role="status"></span>
+      </div>
+      <div class="danger-zone">
+        <h3>Zona bahaya</h3>
+        <p>Menghapus semua data anak tidak bisa dibatalkan.</p>
+        <button id="delete-all-records" class="danger">Hapus semua data anak</button>
+      </div>
+
+      <h2>Nomor SMS darurat</h2>
       <p>
-        <input id="passphrase-current" type="password" autocomplete="current-password" placeholder="current passphrase" aria-label="Current passphrase" />
-        <input id="passphrase-new" type="password" autocomplete="new-password" placeholder="new passphrase" aria-label="New passphrase" />
-        <input id="passphrase-repeat" type="password" autocomplete="new-password" placeholder="repeat new passphrase" aria-label="Repeat the new passphrase" />
-        <button id="passphrase-change-btn">Change</button>
+        <input id="emergency-contact" type="tel" placeholder="+62 812 3456 7890" aria-label="Nomor SMS darurat" />
+        <button id="emergency-contact-save">Simpan</button>
+      </p>
+      <p class="hint">Ponsel anak mengirim SMS ke nomor ini saat SOS tidak bisa menjangkau dasbor.</p>
+
+      <h2>Frasa sandi dasbor</h2>
+      <p>Ditanyakan setiap kali dasbor dibuka dan setelah 5 menit tanpa penggunaan.</p>
+      <p>
+        <input id="passphrase-current" type="password" autocomplete="current-password" placeholder="frasa sandi saat ini" aria-label="Frasa sandi saat ini" />
+        <input id="passphrase-new" type="password" autocomplete="new-password" placeholder="frasa sandi baru" aria-label="Frasa sandi baru" />
+        <input id="passphrase-repeat" type="password" autocomplete="new-password" placeholder="ulangi frasa sandi baru" aria-label="Ulangi frasa sandi baru" />
+        <label><input id="passphrase-reveal" type="checkbox" /> Tampilkan</label>
+        <button id="passphrase-change-btn">Ubah</button>
       </p>
       <p id="passphrase-change-result" role="status"></p>
+      </details>
     </main>
   </body>
 </html>

@@ -842,6 +842,26 @@ internal interface UniffiForeignFutureCompleteVoid : com.sun.jna.Callback {
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 // A JNA Library to expose the extern-C FFI definitions.
 // This is an implementation detail which will be called internally by the public API.
 
@@ -901,12 +921,20 @@ internal interface UniffiLib : Library {
     ): Pointer
     fun uniffi_opg_core_fn_method_policyengine_check_domain(`ptr`: Pointer,`text`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
+    fun uniffi_opg_core_fn_method_policyengine_check_domain_with_list(`ptr`: Pointer,`text`: RustBuffer.ByValue,`listAvailable`: Byte,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
     fun uniffi_opg_core_fn_method_policyengine_clear(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
     fun uniffi_opg_core_fn_method_policyengine_decide_app(`ptr`: Pointer,`package`: RustBuffer.ByValue,`usedMsToday`: Long,`localMinute`: Int,`weekday`: RustBuffer.ByValue,`monotonicMs`: Long,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
+    fun uniffi_opg_core_fn_method_policyengine_decide_app_at(`ptr`: Pointer,`package`: RustBuffer.ByValue,`usedMsToday`: Long,`localMinute`: Int,`weekday`: RustBuffer.ByValue,`monotonicMs`: Long,`nowMs`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
     fun uniffi_opg_core_fn_method_policyengine_find_keywords(`ptr`: Pointer,`text`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
+    fun uniffi_opg_core_fn_method_policyengine_grant_exception(`ptr`: Pointer,`package`: RustBuffer.ByValue,`nowMs`: Long,`durationMs`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    ): Unit
+    fun uniffi_opg_core_fn_method_policyengine_has_exception(`ptr`: Pointer,`package`: RustBuffer.ByValue,`nowMs`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    ): Byte
     fun uniffi_opg_core_fn_method_policyengine_number_blocked(`ptr`: Pointer,`number`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): Byte
     fun uniffi_opg_core_fn_method_policyengine_replace_rules_json(`ptr`: Pointer,`json`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
@@ -915,6 +943,8 @@ internal interface UniffiLib : Library {
     ): RustBuffer.ByValue
     fun uniffi_opg_core_fn_method_policyengine_should_reject_call(`ptr`: Pointer,`number`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
+    fun uniffi_opg_core_fn_method_policyengine_warning_due(`ptr`: Pointer,`package`: RustBuffer.ByValue,`usedMsToday`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    ): Byte
     fun uniffi_opg_core_fn_clone_storage(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
     ): Pointer
     fun uniffi_opg_core_fn_free_storage(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
@@ -969,7 +999,15 @@ internal interface UniffiLib : Library {
     ): RustBuffer.ByValue
     fun uniffi_opg_core_fn_method_visitqueue_visits(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
+    fun uniffi_opg_core_fn_func_aggregate_categories(`reasons`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_opg_core_fn_func_bypass_code(`kind`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_opg_core_fn_func_category_of(`reason`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
     fun uniffi_opg_core_fn_func_classify_image_scores(`scores`: RustBuffer.ByValue,`thresholds`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_opg_core_fn_func_detect_bypass(`signals`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     fun uniffi_opg_core_fn_func_dns_nxdomain(`packet`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
@@ -1000,6 +1038,8 @@ internal interface UniffiLib : Library {
     fun uniffi_opg_core_fn_func_validate_downtime(`schedules`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
     fun uniffi_opg_core_fn_func_validate_zone(`zone`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): Unit
+    fun uniffi_opg_core_fn_func_verify_signature(`publicKey`: RustBuffer.ByValue,`message`: RustBuffer.ByValue,`signature`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
     fun ffi_opg_core_rustbuffer_alloc(`size`: Long,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
@@ -1113,7 +1153,15 @@ internal interface UniffiLib : Library {
     ): Unit
     fun ffi_opg_core_rust_future_complete_void(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
+    fun uniffi_opg_core_checksum_func_aggregate_categories(
+    ): Short
+    fun uniffi_opg_core_checksum_func_bypass_code(
+    ): Short
+    fun uniffi_opg_core_checksum_func_category_of(
+    ): Short
     fun uniffi_opg_core_checksum_func_classify_image_scores(
+    ): Short
+    fun uniffi_opg_core_checksum_func_detect_bypass(
     ): Short
     fun uniffi_opg_core_checksum_func_dns_nxdomain(
     ): Short
@@ -1145,6 +1193,8 @@ internal interface UniffiLib : Library {
     ): Short
     fun uniffi_opg_core_checksum_func_validate_zone(
     ): Short
+    fun uniffi_opg_core_checksum_func_verify_signature(
+    ): Short
     fun uniffi_opg_core_checksum_method_geofenceevaluator_evaluate(
     ): Short
     fun uniffi_opg_core_checksum_method_geofenceevaluator_load_state_json(
@@ -1167,11 +1217,19 @@ internal interface UniffiLib : Library {
     ): Short
     fun uniffi_opg_core_checksum_method_policyengine_check_domain(
     ): Short
+    fun uniffi_opg_core_checksum_method_policyengine_check_domain_with_list(
+    ): Short
     fun uniffi_opg_core_checksum_method_policyengine_clear(
     ): Short
     fun uniffi_opg_core_checksum_method_policyengine_decide_app(
     ): Short
+    fun uniffi_opg_core_checksum_method_policyengine_decide_app_at(
+    ): Short
     fun uniffi_opg_core_checksum_method_policyengine_find_keywords(
+    ): Short
+    fun uniffi_opg_core_checksum_method_policyengine_grant_exception(
+    ): Short
+    fun uniffi_opg_core_checksum_method_policyengine_has_exception(
     ): Short
     fun uniffi_opg_core_checksum_method_policyengine_number_blocked(
     ): Short
@@ -1180,6 +1238,8 @@ internal interface UniffiLib : Library {
     fun uniffi_opg_core_checksum_method_policyengine_rules(
     ): Short
     fun uniffi_opg_core_checksum_method_policyengine_should_reject_call(
+    ): Short
+    fun uniffi_opg_core_checksum_method_policyengine_warning_due(
     ): Short
     fun uniffi_opg_core_checksum_method_storage_append(
     ): Short
@@ -1250,7 +1310,19 @@ private fun uniffiCheckContractApiVersion(lib: UniffiLib) {
 
 @Suppress("UNUSED_PARAMETER")
 private fun uniffiCheckApiChecksums(lib: UniffiLib) {
+    if (lib.uniffi_opg_core_checksum_func_aggregate_categories() != 13595.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_opg_core_checksum_func_bypass_code() != 19801.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_opg_core_checksum_func_category_of() != 49833.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if (lib.uniffi_opg_core_checksum_func_classify_image_scores() != 61401.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_opg_core_checksum_func_detect_bypass() != 10827.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_opg_core_checksum_func_dns_nxdomain() != 5791.toShort()) {
@@ -1298,6 +1370,9 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
     if (lib.uniffi_opg_core_checksum_func_validate_zone() != 51510.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if (lib.uniffi_opg_core_checksum_func_verify_signature() != 5495.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if (lib.uniffi_opg_core_checksum_method_geofenceevaluator_evaluate() != 3983.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
@@ -1331,13 +1406,25 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
     if (lib.uniffi_opg_core_checksum_method_policyengine_check_domain() != 42468.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if (lib.uniffi_opg_core_checksum_method_policyengine_check_domain_with_list() != 27616.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if (lib.uniffi_opg_core_checksum_method_policyengine_clear() != 40738.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_opg_core_checksum_method_policyengine_decide_app() != 56626.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if (lib.uniffi_opg_core_checksum_method_policyengine_decide_app_at() != 19106.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if (lib.uniffi_opg_core_checksum_method_policyengine_find_keywords() != 31462.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_opg_core_checksum_method_policyengine_grant_exception() != 45201.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_opg_core_checksum_method_policyengine_has_exception() != 19384.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_opg_core_checksum_method_policyengine_number_blocked() != 61289.toShort()) {
@@ -1350,6 +1437,9 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_opg_core_checksum_method_policyengine_should_reject_call() != 46255.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_opg_core_checksum_method_policyengine_warning_due() != 29645.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_opg_core_checksum_method_storage_append() != 4150.toShort()) {
@@ -2504,6 +2594,14 @@ public interface PolicyEngineInterface {
     fun `checkDomain`(`text`: kotlin.String): DomainDecision
     
     /**
+     * Keputusan domain dengan keberadaan daftar filter diketahui.
+     *
+     * Tanpa daftar sama sekali, semua akses diblokir kecuali domain yang
+     * selalu diizinkan orang tua (FR-015, gagal tertutup).
+     */
+    fun `checkDomainWithList`(`text`: kotlin.String, `listAvailable`: kotlin.Boolean): DomainDecision
+    
+    /**
      * Kosongkan aturan dan latch.
      */
     fun `clear`()
@@ -2514,9 +2612,24 @@ public interface PolicyEngineInterface {
     fun `decideApp`(`package`: kotlin.String, `usedMsToday`: kotlin.ULong, `localMinute`: kotlin.UInt, `weekday`: Weekday, `monotonicMs`: kotlin.ULong): AppDecision
     
     /**
+     * Keputusan dengan waktu dinding, sehingga pengecualian sementara berlaku.
+     */
+    fun `decideAppAt`(`package`: kotlin.String, `usedMsToday`: kotlin.ULong, `localMinute`: kotlin.UInt, `weekday`: Weekday, `monotonicMs`: kotlin.ULong, `nowMs`: kotlin.ULong): AppDecision
+    
+    /**
      * Kata kunci asli yang cocok dengan teks, tanpa duplikat.
      */
     fun `findKeywords`(`text`: kotlin.String): List<kotlin.String>
+    
+    /**
+     * Beri pengecualian sementara untuk satu paket.
+     */
+    fun `grantException`(`package`: kotlin.String, `nowMs`: kotlin.ULong, `durationMs`: kotlin.ULong)
+    
+    /**
+     * true jika ada pengecualian aktif.
+     */
+    fun `hasException`(`package`: kotlin.String, `nowMs`: kotlin.ULong): kotlin.Boolean
     
     /**
      * Nomor ada di daftar blokir panggilan; dipakai juga untuk menandai SMS.
@@ -2537,6 +2650,11 @@ public interface PolicyEngineInterface {
      * Keputusan untuk satu nomor panggilan masuk.
      */
     fun `shouldRejectCall`(`number`: kotlin.String?): CallDecision
+    
+    /**
+     * Peringatan 5 menit sebelum batas harian habis.
+     */
+    fun `warningDue`(`package`: kotlin.String, `usedMsToday`: kotlin.ULong): kotlin.Boolean
     
     companion object
 }
@@ -2649,6 +2767,24 @@ open class PolicyEngine: Disposable, AutoCloseable, PolicyEngineInterface {
 
     
     /**
+     * Keputusan domain dengan keberadaan daftar filter diketahui.
+     *
+     * Tanpa daftar sama sekali, semua akses diblokir kecuali domain yang
+     * selalu diizinkan orang tua (FR-015, gagal tertutup).
+     */override fun `checkDomainWithList`(`text`: kotlin.String, `listAvailable`: kotlin.Boolean): DomainDecision {
+            return FfiConverterTypeDomainDecision.lift(
+    callWithPointer {
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_opg_core_fn_method_policyengine_check_domain_with_list(
+        it, FfiConverterString.lower(`text`),FfiConverterBoolean.lower(`listAvailable`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
      * Kosongkan aturan dan latch.
      */override fun `clear`()
         = 
@@ -2678,6 +2814,21 @@ open class PolicyEngine: Disposable, AutoCloseable, PolicyEngineInterface {
 
     
     /**
+     * Keputusan dengan waktu dinding, sehingga pengecualian sementara berlaku.
+     */override fun `decideAppAt`(`package`: kotlin.String, `usedMsToday`: kotlin.ULong, `localMinute`: kotlin.UInt, `weekday`: Weekday, `monotonicMs`: kotlin.ULong, `nowMs`: kotlin.ULong): AppDecision {
+            return FfiConverterTypeAppDecision.lift(
+    callWithPointer {
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_opg_core_fn_method_policyengine_decide_app_at(
+        it, FfiConverterString.lower(`package`),FfiConverterULong.lower(`usedMsToday`),FfiConverterUInt.lower(`localMinute`),FfiConverterTypeWeekday.lower(`weekday`),FfiConverterULong.lower(`monotonicMs`),FfiConverterULong.lower(`nowMs`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
      * Kata kunci asli yang cocok dengan teks, tanpa duplikat.
      */override fun `findKeywords`(`text`: kotlin.String): List<kotlin.String> {
             return FfiConverterSequenceString.lift(
@@ -2685,6 +2836,36 @@ open class PolicyEngine: Disposable, AutoCloseable, PolicyEngineInterface {
     uniffiRustCall() { _status ->
     UniffiLib.INSTANCE.uniffi_opg_core_fn_method_policyengine_find_keywords(
         it, FfiConverterString.lower(`text`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * Beri pengecualian sementara untuk satu paket.
+     */
+    @Throws(PolicyException::class)override fun `grantException`(`package`: kotlin.String, `nowMs`: kotlin.ULong, `durationMs`: kotlin.ULong)
+        = 
+    callWithPointer {
+    uniffiRustCallWithError(PolicyException) { _status ->
+    UniffiLib.INSTANCE.uniffi_opg_core_fn_method_policyengine_grant_exception(
+        it, FfiConverterString.lower(`package`),FfiConverterULong.lower(`nowMs`),FfiConverterULong.lower(`durationMs`),_status)
+}
+    }
+    
+    
+
+    
+    /**
+     * true jika ada pengecualian aktif.
+     */override fun `hasException`(`package`: kotlin.String, `nowMs`: kotlin.ULong): kotlin.Boolean {
+            return FfiConverterBoolean.lift(
+    callWithPointer {
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_opg_core_fn_method_policyengine_has_exception(
+        it, FfiConverterString.lower(`package`),FfiConverterULong.lower(`nowMs`),_status)
 }
     }
     )
@@ -2745,6 +2926,21 @@ open class PolicyEngine: Disposable, AutoCloseable, PolicyEngineInterface {
     uniffiRustCall() { _status ->
     UniffiLib.INSTANCE.uniffi_opg_core_fn_method_policyengine_should_reject_call(
         it, FfiConverterOptionalString.lower(`number`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * Peringatan 5 menit sebelum batas harian habis.
+     */override fun `warningDue`(`package`: kotlin.String, `usedMsToday`: kotlin.ULong): kotlin.Boolean {
+            return FfiConverterBoolean.lift(
+    callWithPointer {
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_opg_core_fn_method_policyengine_warning_due(
+        it, FfiConverterString.lower(`package`),FfiConverterULong.lower(`usedMsToday`),_status)
 }
     }
     )
@@ -3672,6 +3868,56 @@ public object FfiConverterTypeAppDecision: FfiConverterRustBuffer<AppDecision> {
 
 
 /**
+ * Sinyal mentah dari platform. Isian teks kosong berarti tidak ada.
+ */
+data class BypassSignals (
+    var `vpnActive`: kotlin.Boolean, 
+    var `privateDns`: kotlin.Boolean, 
+    var `proxyConfigured`: kotlin.Boolean, 
+    /**
+     * Paket browser yang bisa membuka web tetapi tidak diizinkan orang tua.
+     */
+    var `alternateBrowsers`: List<kotlin.String>, 
+    var `protectionDisabled`: kotlin.Boolean
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeBypassSignals: FfiConverterRustBuffer<BypassSignals> {
+    override fun read(buf: ByteBuffer): BypassSignals {
+        return BypassSignals(
+            FfiConverterBoolean.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterSequenceString.read(buf),
+            FfiConverterBoolean.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: BypassSignals) = (
+            FfiConverterBoolean.allocationSize(value.`vpnActive`) +
+            FfiConverterBoolean.allocationSize(value.`privateDns`) +
+            FfiConverterBoolean.allocationSize(value.`proxyConfigured`) +
+            FfiConverterSequenceString.allocationSize(value.`alternateBrowsers`) +
+            FfiConverterBoolean.allocationSize(value.`protectionDisabled`)
+    )
+
+    override fun write(value: BypassSignals, buf: ByteBuffer) {
+            FfiConverterBoolean.write(value.`vpnActive`, buf)
+            FfiConverterBoolean.write(value.`privateDns`, buf)
+            FfiConverterBoolean.write(value.`proxyConfigured`, buf)
+            FfiConverterSequenceString.write(value.`alternateBrowsers`, buf)
+            FfiConverterBoolean.write(value.`protectionDisabled`, buf)
+    }
+}
+
+
+
+/**
  * Keputusan untuk satu nomor panggilan masuk.
  */
 data class CallDecision (
@@ -3763,7 +4009,11 @@ data class Capabilities (
     /**
      * Per-app notification counts and mute state; never the content.
      */
-    var `notifications`: kotlin.Boolean
+    var `notifications`: kotlin.Boolean, 
+    /**
+     * Per-app mobile and Wi-Fi bytes, never traffic content.
+     */
+    var `dataUsage`: kotlin.Boolean
 ) {
     
     companion object
@@ -3781,6 +4031,7 @@ public object FfiConverterTypeCapabilities: FfiConverterRustBuffer<Capabilities>
             FfiConverterBoolean.read(buf),
             FfiConverterBoolean.read(buf),
             FfiConverterBoolean.read(buf),
+            FfiConverterBoolean.read(buf),
         )
     }
 
@@ -3790,7 +4041,8 @@ public object FfiConverterTypeCapabilities: FfiConverterRustBuffer<Capabilities>
             FfiConverterBoolean.allocationSize(value.`keywords`) +
             FfiConverterBoolean.allocationSize(value.`web`) +
             FfiConverterBoolean.allocationSize(value.`webHistory`) +
-            FfiConverterBoolean.allocationSize(value.`notifications`)
+            FfiConverterBoolean.allocationSize(value.`notifications`) +
+            FfiConverterBoolean.allocationSize(value.`dataUsage`)
     )
 
     override fun write(value: Capabilities, buf: ByteBuffer) {
@@ -3800,6 +4052,42 @@ public object FfiConverterTypeCapabilities: FfiConverterRustBuffer<Capabilities>
             FfiConverterBoolean.write(value.`web`, buf)
             FfiConverterBoolean.write(value.`webHistory`, buf)
             FfiConverterBoolean.write(value.`notifications`, buf)
+            FfiConverterBoolean.write(value.`dataUsage`, buf)
+    }
+}
+
+
+
+/**
+ * Jumlah kejadian per kategori. Tidak ada field URL, domain, atau isi.
+ */
+data class CategoryCount (
+    var `category`: kotlin.String, 
+    var `count`: kotlin.UInt
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeCategoryCount: FfiConverterRustBuffer<CategoryCount> {
+    override fun read(buf: ByteBuffer): CategoryCount {
+        return CategoryCount(
+            FfiConverterString.read(buf),
+            FfiConverterUInt.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: CategoryCount) = (
+            FfiConverterString.allocationSize(value.`category`) +
+            FfiConverterUInt.allocationSize(value.`count`)
+    )
+
+    override fun write(value: CategoryCount, buf: ByteBuffer) {
+            FfiConverterString.write(value.`category`, buf)
+            FfiConverterUInt.write(value.`count`, buf)
     }
 }
 
@@ -4050,7 +4338,23 @@ data class FamilyRules (
     var `callRules`: CallRules, 
     var `capabilities`: Capabilities, 
     var `downtime`: List<DowntimeSchedule>, 
-    var `alwaysAllowed`: List<kotlin.String>
+    var `alwaysAllowed`: List<kotlin.String>, 
+    /**
+     * Pengecualian sementara dari orang tua. Aditif: klien lama mengabaikannya.
+     */
+    var `appExceptions`: List<TemporaryException>, 
+    /**
+     * Mode senyap dengan consent wali tercatat. Indikator OS tetap tampil.
+     */
+    var `silentMode`: kotlin.Boolean, 
+    /**
+     * Consent bukti tangkapan layar obrolan AI. Aditif.
+     */
+    var `chatEvidenceConsent`: kotlin.Boolean, 
+    /**
+     * Hapus bukti obrolan yang lebih lama dari waktu ini. Idempoten.
+     */
+    var `chatEvidenceWipeBeforeMs`: kotlin.ULong
 ) {
     
     companion object
@@ -4070,6 +4374,10 @@ public object FfiConverterTypeFamilyRules: FfiConverterRustBuffer<FamilyRules> {
             FfiConverterTypeCapabilities.read(buf),
             FfiConverterSequenceTypeDowntimeSchedule.read(buf),
             FfiConverterSequenceString.read(buf),
+            FfiConverterSequenceTypeTemporaryException.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterULong.read(buf),
         )
     }
 
@@ -4081,7 +4389,11 @@ public object FfiConverterTypeFamilyRules: FfiConverterRustBuffer<FamilyRules> {
             FfiConverterTypeCallRules.allocationSize(value.`callRules`) +
             FfiConverterTypeCapabilities.allocationSize(value.`capabilities`) +
             FfiConverterSequenceTypeDowntimeSchedule.allocationSize(value.`downtime`) +
-            FfiConverterSequenceString.allocationSize(value.`alwaysAllowed`)
+            FfiConverterSequenceString.allocationSize(value.`alwaysAllowed`) +
+            FfiConverterSequenceTypeTemporaryException.allocationSize(value.`appExceptions`) +
+            FfiConverterBoolean.allocationSize(value.`silentMode`) +
+            FfiConverterBoolean.allocationSize(value.`chatEvidenceConsent`) +
+            FfiConverterULong.allocationSize(value.`chatEvidenceWipeBeforeMs`)
     )
 
     override fun write(value: FamilyRules, buf: ByteBuffer) {
@@ -4093,6 +4405,10 @@ public object FfiConverterTypeFamilyRules: FfiConverterRustBuffer<FamilyRules> {
             FfiConverterTypeCapabilities.write(value.`capabilities`, buf)
             FfiConverterSequenceTypeDowntimeSchedule.write(value.`downtime`, buf)
             FfiConverterSequenceString.write(value.`alwaysAllowed`, buf)
+            FfiConverterSequenceTypeTemporaryException.write(value.`appExceptions`, buf)
+            FfiConverterBoolean.write(value.`silentMode`, buf)
+            FfiConverterBoolean.write(value.`chatEvidenceConsent`, buf)
+            FfiConverterULong.write(value.`chatEvidenceWipeBeforeMs`, buf)
     }
 }
 
@@ -4862,6 +5178,42 @@ public object FfiConverterTypeSamplingPolicy: FfiConverterRustBuffer<SamplingPol
 
 
 
+data class TemporaryException (
+    var `package`: kotlin.String, 
+    var `grantedAtMs`: kotlin.ULong, 
+    var `expiresAtMs`: kotlin.ULong
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeTemporaryException: FfiConverterRustBuffer<TemporaryException> {
+    override fun read(buf: ByteBuffer): TemporaryException {
+        return TemporaryException(
+            FfiConverterString.read(buf),
+            FfiConverterULong.read(buf),
+            FfiConverterULong.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: TemporaryException) = (
+            FfiConverterString.allocationSize(value.`package`) +
+            FfiConverterULong.allocationSize(value.`grantedAtMs`) +
+            FfiConverterULong.allocationSize(value.`expiresAtMs`)
+    )
+
+    override fun write(value: TemporaryException, buf: ByteBuffer) {
+            FfiConverterString.write(value.`package`, buf)
+            FfiConverterULong.write(value.`grantedAtMs`, buf)
+            FfiConverterULong.write(value.`expiresAtMs`, buf)
+    }
+}
+
+
+
 /**
  * Satu agregat kunjungan domain dari perangkat anak.
  */
@@ -4978,6 +5330,42 @@ public object FfiConverterTypeAppAction: FfiConverterRustBuffer<AppAction> {
 
 
 /**
+ * Satu jenis upaya bypass yang terdeteksi.
+ */
+
+enum class BypassKind {
+    
+    VPN,
+    PRIVATE_DNS,
+    PROXY,
+    ALTERNATE_BROWSER,
+    PROTECTION_DISABLED;
+    companion object
+}
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeBypassKind: FfiConverterRustBuffer<BypassKind> {
+    override fun read(buf: ByteBuffer) = try {
+        BypassKind.values()[buf.getInt() - 1]
+    } catch (e: IndexOutOfBoundsException) {
+        throw RuntimeException("invalid enum value, something is very wrong!!", e)
+    }
+
+    override fun allocationSize(value: BypassKind) = 4UL
+
+    override fun write(value: BypassKind, buf: ByteBuffer) {
+        buf.putInt(value.ordinal + 1)
+    }
+}
+
+
+
+
+
+/**
  * Alasan keputusan panggilan masuk.
  */
 
@@ -5046,6 +5434,12 @@ sealed class CryptoException: kotlin.Exception() {
             get() = ""
     }
     
+    class BadSignature(
+        ) : CryptoException() {
+        override val message
+            get() = ""
+    }
+    
 
     companion object ErrorHandler : UniffiRustCallStatusErrorHandler<CryptoException> {
         override fun lift(error_buf: RustBuffer.ByValue): CryptoException = FfiConverterTypeCryptoError.lift(error_buf)
@@ -5067,6 +5461,7 @@ public object FfiConverterTypeCryptoError : FfiConverterRustBuffer<CryptoExcepti
             3 -> CryptoException.BadPublicKey()
             4 -> CryptoException.Encrypt()
             5 -> CryptoException.Decrypt()
+            6 -> CryptoException.BadSignature()
             else -> throw RuntimeException("invalid error enum value, something is very wrong!!")
         }
     }
@@ -5093,6 +5488,10 @@ public object FfiConverterTypeCryptoError : FfiConverterRustBuffer<CryptoExcepti
                 // Add the size for the Int that specifies the variant plus the size needed for all fields
                 4UL
             )
+            is CryptoException.BadSignature -> (
+                // Add the size for the Int that specifies the variant plus the size needed for all fields
+                4UL
+            )
         }
     }
 
@@ -5116,6 +5515,10 @@ public object FfiConverterTypeCryptoError : FfiConverterRustBuffer<CryptoExcepti
             }
             is CryptoException.Decrypt -> {
                 buf.putInt(5)
+                Unit
+            }
+            is CryptoException.BadSignature -> {
+                buf.putInt(6)
                 Unit
             }
         }.let { /* this makes the `when` an expression, which ensures it is exhaustive */ }
@@ -5465,6 +5868,12 @@ sealed class PolicyException: kotlin.Exception() {
             get() = ""
     }
     
+    class InvalidException(
+        ) : PolicyException() {
+        override val message
+            get() = ""
+    }
+    
 
     companion object ErrorHandler : UniffiRustCallStatusErrorHandler<PolicyException> {
         override fun lift(error_buf: RustBuffer.ByValue): PolicyException = FfiConverterTypePolicyError.lift(error_buf)
@@ -5485,6 +5894,7 @@ public object FfiConverterTypePolicyError : FfiConverterRustBuffer<PolicyExcepti
             2 -> PolicyException.InvalidShape()
             3 -> PolicyException.InvalidValue()
             4 -> PolicyException.InvalidSchedule()
+            5 -> PolicyException.InvalidException()
             else -> throw RuntimeException("invalid error enum value, something is very wrong!!")
         }
     }
@@ -5504,6 +5914,10 @@ public object FfiConverterTypePolicyError : FfiConverterRustBuffer<PolicyExcepti
                 4UL
             )
             is PolicyException.InvalidSchedule -> (
+                // Add the size for the Int that specifies the variant plus the size needed for all fields
+                4UL
+            )
+            is PolicyException.InvalidException -> (
                 // Add the size for the Int that specifies the variant plus the size needed for all fields
                 4UL
             )
@@ -5528,6 +5942,10 @@ public object FfiConverterTypePolicyError : FfiConverterRustBuffer<PolicyExcepti
                 buf.putInt(4)
                 Unit
             }
+            is PolicyException.InvalidException -> {
+                buf.putInt(5)
+                Unit
+            }
         }.let { /* this makes the `when` an expression, which ensures it is exhaustive */ }
     }
 
@@ -5536,7 +5954,7 @@ public object FfiConverterTypePolicyError : FfiConverterRustBuffer<PolicyExcepti
 
 
 /**
- * The six kinds of data the store keeps. Never message text or media.
+ * The kinds of data the store keeps. Never message text or media.
  */
 
 enum class RecordKind {
@@ -5546,7 +5964,31 @@ enum class RecordKind {
     LOCATION,
     DOMAIN,
     KEYWORD,
-    ENFORCEMENT_FAILURE;
+    ENFORCEMENT_FAILURE,
+    PARENT_DEVICE,
+    CHILD_DEVICE,
+    PAIRING,
+    PROTECTION_PROFILE,
+    POLICY_RULE,
+    FILTER_LIST,
+    APP_POLICY,
+    USAGE_RECORD,
+    BLOCKED_EVENT,
+    ALERT,
+    LOCATION_SNAPSHOT,
+    GEOFENCE,
+    SOS_EVENT,
+    NOTIFICATION_RECORD,
+    COMMUNICATION_RECORD,
+    REMOTE_SESSION,
+    CONSENT_RECORD,
+    RECOVERY_CODE,
+    DATA_USAGE_RECORD,
+    LOCATION_HISTORY,
+    KEYWORD_RULE,
+    KEYWORD_MATCH,
+    CHAT_EVIDENCE,
+    CALL_BLOCK_RULE;
     companion object
 }
 
@@ -6066,6 +6508,34 @@ public object FfiConverterSequenceString: FfiConverterRustBuffer<List<kotlin.Str
 /**
  * @suppress
  */
+public object FfiConverterSequenceTypeCategoryCount: FfiConverterRustBuffer<List<CategoryCount>> {
+    override fun read(buf: ByteBuffer): List<CategoryCount> {
+        val len = buf.getInt()
+        return List<CategoryCount>(len) {
+            FfiConverterTypeCategoryCount.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<CategoryCount>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeCategoryCount.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<CategoryCount>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeCategoryCount.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
 public object FfiConverterSequenceTypeDetectionEvent: FfiConverterRustBuffer<List<DetectionEvent>> {
     override fun read(buf: ByteBuffer): List<DetectionEvent> {
         val len = buf.getInt()
@@ -6290,6 +6760,34 @@ public object FfiConverterSequenceTypeReportCount: FfiConverterRustBuffer<List<R
 /**
  * @suppress
  */
+public object FfiConverterSequenceTypeTemporaryException: FfiConverterRustBuffer<List<TemporaryException>> {
+    override fun read(buf: ByteBuffer): List<TemporaryException> {
+        val len = buf.getInt()
+        return List<TemporaryException>(len) {
+            FfiConverterTypeTemporaryException.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<TemporaryException>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeTemporaryException.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<TemporaryException>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeTemporaryException.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
 public object FfiConverterSequenceTypeWebVisit: FfiConverterRustBuffer<List<WebVisit>> {
     override fun read(buf: ByteBuffer): List<WebVisit> {
         val len = buf.getInt()
@@ -6336,6 +6834,34 @@ public object FfiConverterSequenceTypeZone: FfiConverterRustBuffer<List<Zone>> {
         buf.putInt(value.size)
         value.iterator().forEach {
             FfiConverterTypeZone.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeBypassKind: FfiConverterRustBuffer<List<BypassKind>> {
+    override fun read(buf: ByteBuffer): List<BypassKind> {
+        val len = buf.getInt()
+        return List<BypassKind>(len) {
+            FfiConverterTypeBypassKind.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<BypassKind>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeBypassKind.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<BypassKind>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeBypassKind.write(it, buf)
         }
     }
 }
@@ -6407,6 +6933,48 @@ public object FfiConverterMapStringUInt: FfiConverterRustBuffer<Map<kotlin.Strin
     }
 }
         /**
+         * Agregasi alasan blokir per kategori, urut nama.
+         *
+         * Pemanggil menyerahkan kategori, bukan URL. Alasan yang tidak lolos
+         * [`category_of`] dibuang dan tidak pernah disimpan.
+         */ fun `aggregateCategories`(`reasons`: List<kotlin.String>): List<CategoryCount> {
+            return FfiConverterSequenceTypeCategoryCount.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_opg_core_fn_func_aggregate_categories(
+        FfiConverterSequenceString.lower(`reasons`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * Kode stabil satu jenis bypass, untuk laporan dan dashboard.
+         */ fun `bypassCode`(`kind`: BypassKind): kotlin.String {
+            return FfiConverterString.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_opg_core_fn_func_bypass_code(
+        FfiConverterTypeBypassKind.lower(`kind`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * Kategori aman dari satu alasan blokir.
+         *
+         * Hanya huruf kecil, angka, `-`, dan `_` yang diterima. Teks lain (URL, path,
+         * query, isi pesan) ditolak, sehingga laporan tidak pernah membawa URL.
+         */ fun `categoryOf`(`reason`: kotlin.String): kotlin.String? {
+            return FfiConverterOptionalString.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_opg_core_fn_func_category_of(
+        FfiConverterString.lower(`reason`),_status)
+}
+    )
+    }
+    
+
+        /**
          * Versi UniFFI dari [`classify_images`]: nilai dimiliki pemanggil Kotlin/Swift.
          */
     @Throws(DetectException::class) fun `classifyImageScores`(`scores`: ImageScores, `thresholds`: DetectThresholds): List<ImageFinding> {
@@ -6414,6 +6982,21 @@ public object FfiConverterMapStringUInt: FfiConverterRustBuffer<Map<kotlin.Strin
     uniffiRustCallWithError(DetectException) { _status ->
     UniffiLib.INSTANCE.uniffi_opg_core_fn_func_classify_image_scores(
         FfiConverterTypeImageScores.lower(`scores`),FfiConverterTypeDetectThresholds.lower(`thresholds`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * Jenis bypass yang aktif, urut tetap dan tanpa duplikat.
+         *
+         * Urutan tetap membuat laporan stabil antar push, sehingga dashboard bisa
+         * membandingkan snapshot tanpa melihat perubahan palsu.
+         */ fun `detectBypass`(`signals`: BypassSignals): List<BypassKind> {
+            return FfiConverterSequenceTypeBypassKind.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_opg_core_fn_func_detect_bypass(
+        FfiConverterTypeBypassSignals.lower(`signals`),_status)
 }
     )
     }
@@ -6598,6 +7181,19 @@ public object FfiConverterMapStringUInt: FfiConverterRustBuffer<Map<kotlin.Strin
     uniffiRustCallWithError(LocationException) { _status ->
     UniffiLib.INSTANCE.uniffi_opg_core_fn_func_validate_zone(
         FfiConverterTypeZone.lower(`zone`),_status)
+}
+    
+    
+
+        /**
+         * Verifikasi tanda tangan Ed25519 atas `message` dengan `public_key` (32 byte).
+         * Gagal tertutup: kunci atau tanda tangan yang salah bentuk ditolak.
+         */
+    @Throws(CryptoException::class) fun `verifySignature`(`publicKey`: kotlin.ByteArray, `message`: kotlin.ByteArray, `signature`: kotlin.ByteArray)
+        = 
+    uniffiRustCallWithError(CryptoException) { _status ->
+    UniffiLib.INSTANCE.uniffi_opg_core_fn_func_verify_signature(
+        FfiConverterByteArray.lower(`publicKey`),FfiConverterByteArray.lower(`message`),FfiConverterByteArray.lower(`signature`),_status)
 }
     
     

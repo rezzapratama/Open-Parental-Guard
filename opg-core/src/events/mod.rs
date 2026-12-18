@@ -4,6 +4,9 @@
 //! Shim Android hanya menghitung notifikasi per paket dan menandai nomor
 //! terblokir; tidak pernah membaca isi.
 
+pub mod audit;
+pub mod content;
+
 use crate::policy::matcher::same_number;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -44,6 +47,8 @@ pub enum EventsError {
     InvalidKind,
     #[error("nomor tidak valid")]
     InvalidAddress,
+    #[error("permintaan isi pesan tidak valid")]
+    InvalidRequest,
 }
 
 /// Nama paket Android yang wajar: 1..=128 karakter, tanpa spasi atau kontrol.
@@ -203,6 +208,58 @@ impl Default for NotificationQueue {
     }
 }
 
+/// Panjang maksimum nama kategori yang disimpan.
+pub const MAX_CATEGORY_LEN: usize = 64;
+
+/// Jumlah kejadian per kategori. Tidak ada field URL, domain, atau isi.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct CategoryCount {
+    pub category: String,
+    pub count: u32,
+}
+
+/// Kategori aman dari satu alasan blokir.
+///
+/// Hanya huruf kecil, angka, `-`, dan `_` yang diterima. Teks lain (URL, path,
+/// query, isi pesan) ditolak, sehingga laporan tidak pernah membawa URL.
+#[uniffi::export]
+pub fn category_of(reason: &str) -> Option<String> {
+    let reason = reason.trim().to_lowercase();
+    let category: String = reason
+        .chars()
+        .map(|c| if c == ' ' { '_' } else { c })
+        .collect();
+    if category.is_empty() || category.len() > MAX_CATEGORY_LEN {
+        return None;
+    }
+    if !category
+        .chars()
+        .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
+    {
+        return None;
+    }
+    Some(category)
+}
+
+/// Agregasi alasan blokir per kategori, urut nama.
+///
+/// Pemanggil menyerahkan kategori, bukan URL. Alasan yang tidak lolos
+/// [`category_of`] dibuang dan tidak pernah disimpan.
+#[uniffi::export]
+pub fn aggregate_categories(reasons: Vec<String>) -> Vec<CategoryCount> {
+    let mut counts: BTreeMap<String, u32> = BTreeMap::new();
+    for reason in reasons {
+        if let Some(category) = category_of(&reason) {
+            let entry = counts.entry(category).or_default();
+            *entry = entry.saturating_add(1);
+        }
+    }
+    counts
+        .into_iter()
+        .map(|(category, count)| CategoryCount { category, count })
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -314,5 +371,45 @@ mod tests {
             Some("12345".to_string())
         );
         assert_eq!(blacklisted_number("12345", &[]), None);
+    }
+
+    #[test]
+    fn aggregation_never_keeps_a_url() {
+        let counts = aggregate_categories(vec![
+            "pornography".into(),
+            "pornography".into(),
+            "time_limit_exceeded".into(),
+            "https://example.com/private?q=1".into(),
+            "chat:secret message".into(),
+            "  ".into(),
+            "x".repeat(MAX_CATEGORY_LEN + 1),
+        ]);
+        assert_eq!(
+            counts,
+            vec![
+                CategoryCount {
+                    category: "pornography".into(),
+                    count: 2
+                },
+                CategoryCount {
+                    category: "time_limit_exceeded".into(),
+                    count: 1
+                },
+            ]
+        );
+        let json = serde_json::to_string(&counts).unwrap();
+        assert!(!json.contains("example.com"));
+        assert!(!json.contains("secret"));
+        assert!(!json.contains("http"));
+    }
+
+    #[test]
+    fn category_accepts_only_safe_tokens() {
+        assert_eq!(category_of(" Downtime "), Some("downtime".into()));
+        assert_eq!(category_of("blocked_app"), Some("blocked_app".into()));
+        assert_eq!(category_of("a/b"), None);
+        assert_eq!(category_of("a?b"), None);
+        assert_eq!(category_of("a b"), Some("a_b".into()));
+        assert_eq!(category_of(""), None);
     }
 }

@@ -40,6 +40,12 @@ pub fn is_blocked(domain: &str, blocked: &[String]) -> bool {
     check_domain(domain, blocked).blocked
 }
 
+/// Keputusan penyaringan yang gagal tertutup: tanpa daftar filter sama sekali,
+/// semua akses web diblokir (FR-015).
+pub fn should_block(domain: &str, blocked: &[String], list_available: bool) -> bool {
+    !list_available || is_blocked(domain, blocked)
+}
+
 /// Versi UniFFI: true bila domain (setelah normalisasi) diblokir.
 #[uniffi::export]
 pub fn domain_blocked(domain: String, blocked: Vec<String>) -> bool {
@@ -58,6 +64,17 @@ pub fn normalize_host(raw: String) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn tanpa_daftar_semua_diblokir() {
+        let blocked = vec!["porno.example".to_string()];
+        assert!(should_block("porno.example", &blocked, true));
+        assert!(should_block("sub.porno.example", &blocked, true));
+        assert!(!should_block("sekolah.example", &blocked, true));
+        // Tanpa daftar sama sekali: gagal tertutup untuk semua domain.
+        assert!(should_block("sekolah.example", &blocked, false));
+        assert!(should_block("sekolah.example", &[], false));
+    }
 
     #[test]
     fn normalizes_urls_and_case() {

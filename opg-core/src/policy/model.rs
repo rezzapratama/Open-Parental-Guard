@@ -19,6 +19,14 @@ pub struct FamilyRules {
     pub capabilities: Capabilities,
     pub downtime: Vec<DowntimeSchedule>,
     pub always_allowed: Vec<String>,
+    /// Pengecualian sementara dari orang tua. Aditif: klien lama mengabaikannya.
+    pub app_exceptions: Vec<super::exception::TemporaryException>,
+    /// Mode senyap dengan consent wali tercatat. Indikator OS tetap tampil.
+    pub silent_mode: bool,
+    /// Consent bukti tangkapan layar obrolan AI. Aditif.
+    pub chat_evidence_consent: bool,
+    /// Hapus bukti obrolan yang lebih lama dari waktu ini. Idempoten.
+    pub chat_evidence_wipe_before_ms: u64,
 }
 
 /// Aturan panggilan masuk.
@@ -46,6 +54,9 @@ pub struct Capabilities {
     /// Per-app notification counts and mute state; never the content.
     #[serde(default)]
     pub notifications: bool,
+    /// Per-app mobile and Wi-Fi bytes, never traffic content.
+    #[serde(default)]
+    pub data_usage: bool,
 }
 
 /// Satu jendela downtime. Hari menyatakan hari mulai jendela.
@@ -138,4 +149,6 @@ pub enum PolicyError {
     InvalidValue,
     #[error("jadwal downtime tidak valid")]
     InvalidSchedule,
+    #[error("pengecualian sementara tidak valid")]
+    InvalidException,
 }

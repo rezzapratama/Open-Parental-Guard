@@ -1,10 +1,12 @@
 //! Mesin kebijakan bersama: model aturan, parser ketat, matcher, dan keputusan.
 
 pub mod decision;
+pub mod exception;
 pub mod matcher;
 pub mod model;
 pub mod parse;
 
+use crate::policy::exception::TemporaryException;
 use crate::policy::matcher::DomainMatcher;
 use crate::policy::model::{
     AppDecision, CallDecision, DomainDecision, FamilyRules, PolicyError, Weekday,
@@ -17,6 +19,7 @@ pub(crate) struct State {
     pub(crate) rules: FamilyRules,
     pub(crate) downtime_latch: Option<u64>,
     pub(crate) domain_matcher: DomainMatcher,
+    pub(crate) exceptions: Vec<TemporaryException>,
 }
 
 /// Objek stateful yang memegang snapshot aturan berlaku.
@@ -71,9 +74,80 @@ impl PolicyEngine {
             .decide_app(&package, used_ms_today, local_minute, weekday, monotonic_ms)
     }
 
+    /// Keputusan dengan waktu dinding, sehingga pengecualian sementara berlaku.
+    pub fn decide_app_at(
+        &self,
+        package: String,
+        used_ms_today: u64,
+        local_minute: u32,
+        weekday: Weekday,
+        monotonic_ms: u64,
+        now_ms: u64,
+    ) -> AppDecision {
+        self.lock().decide_app_at(
+            &package,
+            used_ms_today,
+            local_minute,
+            weekday,
+            monotonic_ms,
+            now_ms,
+        )
+    }
+
+    /// Peringatan 5 menit sebelum batas harian habis.
+    pub fn warning_due(&self, package: String, used_ms_today: u64) -> bool {
+        self.lock().warning_due(&package, used_ms_today)
+    }
+
+    /// Beri pengecualian sementara untuk satu paket.
+    pub fn grant_exception(
+        &self,
+        package: String,
+        now_ms: u64,
+        duration_ms: u64,
+    ) -> Result<(), PolicyError> {
+        let exception = TemporaryException::grant(&package, now_ms, duration_ms)?;
+        let mut state = self.lock();
+        state.prune_exceptions(now_ms);
+        state.exceptions.push(exception);
+        Ok(())
+    }
+
+    /// true jika ada pengecualian aktif.
+    pub fn has_exception(&self, package: String, now_ms: u64) -> bool {
+        self.lock().has_active_exception(&package, now_ms)
+    }
+
     /// Keputusan untuk satu teks domain atau URL.
     pub fn check_domain(&self, text: String) -> DomainDecision {
         self.lock().domain_matcher.check_domain(&text)
+    }
+
+    /// Keputusan domain dengan keberadaan daftar filter diketahui.
+    ///
+    /// Tanpa daftar sama sekali, semua akses diblokir kecuali domain yang
+    /// selalu diizinkan orang tua (FR-015, gagal tertutup).
+    pub fn check_domain_with_list(&self, text: String, list_available: bool) -> DomainDecision {
+        let state = self.lock();
+        let decision = state.domain_matcher.check_domain(&text);
+        if decision.blocked || list_available {
+            return decision;
+        }
+        match crate::webfilter::domain::normalize_domain(&text) {
+            Some(host) => {
+                let always_allowed = state.rules.always_allowed.iter().any(|allowed| {
+                    let allowed = allowed.trim().trim_start_matches("www.").to_lowercase();
+                    !allowed.is_empty()
+                        && (host == allowed || host.ends_with(&format!(".{allowed}")))
+                });
+                DomainDecision {
+                    blocked: !always_allowed,
+                    host,
+                    matched_domain: None,
+                }
+            }
+            None => decision,
+        }
     }
 
     /// Keputusan untuk satu nomor panggilan masuk.
@@ -116,6 +190,38 @@ mod tests {
             .replace_rules_json(r#"{"keywords": ["judi"]}"#.into())
             .expect("payload valid harus diterima");
         assert_eq!(engine.rules().keywords, vec!["judi"]);
+    }
+
+    #[test]
+    fn domain_without_filter_list_fails_closed_but_keeps_always_allowed() {
+        let engine = PolicyEngine::new();
+        engine
+            .replace_rules_json(
+                r#"{"blocked_domains": ["porno.example"], "always_allowed": ["sekolah.example"]}"#
+                    .into(),
+            )
+            .expect("payload valid harus diterima");
+        assert!(
+            engine
+                .check_domain_with_list("porno.example".into(), false)
+                .blocked
+        );
+        assert!(
+            engine
+                .check_domain_with_list("berita.example".into(), false)
+                .blocked
+        );
+        assert!(
+            !engine
+                .check_domain_with_list("sekolah.example".into(), false)
+                .blocked
+        );
+        // Dengan daftar tersedia, domain lain tidak diblokir.
+        assert!(
+            !engine
+                .check_domain_with_list("berita.example".into(), true)
+                .blocked
+        );
     }
 
     #[test]

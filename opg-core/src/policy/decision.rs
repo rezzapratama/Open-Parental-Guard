@@ -3,7 +3,61 @@
 use crate::policy::model::{AppAction, AppDecision, DecisionReason, DowntimeSchedule, Weekday};
 use crate::policy::State;
 
+/// Peringatan muncul saat sisa waktu harian tinggal 5 menit atau kurang.
+pub const WARNING_BEFORE_LIMIT_MS: u64 = 5 * 60 * 1000;
+
 impl State {
+    /// Sisa waktu harian dalam milidetik, jika paket punya batas.
+    pub fn limit_remaining_ms(&self, package: &str, used_ms_today: u64) -> Option<u64> {
+        self.rules.time_limits.get(package).map(|limit| {
+            u64::from(*limit)
+                .saturating_mul(60_000)
+                .saturating_sub(used_ms_today)
+        })
+    }
+
+    /// Peringatan perlu saat sisa waktu 5 menit atau kurang, tetapi belum habis.
+    pub fn warning_due(&self, package: &str, used_ms_today: u64) -> bool {
+        matches!(
+            self.limit_remaining_ms(package, used_ms_today),
+            Some(remaining) if remaining > 0 && remaining <= WARNING_BEFORE_LIMIT_MS
+        )
+    }
+
+    /// true jika ada pengecualian aktif untuk paket ini, dari aturan atau runtime.
+    pub fn has_active_exception(&self, package: &str, now_ms: u64) -> bool {
+        self.exceptions
+            .iter()
+            .chain(self.rules.app_exceptions.iter())
+            .any(|e| e.package == package && e.is_active(now_ms))
+    }
+
+    /// Buang pengecualian yang sudah kedaluwarsa.
+    pub fn prune_exceptions(&mut self, now_ms: u64) {
+        self.exceptions.retain(|e| e.expires_at_ms > now_ms);
+    }
+
+    /// Seperti `decide_app`, tetapi pengecualian aktif melewati batas waktu dan
+    /// downtime. Paket yang diblokir total tetap ditutup.
+    pub fn decide_app_at(
+        &mut self,
+        package: &str,
+        used_ms_today: u64,
+        local_minute: u32,
+        weekday: Weekday,
+        monotonic_ms: u64,
+        now_ms: u64,
+    ) -> AppDecision {
+        self.prune_exceptions(now_ms);
+        let base = self.decide_app(package, used_ms_today, local_minute, weekday, monotonic_ms);
+        if base.reason != DecisionReason::BlockedPackage
+            && self.has_active_exception(package, now_ms)
+        {
+            return decision(AppAction::Allow, DecisionReason::Allowed);
+        }
+        base
+    }
+
     /// Urutan: blokir paket, batas waktu, downtime, selalu-diizinkan.
     pub fn decide_app(
         &mut self,
@@ -134,6 +188,69 @@ mod tests {
         mono: u64,
     ) -> AppDecision {
         engine.decide_app(package.to_string(), used, minute, day, mono)
+    }
+
+    fn app_at(
+        engine: &PolicyEngine,
+        package: &str,
+        used: u64,
+        minute: u32,
+        day: Weekday,
+        mono: u64,
+        now: u64,
+    ) -> AppDecision {
+        engine.decide_app_at(package.to_string(), used, minute, day, mono, now)
+    }
+
+    #[test]
+    fn warning_shows_only_in_last_five_minutes() {
+        let e = engine(r#"{"time_limits":{"com.game":30}}"#);
+        assert!(!e.warning_due("com.game".into(), 0));
+        assert!(!e.warning_due("com.game".into(), 25 * 60_000 - 1));
+        assert!(e.warning_due("com.game".into(), 25 * 60_000));
+        assert!(e.warning_due("com.game".into(), 30 * 60_000 - 1));
+        // Sudah habis: bukan peringatan, tetapi blokir.
+        assert!(!e.warning_due("com.game".into(), 30 * 60_000));
+        // Tanpa batas: tidak ada peringatan.
+        assert!(!e.warning_due("com.lain".into(), 0));
+    }
+
+    #[test]
+    fn exception_allows_limit_but_not_blocked_package() {
+        let e = engine(
+            r#"{"blocked_packages":["com.block"],"time_limits":{"com.game":1,"com.block":1}}"#,
+        );
+        assert_eq!(
+            app_at(&e, "com.game", 60_000, 0, Weekday::Mon, 0, 1_000).action,
+            AppAction::Close
+        );
+        e.grant_exception("com.game".into(), 1_000, 60_000).unwrap();
+        assert!(e.has_exception("com.game".into(), 2_000));
+        assert_eq!(
+            app_at(&e, "com.game", 60_000, 0, Weekday::Mon, 0, 2_000).action,
+            AppAction::Allow
+        );
+
+        e.grant_exception("com.block".into(), 1_000, 60_000)
+            .unwrap();
+        let blocked = app_at(&e, "com.block", 0, 0, Weekday::Mon, 0, 2_000);
+        assert_eq!(blocked.reason, DecisionReason::BlockedPackage);
+    }
+
+    #[test]
+    fn exception_expires_and_bad_duration_is_rejected() {
+        let e = engine(r#"{"time_limits":{"com.game":1}}"#);
+        assert_eq!(
+            e.grant_exception("com.game".into(), 0, 0),
+            Err(crate::policy::model::PolicyError::InvalidException)
+        );
+        e.grant_exception("com.game".into(), 1_000, 1_000).unwrap();
+        assert!(e.has_exception("com.game".into(), 1_500));
+        assert!(!e.has_exception("com.game".into(), 2_000));
+        assert_eq!(
+            app_at(&e, "com.game", 60_000, 0, Weekday::Mon, 0, 2_000).action,
+            AppAction::Close
+        );
     }
 
     #[test]

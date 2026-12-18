@@ -6,8 +6,8 @@
 //! unlocked. Not the data folder: whoever can read or delete files there gets
 //! past any check made by this app, so that is left to the computer's own login.
 
-use argon2::Argon2;
 use argon2::password_hash::{PasswordHasher, PasswordVerifier};
+use argon2::Argon2;
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 
@@ -235,6 +235,17 @@ mod tests {
                 retry_after_secs: 0
             }
         );
+    }
+
+    #[test]
+    fn granting_an_exception_needs_the_unlocked_dashboard() {
+        assert!(!command_allowed("grant_app_exception", false));
+        assert!(!command_allowed("decide_exception_request", false));
+        assert!(!command_allowed("set_silent_mode", false));
+        assert!(!command_allowed("set_chat_evidence", false));
+        assert!(!command_allowed("wipe_chat_evidence", false));
+        assert!(!command_allowed("request_message_content", false));
+        assert!(command_allowed("grant_app_exception", true));
     }
 
     #[test]

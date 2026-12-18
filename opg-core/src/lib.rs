@@ -8,6 +8,7 @@ uniffi::setup_scaffolding!();
 mod crypto;
 pub mod detect;
 pub mod events;
+mod guardian;
 pub mod location;
 pub mod media;
 mod pairing;
@@ -18,13 +19,24 @@ pub mod webfilter;
 mod wire;
 
 pub use crypto::{generate_keypair, open, seal, CryptoError, KeyPair};
+pub use guardian::{
+    wipe, GuardianCredential, GuardianError, RecoveryCode, MIN_CREDENTIAL_LEN, RECOVERY_CODE_GROUPS,
+};
 pub use pairing::{
     generate_pairing_code, pair_begin, pair_exchange, pair_finish, AttemptVerdict, PairedPeer,
     PairingAttempts, PairingAwaitingIdentity, PairingError, PairingRole, PairingStarted,
+    PairingTicket, TicketState, PAIRING_TTL_MS,
 };
-pub use session::{establish_session_id, session_nonce, Session, SessionError};
+pub use session::{
+    establish_session_id, grant_consent, grant_silent_mode, revoke_silent_mode, session_nonce,
+    silent_mode_active, ConsentKind, ConsentRecord, RemoteKind, RemoteOutcome, RemoteSession,
+    RemoteSessionLog, Session, SessionError, MAX_REMOTE_ID_LEN, REMOTE_SESSION_MAX_MS,
+};
 pub use storage::{
     ImportReport, MigrationReport, Record, RecordInput, RecordKind, Report, ReportCount, Storage,
     StorageError,
 };
-pub use wire::{decode_frame, encode_frame, WireError, MAX_FRAME};
+pub use wire::{
+    decode_frame, encode_frame, SyncBatch, SyncError, SyncRecord, WireError, MAX_BATCH_RECORDS,
+    MAX_FRAME, SYNC_VERSION,
+};

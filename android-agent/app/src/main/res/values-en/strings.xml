@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="block_title">Access limited</string>
+    <string name="block_hint">Ask a parent for extra permission if you need it.</string>
+    <string name="block_request_exception">Request an exception</string>
+    <string name="block_request_exception_description">Send an exception request to the parent</string>
+    <string name="block_request_sent">Request sent</string>
+    <string name="block_request_sent_hint">The request was sent to the parent. Wait for approval.</string>
+    <string name="block_home">Back to home</string>
+</resources>

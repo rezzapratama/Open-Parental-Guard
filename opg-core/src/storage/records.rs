@@ -2,7 +2,7 @@
 
 use serde::{Deserialize, Serialize};
 
-/// The six kinds of data the store keeps. Never message text or media.
+/// The kinds of data the store keeps. Never message text or media.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, uniffi::Enum)]
 #[serde(rename_all = "snake_case")]
 pub enum RecordKind {
@@ -12,16 +12,64 @@ pub enum RecordKind {
     Domain,
     Keyword,
     EnforcementFailure,
+    ParentDevice,
+    ChildDevice,
+    Pairing,
+    ProtectionProfile,
+    PolicyRule,
+    FilterList,
+    AppPolicy,
+    UsageRecord,
+    BlockedEvent,
+    Alert,
+    LocationSnapshot,
+    Geofence,
+    SosEvent,
+    NotificationRecord,
+    CommunicationRecord,
+    RemoteSession,
+    ConsentRecord,
+    RecoveryCode,
+    DataUsageRecord,
+    LocationHistory,
+    KeywordRule,
+    KeywordMatch,
+    ChatEvidence,
+    CallBlockRule,
 }
 
 impl RecordKind {
-    pub const ALL: [RecordKind; 6] = [
+    pub const ALL: [RecordKind; 30] = [
         RecordKind::Event,
         RecordKind::Report,
         RecordKind::Location,
         RecordKind::Domain,
         RecordKind::Keyword,
         RecordKind::EnforcementFailure,
+        RecordKind::ParentDevice,
+        RecordKind::ChildDevice,
+        RecordKind::Pairing,
+        RecordKind::ProtectionProfile,
+        RecordKind::PolicyRule,
+        RecordKind::FilterList,
+        RecordKind::AppPolicy,
+        RecordKind::UsageRecord,
+        RecordKind::BlockedEvent,
+        RecordKind::Alert,
+        RecordKind::LocationSnapshot,
+        RecordKind::Geofence,
+        RecordKind::SosEvent,
+        RecordKind::NotificationRecord,
+        RecordKind::CommunicationRecord,
+        RecordKind::RemoteSession,
+        RecordKind::ConsentRecord,
+        RecordKind::RecoveryCode,
+        RecordKind::DataUsageRecord,
+        RecordKind::LocationHistory,
+        RecordKind::KeywordRule,
+        RecordKind::KeywordMatch,
+        RecordKind::ChatEvidence,
+        RecordKind::CallBlockRule,
     ];
 
     /// The name stored on disk.
@@ -33,6 +81,30 @@ impl RecordKind {
             RecordKind::Domain => "domain",
             RecordKind::Keyword => "keyword",
             RecordKind::EnforcementFailure => "enforcement_failure",
+            RecordKind::ParentDevice => "parent_device",
+            RecordKind::ChildDevice => "child_device",
+            RecordKind::Pairing => "pairing",
+            RecordKind::ProtectionProfile => "protection_profile",
+            RecordKind::PolicyRule => "policy_rule",
+            RecordKind::FilterList => "filter_list",
+            RecordKind::AppPolicy => "app_policy",
+            RecordKind::UsageRecord => "usage_record",
+            RecordKind::BlockedEvent => "blocked_event",
+            RecordKind::Alert => "alert",
+            RecordKind::LocationSnapshot => "location_snapshot",
+            RecordKind::Geofence => "geofence",
+            RecordKind::SosEvent => "sos_event",
+            RecordKind::NotificationRecord => "notification_record",
+            RecordKind::CommunicationRecord => "communication_record",
+            RecordKind::RemoteSession => "remote_session",
+            RecordKind::ConsentRecord => "consent_record",
+            RecordKind::RecoveryCode => "recovery_code",
+            RecordKind::DataUsageRecord => "data_usage_record",
+            RecordKind::LocationHistory => "location_history",
+            RecordKind::KeywordRule => "keyword_rule",
+            RecordKind::KeywordMatch => "keyword_match",
+            RecordKind::ChatEvidence => "chat_evidence",
+            RecordKind::CallBlockRule => "call_block_rule",
         }
     }
 
@@ -257,5 +329,13 @@ mod tests {
             assert_eq!(RecordKind::parse(kind.as_str()), Some(kind));
         }
         assert_eq!(RecordKind::parse("unknown"), None);
+    }
+
+    #[test]
+    fn every_kind_has_a_unique_disk_name() {
+        let mut names: Vec<&str> = RecordKind::ALL.iter().map(|kind| kind.as_str()).collect();
+        names.sort_unstable();
+        names.dedup();
+        assert_eq!(names.len(), RecordKind::ALL.len());
     }
 }

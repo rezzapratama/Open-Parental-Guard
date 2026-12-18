@@ -189,4 +189,40 @@ mod tests {
         assert_eq!(storage.prune(now).unwrap(), 1);
         assert_eq!(ids(&storage, RecordKind::Event), vec!["fresh"]);
     }
+
+    #[test]
+    fn new_kinds_default_to_thirty_days() {
+        let dir = TempDir::new("retention-new-kinds");
+        let storage = open(&dir);
+        for kind in [
+            RecordKind::CommunicationRecord,
+            RecordKind::ChatEvidence,
+            RecordKind::RemoteSession,
+            RecordKind::LocationHistory,
+        ] {
+            assert_eq!(storage.retention_days(kind).unwrap(), 30);
+        }
+        assert_eq!(storage.retention_days(RecordKind::Location).unwrap(), 7);
+    }
+
+    #[test]
+    fn location_history_prunes_at_thirty_days() {
+        let dir = TempDir::new("retention-location-history");
+        let storage = open(&dir);
+        let now = 10_000_000_000u64;
+        store(
+            &storage,
+            "old",
+            RecordKind::LocationHistory,
+            now - 31 * DAY_MS,
+        );
+        store(
+            &storage,
+            "fresh",
+            RecordKind::LocationHistory,
+            now - 29 * DAY_MS,
+        );
+        assert_eq!(storage.prune(now).unwrap(), 1);
+        assert_eq!(ids(&storage, RecordKind::LocationHistory), vec!["fresh"]);
+    }
 }
