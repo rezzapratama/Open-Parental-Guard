@@ -2,11 +2,14 @@ package org.openparentalguard.agent.sync
 
 import android.content.Context
 import android.net.VpnService
+import android.util.Base64
 import android.util.Log
 import java.io.OutputStreamWriter
 import java.net.HttpURLConnection
 import java.net.URL
 import org.openparentalguard.agent.pairing.TlsPinning
+import org.openparentalguard.agent.remote.CameraSnapshot
+import org.openparentalguard.agent.remote.RemoteSessionNotice
 import org.openparentalguard.agent.service.AppMonitorAccessibilityService
 import org.openparentalguard.agent.service.SyncForegroundService
 import org.openparentalguard.agent.service.WebFilterService
@@ -20,6 +23,7 @@ private const val KEY_REMOTE_HOST = "remote_host"
 private const val KEY_REMOTE_AUTH_KEY = "remote_authkey"
 private const val TAG = "SyncClient"
 private const val POLL_INTERVAL_MS = 30_000L
+private const val MAX_REMOTE_BYTES = 512 * 1024
 
 /** Hostname of the embedded node; the tailnet stores it on first join. */
 private fun remoteHostname(): String {
@@ -199,6 +203,7 @@ object SyncClient {
         val notifications = if (caps.notifications) NotificationMetaStore.pending(context) else null
         val contentResult = revealContent(context)
         val blockedAttempts = BlockedAttemptStore.pending(context)
+        val remoteFrame = remoteFrame(context)
         BypassMonitor.check(context)
         TamperMonitor.check(context)
         val body = SyncProtocol.statusBody(
@@ -215,6 +220,7 @@ object SyncClient {
             blockedCategories = blockedCategories,
             contentResult = contentResult,
             blockedAttempts = blockedAttempts,
+            remoteFrame = remoteFrame,
         )
         OutputStreamWriter(conn.outputStream).use { it.write(body) }
         conn.inputStream.use { it.readBytes() }
@@ -232,6 +238,33 @@ object SyncClient {
         if (notifications != null) NotificationMetaStore.delivered(context)
         if (contentResult != null) RulesStore.markContentAnswered(contentResult.id)
         if (blockedAttempts.isNotEmpty()) BlockedAttemptStore.delivered(context)
+        if (remoteFrame != null) RulesStore.markRemoteAnswered(remoteFrame.id)
+    }
+
+    /**
+     * Answers the one pending remote session request with one still.
+     * Media lives only in this value until the push finishes.
+     */
+    private fun remoteFrame(context: Context): RemoteFrame? {
+        val request = RulesStore.remoteRequest ?: return null
+        if (!RulesStore.remoteSessionConsent || request.expiresAtMs <= System.currentTimeMillis()) {
+            return RemoteFrame(request.id, request.kind, "", "", 0, false)
+        }
+        val front = request.kind == "camera_front"
+        if (request.kind != "camera_front" && request.kind != "camera_back") {
+            return RemoteFrame(request.id, request.kind, "", "", 0, false)
+        }
+        RemoteSessionNotice.show(context, request.kind)
+        val jpeg = try {
+            CameraSnapshot.capture(context, front)
+        } finally {
+            RemoteSessionNotice.hide(context)
+        } ?: return RemoteFrame(request.id, request.kind, "", "", 0, false)
+        if (jpeg.size > MAX_REMOTE_BYTES) {
+            return RemoteFrame(request.id, request.kind, "", "", 0, false)
+        }
+        val data = Base64.encodeToString(jpeg, Base64.NO_WRAP)
+        return RemoteFrame(request.id, request.kind, "image/jpeg", data, jpeg.size.toLong(), true)
     }
 
     /**

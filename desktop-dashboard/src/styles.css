@@ -533,6 +533,28 @@ button.status-card {
   overflow: auto;
 }
 
+#remote-controls .row {
+  flex-wrap: wrap;
+}
+
+#remote-result {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+#remote-image {
+  max-width: min(100%, 40rem);
+  border-radius: 12px;
+  border: 1px solid rgba(127, 127, 127, 0.35);
+}
+
+#remote-caption {
+  opacity: 0.75;
+  font-size: 0.9rem;
+}
+
 @media (max-width: 640px) {
   .container {
     padding: 1rem;

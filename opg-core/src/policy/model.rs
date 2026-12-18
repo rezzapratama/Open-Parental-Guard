@@ -29,6 +29,8 @@ pub struct FamilyRules {
     pub chat_evidence_wipe_before_ms: u64,
     /// Opsi orang tua untuk menampilkan isi satu pesan atas permintaan. Aditif.
     pub message_content_consent: bool,
+    /// Opsi orang tua untuk sesi kamera, mikrofon, atau layar. Aditif.
+    pub remote_session_consent: bool,
 }
 
 /// Aturan panggilan masuk.

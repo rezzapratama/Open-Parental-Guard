@@ -30,6 +30,7 @@ private const val REQ_CALL_SCREENING = 3
 private const val REQ_NOTICE = 4
 private const val REQ_SMS = 5
 private const val REQ_VPN = 6
+private const val REQ_MEDIA = 7
 private val COMMS_PERMISSIONS = arrayOf(
     Manifest.permission.READ_CALL_LOG,
     Manifest.permission.READ_SMS,
@@ -110,6 +111,11 @@ class MainActivity : Activity() {
             setOnClickListener { requestCallScreening() }
         }
 
+        val mediaButton = Button(this).apply {
+            text = "Allow camera for parent-requested sessions"
+            setOnClickListener { requestMediaAccess() }
+        }
+
         val sosButton = Button(this).apply {
             text = "Send SOS to the parent"
             setOnClickListener { sendSos() }
@@ -138,6 +144,7 @@ class MainActivity : Activity() {
             addView(locationButton)
             addView(commsButton)
             addView(callsButton)
+            addView(mediaButton)
             addView(sosButton)
             addView(webButton)
             addView(notificationsButton)
@@ -156,8 +163,15 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun requestCommsAccess() {
-        val missing = COMMS_PERMISSIONS.filter { checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }
+    private fun requestMediaAccess() {
+        if (checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
+            Toast.makeText(this, "Camera is allowed for parent-requested sessions", Toast.LENGTH_SHORT).show()
+        } else {
+            requestPermissions(arrayOf(Manifest.permission.CAMERA), REQ_MEDIA)
+        }
+    }
+
+    private fun requestCommsAccess() {        val missing = COMMS_PERMISSIONS.filter { checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }
         if (missing.isEmpty()) {
             Toast.makeText(this, "Call log, SMS log and contacts are shared", Toast.LENGTH_SHORT).show()
         } else {

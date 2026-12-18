@@ -699,6 +699,12 @@ pub struct SyncState {
     pub chat_evidence_consent: Option<opg_core::ConsentRecord>,
     /// Recorded guardian consent to reveal one message body on request.
     pub message_content_consent: Option<opg_core::ConsentRecord>,
+    /// Recorded guardian consent for camera, microphone, or screen sessions.
+    pub remote_session_consent: Option<opg_core::ConsentRecord>,
+    /// One pending remote session request, persisted until answered or expired.
+    pub remote_request: Option<opg_core::events::remote::RemoteRequest>,
+    /// The last media frame, memory only; dropped on view, lock, or restart.
+    pub remote_frame: Option<opg_core::events::remote::RemoteFrame>,
     /// Parent asked to delete AI-chat evidence older than this time.
     pub chat_evidence_wipe_before_ms: u64,
     /// One pending request to reveal one message, persisted until answered or expired.
@@ -1159,6 +1165,98 @@ impl SyncState {
             next,
             &mut self.message_content_consent,
         )
+    }
+
+    /// True while remote sessions have active, recorded consent.
+    pub fn remote_session_consent(&self) -> bool {
+        matches!(
+            self.remote_session_consent.as_ref(),
+            Some(c) if c.kind == opg_core::ConsentKind::RemoteSession && c.is_active(now_ms())
+        )
+    }
+
+    /// Turns remote sessions on (recording consent) or off (revoking them).
+    pub fn set_remote_session_consent(&mut self, enabled: bool) -> Result<(), String> {
+        let now = now_ms();
+        let next = if enabled {
+            Some(
+                opg_core::grant_consent(opg_core::ConsentKind::RemoteSession, true, now)
+                    .map_err(|e| e.to_string())?,
+            )
+        } else {
+            self.remote_session_consent.as_mut().map(|consent| {
+                consent.revoke(now);
+                consent.clone()
+            })
+        };
+        save_then_keep(
+            &mut self.store,
+            "remote-session.json",
+            next,
+            &mut self.remote_session_consent,
+        )
+    }
+
+    /// Queues one remote session for one device. A newer request replaces an older one.
+    pub fn start_remote_session(
+        &mut self,
+        device: &str,
+        kind: &str,
+    ) -> Result<opg_core::events::remote::RemoteRequest, String> {
+        if !self.remote_session_consent() {
+            return Err("Remote sessions are off.".into());
+        }
+        let now = now_ms();
+        let request =
+            opg_core::events::remote::RemoteRequest::new(&format!("rem_{now}"), device, kind, now)
+                .map_err(|e| e.to_string())?;
+        save_then_keep(
+            &mut self.store,
+            "remote-request.json",
+            Some(request.clone()),
+            &mut self.remote_request,
+        )?;
+        Ok(request)
+    }
+
+    /// Stops asking the phone for media.
+    pub fn stop_remote_session(&mut self) -> Result<(), String> {
+        save_then_keep(
+            &mut self.store,
+            "remote-request.json",
+            None,
+            &mut self.remote_request,
+        )
+    }
+
+    /// Accepts one frame only for the pending request. The media stays in memory.
+    pub fn record_remote_frame(
+        &mut self,
+        frame: opg_core::events::remote::RemoteFrame,
+    ) -> Result<(), String> {
+        let Some(request) = self.remote_request.as_ref() else {
+            return Err("No pending remote request.".into());
+        };
+        if request.id != frame.id {
+            return Err("Remote frame does not match the pending request.".into());
+        }
+        frame.validate().map_err(|e| e.to_string())?;
+        self.remote_frame = Some(frame);
+        Ok(())
+    }
+
+    /// Hands the frame to the page once, then forgets it.
+    pub fn take_remote_frame(&mut self, id: &str) -> Option<opg_core::events::remote::RemoteFrame> {
+        let matches = self
+            .remote_frame
+            .as_ref()
+            .map(|f| f.id == id)
+            .unwrap_or(false);
+        if matches {
+            self.remote_frame.take()
+        } else {
+            None
+        }
     }
 
     /// Queues one request to reveal one message. A newer request replaces an
@@ -2040,6 +2138,9 @@ impl SyncState {
         self.silent_mode_consent = self.store.load("silent-mode.json").0;
         self.chat_evidence_consent = self.store.load("chat-evidence.json").0;
         self.message_content_consent = self.store.load("message-content.json").0;
+        self.remote_session_consent = self.store.load("remote-session.json").0;
+        self.remote_request = self.store.load("remote-request.json").0;
+        self.remote_frame = None;
         self.chat_evidence_wipe_before_ms = self.store.load("chat-evidence-wipe.json").0;
         self.content_request = self.store.load("content-request.json").0;
         self.call_rules = self.store.load_rules("call-rules.json");
@@ -2260,6 +2361,9 @@ struct RulesResponse {
     message_content_consent: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     content_request: Option<opg_core::events::content::ContentRequest>,
+    remote_session_consent: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    remote_request: Option<opg_core::events::remote::RemoteRequest>,
 }
 
 pub fn handle_rules(
@@ -2300,6 +2404,11 @@ fn try_rules_json(s: &SyncState, device: &str) -> Result<String, String> {
             .content_request
             .clone()
             .filter(|request| request.device == device && s.message_content_consent()),
+        remote_session_consent: s.remote_session_consent(),
+        remote_request: s
+            .remote_request
+            .clone()
+            .filter(|request| request.device == device && s.remote_session_consent()),
     })
     .map_err(|e| e.to_string())
 }
@@ -2341,6 +2450,9 @@ struct StatusRequest {
     /// Call/SMS block attempts since the previous push.
     #[serde(default)]
     blocked_attempts: Vec<opg_core::events::blocked::BlockedAttempt>,
+    /// One media frame answering a remote session request.
+    #[serde(default)]
+    remote_frame: Option<opg_core::events::remote::RemoteFrame>,
     #[serde(default)]
     enforcement_tier: String,
     #[serde(default)]
@@ -2495,6 +2607,13 @@ pub fn handle_status(
                 );
             }
             guard.record_blocked_attempts(&req.token, req.blocked_attempts.clone());
+            if let Some(frame) = req.remote_frame.clone() {
+                let summary = frame.audit_summary();
+                match guard.record_remote_frame(frame) {
+                    Ok(()) => guard.record_audit("remote.frame", &summary),
+                    Err(e) => guard.record_audit("remote.refused", &e),
+                }
+            }
             if let Some(result) = req.content_result.clone() {
                 let summary = result.audit_summary();
                 match guard.record_content_result(result) {
@@ -2599,12 +2718,14 @@ mod tests {
             chat_evidence_consent: false,
             chat_evidence_wipe_before_ms: 0,
             message_content_consent: false,
+            remote_session_consent: false,
+            remote_request: None,
             content_request: None,
         })
         .unwrap();
         assert_eq!(
             json,
-            r#"{"blocked_packages":["com.android.chrome"],"time_limits":{},"blocked_domains":[],"keywords":["judi online"],"call_rules":{"blocked":["+6281"],"allowed":["+6282"],"allowed_only":true},"capabilities":{"location":false,"comms":false,"keywords":false,"web":false,"web_history":false,"notifications":false,"data_usage":false},"downtime":[],"always_allowed":[],"zones":[],"emergency_contact":"","app_exceptions":[],"silent_mode":false,"chat_evidence_consent":false,"chat_evidence_wipe_before_ms":0,"message_content_consent":false}"#
+            r#"{"blocked_packages":["com.android.chrome"],"time_limits":{},"blocked_domains":[],"keywords":["judi online"],"call_rules":{"blocked":["+6281"],"allowed":["+6282"],"allowed_only":true},"capabilities":{"location":false,"comms":false,"keywords":false,"web":false,"web_history":false,"notifications":false,"data_usage":false},"downtime":[],"always_allowed":[],"zones":[],"emergency_contact":"","app_exceptions":[],"silent_mode":false,"chat_evidence_consent":false,"chat_evidence_wipe_before_ms":0,"message_content_consent":false,"remote_session_consent":false}"#
         );
     }
 
@@ -2628,12 +2749,14 @@ mod tests {
             chat_evidence_consent: false,
             chat_evidence_wipe_before_ms: 0,
             message_content_consent: false,
+            remote_session_consent: false,
+            remote_request: None,
             content_request: None,
         })
         .unwrap();
         assert_eq!(
             json,
-            r#"{"blocked_packages":[],"time_limits":{"com.instagram.android":30},"blocked_domains":[],"keywords":[],"call_rules":{"blocked":[],"allowed":[],"allowed_only":false},"capabilities":{"location":false,"comms":false,"keywords":false,"web":false,"web_history":false,"notifications":false,"data_usage":false},"downtime":[],"always_allowed":[],"zones":[],"emergency_contact":"","app_exceptions":[],"silent_mode":false,"chat_evidence_consent":false,"chat_evidence_wipe_before_ms":0,"message_content_consent":false}"#
+            r#"{"blocked_packages":[],"time_limits":{"com.instagram.android":30},"blocked_domains":[],"keywords":[],"call_rules":{"blocked":[],"allowed":[],"allowed_only":false},"capabilities":{"location":false,"comms":false,"keywords":false,"web":false,"web_history":false,"notifications":false,"data_usage":false},"downtime":[],"always_allowed":[],"zones":[],"emergency_contact":"","app_exceptions":[],"silent_mode":false,"chat_evidence_consent":false,"chat_evidence_wipe_before_ms":0,"message_content_consent":false,"remote_session_consent":false}"#
         );
     }
 
@@ -2826,12 +2949,14 @@ mod tests {
             chat_evidence_consent: false,
             chat_evidence_wipe_before_ms: 0,
             message_content_consent: false,
+            remote_session_consent: false,
+            remote_request: None,
             content_request: None,
         })
         .unwrap();
         assert_eq!(
             json,
-            r#"{"blocked_packages":[],"time_limits":{},"blocked_domains":["example.com"],"keywords":[],"call_rules":{"blocked":[],"allowed":[],"allowed_only":false},"capabilities":{"location":false,"comms":false,"keywords":false,"web":false,"web_history":false,"notifications":false,"data_usage":false},"downtime":[],"always_allowed":[],"zones":[],"emergency_contact":"","app_exceptions":[],"silent_mode":false,"chat_evidence_consent":false,"chat_evidence_wipe_before_ms":0,"message_content_consent":false}"#
+            r#"{"blocked_packages":[],"time_limits":{},"blocked_domains":["example.com"],"keywords":[],"call_rules":{"blocked":[],"allowed":[],"allowed_only":false},"capabilities":{"location":false,"comms":false,"keywords":false,"web":false,"web_history":false,"notifications":false,"data_usage":false},"downtime":[],"always_allowed":[],"zones":[],"emergency_contact":"","app_exceptions":[],"silent_mode":false,"chat_evidence_consent":false,"chat_evidence_wipe_before_ms":0,"message_content_consent":false,"remote_session_consent":false}"#
         );
     }
 
@@ -2964,6 +3089,36 @@ mod tests {
                 data_usage: false,
             }
         );
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn remote_request_is_device_bound_and_frame_is_read_once() {
+        let (mut s, dir) = fresh_state("remote");
+        assert!(s.start_remote_session("dev_1", "camera_front").is_err());
+        s.set_remote_session_consent(true).unwrap();
+        let request = s.start_remote_session("dev_1", "camera_front").unwrap();
+        assert!(try_rules_json(&s, "dev_1")
+            .unwrap()
+            .contains("remote_request"));
+        assert!(!try_rules_json(&s, "dev_2")
+            .unwrap()
+            .contains("remote_request"));
+        let frame = opg_core::events::remote::RemoteFrame::new(
+            &request.id,
+            "camera_front",
+            "image/jpeg",
+            "AAAA",
+            3,
+        )
+        .unwrap();
+        s.record_remote_frame(frame).unwrap();
+        assert!(s.take_remote_frame(&request.id).is_some());
+        assert!(s.take_remote_frame(&request.id).is_none());
+        s.set_remote_session_consent(false).unwrap();
+        assert!(!try_rules_json(&s, "dev_1")
+            .unwrap()
+            .contains("remote_request"));
         let _ = fs::remove_dir_all(&dir);
     }
 

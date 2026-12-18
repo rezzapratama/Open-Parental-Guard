@@ -246,6 +246,8 @@ mod tests {
         assert!(!command_allowed("wipe_chat_evidence", false));
         assert!(!command_allowed("request_message_content", false));
         assert!(!command_allowed("set_message_content_consent", false));
+        assert!(!command_allowed("set_remote_session_consent", false));
+        assert!(!command_allowed("start_remote_session", false));
         assert!(command_allowed("grant_app_exception", true));
     }
 

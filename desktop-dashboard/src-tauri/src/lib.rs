@@ -479,6 +479,50 @@ fn take_content_result(
 }
 
 #[tauri::command]
+fn get_remote_session_consent(state: tauri::State<Arc<SharedSyncState>>) -> bool {
+    state.lock().unwrap().remote_session_consent()
+}
+
+#[tauri::command]
+fn set_remote_session_consent(
+    enabled: bool,
+    state: tauri::State<Arc<SharedSyncState>>,
+) -> Result<bool, String> {
+    let mut guard = state.lock().unwrap();
+    guard.set_remote_session_consent(enabled)?;
+    guard.record_audit("remote_session.set", if enabled { "on" } else { "off" });
+    Ok(guard.remote_session_consent())
+}
+
+#[tauri::command]
+fn start_remote_session(
+    device: String,
+    kind: String,
+    state: tauri::State<Arc<SharedSyncState>>,
+) -> Result<opg_core::events::remote::RemoteRequest, String> {
+    let mut guard = state.lock().unwrap();
+    let request = guard.start_remote_session(&device, &kind)?;
+    guard.record_audit("remote.start", &format!("{device} {kind}"));
+    Ok(request)
+}
+
+#[tauri::command]
+fn stop_remote_session(state: tauri::State<Arc<SharedSyncState>>) -> Result<(), String> {
+    let mut guard = state.lock().unwrap();
+    guard.stop_remote_session()?;
+    guard.record_audit("remote.stop", "by parent");
+    Ok(())
+}
+
+#[tauri::command]
+fn take_remote_frame(
+    id: String,
+    state: tauri::State<Arc<SharedSyncState>>,
+) -> Option<opg_core::events::remote::RemoteFrame> {
+    state.lock().unwrap().take_remote_frame(&id)
+}
+
+#[tauri::command]
 fn get_audit_log(
     limit: u32,
     state: tauri::State<Arc<SharedSyncState>>,
@@ -841,6 +885,11 @@ fn commands<R: tauri::Runtime>(invoke: tauri::ipc::Invoke<R>) -> bool {
         set_message_content_consent,
         request_message_content,
         take_content_result,
+        get_remote_session_consent,
+        set_remote_session_consent,
+        start_remote_session,
+        stop_remote_session,
+        take_remote_frame,
         list_location_history,
         get_data_usage,
         get_blocked_categories,
