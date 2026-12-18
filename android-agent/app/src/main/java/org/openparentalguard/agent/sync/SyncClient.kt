@@ -49,6 +49,8 @@ object SyncClient {
         // Every fix feeds the local zone evaluator; queued events ride the next push.
         LocationTracker.onFix = { fix -> GeofenceStore.evaluate(app, fix) }
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        // Retensi bukti obrolan: sekali per proses, di luar thread sync.
+        Thread { ChatEvidenceStore.prune(app) }.start()
         Thread {
             while (true) {
                 var policiesApplied = false
@@ -293,6 +295,7 @@ object SyncClient {
         KeywordAlerts.delivered(context, KeywordAlerts.pending(context))
         ExceptionRequests.clear(context)
         BlockedCategories.clear(context)
+        ChatEvidenceStore.deleteAll(context)
         Log.i(TAG, "Unpaired by the parent: rules lifted, Device Owner tier released")
     }
 

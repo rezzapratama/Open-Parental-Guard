@@ -7,6 +7,8 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.graphics.Bitmap
+import android.os.Build
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.Looper
@@ -14,13 +16,16 @@ import android.os.PowerManager
 import android.os.SystemClock
 import android.provider.Settings
 import android.util.Log
+import android.view.Display
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityWindowInfo
 import android.widget.Toast
 import androidx.core.content.ContextCompat
+import java.io.ByteArrayOutputStream
 import java.time.LocalDateTime
 import org.openparentalguard.agent.sync.BlockedCategories
+import org.openparentalguard.agent.sync.ChatEvidenceStore
 import org.openparentalguard.agent.sync.EnforcementFailures
 import org.openparentalguard.agent.sync.KeywordAlert
 import org.openparentalguard.agent.sync.KeywordAlerts
@@ -213,7 +218,43 @@ class AppMonitorAccessibilityService : AccessibilityService() {
         val now = System.currentTimeMillis()
         val alerts = typedHits.map { KeywordAlert(it, KeywordAlert.KIND_TYPED, app, "", now) } +
             seenHits.map { KeywordAlert(it, KeywordAlert.KIND_SEEN, app, "", now) }
-        if (alerts.isNotEmpty()) KeywordAlerts.report(this, alerts)
+        if (alerts.isNotEmpty()) {
+            KeywordAlerts.report(this, alerts)
+            val hit = typedHits.firstOrNull() ?: seenHits.firstOrNull()
+            if (hit != null && app in AI_CHAT_APPS && RulesStore.chatEvidenceConsent) {
+                captureEvidence(app, hit)
+            }
+        }
+    }
+
+    /**
+     * Satu tangkapan layar saat kata kunci cocok di aplikasi obrolan AI dan
+     * consent aktif. Gambar disimpan terenkripsi lokal; tidak dikirim ke mana pun.
+     */
+    private fun captureEvidence(app: String, keyword: String) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return
+        takeScreenshot(Display.DEFAULT_DISPLAY, mainExecutor, object : TakeScreenshotCallback {
+            override fun onSuccess(result: ScreenshotResult) {
+                val buffer = result.hardwareBuffer
+                val bitmap = try {
+                    Bitmap.wrapHardwareBuffer(buffer, result.colorSpace)
+                        ?.copy(Bitmap.Config.ARGB_8888, false)
+                } finally {
+                    buffer.close()
+                }
+                if (bitmap == null) return
+                val jpeg = ByteArrayOutputStream().use { out ->
+                    bitmap.compress(Bitmap.CompressFormat.JPEG, 70, out)
+                    bitmap.recycle()
+                    out.toByteArray()
+                }
+                ChatEvidenceStore.capture(this@AppMonitorAccessibilityService, app, keyword, jpeg)
+            }
+
+            override fun onFailure(errorCode: Int) {
+                Log.w(TAG, "Screenshot failed: $errorCode")
+            }
+        })
     }
 
     /**
@@ -277,6 +318,15 @@ class AppMonitorAccessibilityService : AccessibilityService() {
         }
 
         private const val TAG = "AppMonitorService"
+        /// Aplikasi obrolan AI yang boleh memicu bukti tangkapan layar.
+        private val AI_CHAT_APPS = setOf(
+            "com.openai.chatgpt",
+            "com.google.android.apps.bard",
+            "com.anthropic.claude",
+            "ai.perplexity.app.android",
+            "com.microsoft.copilot",
+            "com.google.android.googlequicksearchbox",
+        )
         private const val SCAN_DELAY_MS = 1_500L
         private const val WINDOWS_SETTLE_MS = 300L
         private const val RECHECK_MS = 15_000L

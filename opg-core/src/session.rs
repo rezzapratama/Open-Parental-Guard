@@ -329,11 +329,20 @@ pub fn silent_mode_active(consent: Option<&ConsentRecord>, now_ms: u64) -> bool 
 
 /// Mencatat persetujuan mode senyap. Kredensial orang tua wajib.
 pub fn grant_silent_mode(credential_ok: bool, now_ms: u64) -> Result<ConsentRecord, SessionError> {
+    grant_consent(ConsentKind::SilentMode, credential_ok, now_ms)
+}
+
+/// Mencatat persetujuan jenis apa pun. Kredensial orang tua wajib.
+pub fn grant_consent(
+    kind: ConsentKind,
+    credential_ok: bool,
+    now_ms: u64,
+) -> Result<ConsentRecord, SessionError> {
     if !credential_ok {
         return Err(SessionError::Unauthorized);
     }
     Ok(ConsentRecord {
-        kind: ConsentKind::SilentMode,
+        kind,
         granted_at_ms: now_ms,
         revoked_at_ms: None,
     })

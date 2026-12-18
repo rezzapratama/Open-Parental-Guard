@@ -29,6 +29,12 @@ object RulesStore {
     /** Mode senyap dari aturan terakhir; indikator OS tidak pernah disembunyikan. */
     val silentMode: Boolean get() = engine?.rules()?.silentMode ?: false
 
+    /** Consent bukti obrolan AI dari aturan terakhir. */
+    val chatEvidenceConsent: Boolean get() = engine?.rules()?.chatEvidenceConsent ?: false
+
+    /** Store lokal terenkripsi yang sama dengan aturan, untuk modul lain. */
+    fun sharedStorage(context: Context): Storage? = store(context)
+
     /** Zones from the last accepted /rules payload; evaluated locally per fix. */
     @Volatile
     var zones: List<Zone> = emptyList()

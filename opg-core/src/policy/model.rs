@@ -23,6 +23,8 @@ pub struct FamilyRules {
     pub app_exceptions: Vec<super::exception::TemporaryException>,
     /// Mode senyap dengan consent wali tercatat. Indikator OS tetap tampil.
     pub silent_mode: bool,
+    /// Consent bukti tangkapan layar obrolan AI. Aditif.
+    pub chat_evidence_consent: bool,
 }
 
 /// Aturan panggilan masuk.

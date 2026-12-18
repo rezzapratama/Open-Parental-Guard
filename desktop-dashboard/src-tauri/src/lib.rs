@@ -412,6 +412,22 @@ fn set_silent_mode(
 }
 
 #[tauri::command]
+fn get_chat_evidence(state: tauri::State<Arc<SharedSyncState>>) -> bool {
+    state.lock().unwrap().chat_evidence()
+}
+
+#[tauri::command]
+fn set_chat_evidence(
+    enabled: bool,
+    state: tauri::State<Arc<SharedSyncState>>,
+) -> Result<bool, String> {
+    let mut guard = state.lock().unwrap();
+    guard.set_chat_evidence(enabled)?;
+    guard.record_audit("chat_evidence.set", if enabled { "on" } else { "off" });
+    Ok(guard.chat_evidence())
+}
+
+#[tauri::command]
 fn get_audit_log(
     limit: u32,
     state: tauri::State<Arc<SharedSyncState>>,
@@ -766,6 +782,8 @@ fn commands<R: tauri::Runtime>(invoke: tauri::ipc::Invoke<R>) -> bool {
         get_audit_log,
         get_silent_mode,
         set_silent_mode,
+        get_chat_evidence,
+        set_chat_evidence,
         list_location_history,
         get_data_usage,
         get_blocked_categories,

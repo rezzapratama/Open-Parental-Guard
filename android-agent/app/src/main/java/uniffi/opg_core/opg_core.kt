@@ -4346,7 +4346,11 @@ data class FamilyRules (
     /**
      * Mode senyap dengan consent wali tercatat. Indikator OS tetap tampil.
      */
-    var `silentMode`: kotlin.Boolean
+    var `silentMode`: kotlin.Boolean, 
+    /**
+     * Consent bukti tangkapan layar obrolan AI. Aditif.
+     */
+    var `chatEvidenceConsent`: kotlin.Boolean
 ) {
     
     companion object
@@ -4368,6 +4372,7 @@ public object FfiConverterTypeFamilyRules: FfiConverterRustBuffer<FamilyRules> {
             FfiConverterSequenceString.read(buf),
             FfiConverterSequenceTypeTemporaryException.read(buf),
             FfiConverterBoolean.read(buf),
+            FfiConverterBoolean.read(buf),
         )
     }
 
@@ -4381,7 +4386,8 @@ public object FfiConverterTypeFamilyRules: FfiConverterRustBuffer<FamilyRules> {
             FfiConverterSequenceTypeDowntimeSchedule.allocationSize(value.`downtime`) +
             FfiConverterSequenceString.allocationSize(value.`alwaysAllowed`) +
             FfiConverterSequenceTypeTemporaryException.allocationSize(value.`appExceptions`) +
-            FfiConverterBoolean.allocationSize(value.`silentMode`)
+            FfiConverterBoolean.allocationSize(value.`silentMode`) +
+            FfiConverterBoolean.allocationSize(value.`chatEvidenceConsent`)
     )
 
     override fun write(value: FamilyRules, buf: ByteBuffer) {
@@ -4395,6 +4401,7 @@ public object FfiConverterTypeFamilyRules: FfiConverterRustBuffer<FamilyRules> {
             FfiConverterSequenceString.write(value.`alwaysAllowed`, buf)
             FfiConverterSequenceTypeTemporaryException.write(value.`appExceptions`, buf)
             FfiConverterBoolean.write(value.`silentMode`, buf)
+            FfiConverterBoolean.write(value.`chatEvidenceConsent`, buf)
     }
 }
 

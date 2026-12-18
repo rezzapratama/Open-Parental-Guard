@@ -50,7 +50,7 @@ interface DeviceStatus {
 // docs/device-owner.md; "accessibility" (the standard setup) and older agents' "" show nothing.
 const TIER_LABELS: Record<string, string> = {
   device_owner: "🔒 Device Owner",
-  device_owner_inactive: "Device Owner, not active: unpair and pair again",
+  device_owner_inactive: "Device Owner tidak aktif: lepas pasangan lalu pasangkan ulang",
 };
 
 interface Zone {
@@ -194,8 +194,8 @@ async function refreshPairingInfo() {
   const statusEl = document.querySelector("#remote-status");
   if (hostEl) hostEl.value = info.remote_host;
   // The key is write-only: the dashboard never sends it back.
-  if (keyEl) keyEl.placeholder = info.remote_has_key ? "saved (blank keeps it)" : "auth key";
-  if (statusEl) statusEl.textContent = info.remote_has_key ? "key saved" : "";
+  if (keyEl) keyEl.placeholder = info.remote_has_key ? "tersimpan (kosongkan untuk mempertahankan)" : "kunci auth";
+  if (statusEl) statusEl.textContent = info.remote_has_key ? "kunci tersimpan" : "";
 }
 
 async function saveRemoteConfig() {
@@ -207,9 +207,9 @@ async function saveRemoteConfig() {
     const keyEl = document.querySelector<HTMLInputElement>("#remote-key");
     if (keyEl) keyEl.value = "";
     await refreshPairingInfo();
-    if (statusEl) statusEl.textContent = host.trim() ? "saved" : "cleared";
+    if (statusEl) statusEl.textContent = host.trim() ? "tersimpan" : "dikosongkan";
   } catch (e) {
-    if (statusEl) statusEl.textContent = `save failed: ${e}`;
+    if (statusEl) statusEl.textContent = `gagal menyimpan: ${e}`;
   }
 }
 
@@ -265,14 +265,14 @@ async function showLockScreen() {
   document.querySelector("main")!.hidden = true;
   byId("lock-screen").hidden = false;
   byId("lock-prompt").textContent = status.configured
-    ? "Enter the dashboard passphrase."
-    : "Create a passphrase for this dashboard. It will be asked every time the dashboard opens.";
+    ? "Masukkan frasa sandi dasbor."
+    : "Buat frasa sandi untuk dasbor ini. Frasa ini ditanyakan setiap kali dasbor dibuka.";
   const confirm = byId<HTMLInputElement>("lock-confirm");
   confirm.hidden = status.configured;
   confirm.value = "";
-  byId("lock-submit").textContent = status.configured ? "Unlock" : "Create passphrase";
+  byId("lock-submit").textContent = status.configured ? "Buka kunci" : "Buat frasa sandi";
   byId("lock-error").textContent =
-    status.retry_after_secs > 0 ? `Too many wrong passphrases. Try again in ${status.retry_after_secs} s.` : "";
+    status.retry_after_secs > 0 ? `Terlalu banyak frasa sandi salah. Coba lagi dalam ${status.retry_after_secs} detik.` : "";
   const input = byId<HTMLInputElement>("lock-passphrase");
   input.value = "";
   input.focus();
@@ -313,57 +313,57 @@ interface Capability {
 const CAPABILITIES: Capability[] = [
   {
     id: "location",
-    name: "Location",
+    name: "Lokasi",
     collects:
-      "The phone's location (GPS or network) on every sync, about every 30 seconds, plus enter/leave events for your zones.",
+      "Lokasi ponsel (GPS atau jaringan) pada setiap sinkronisasi, sekitar setiap 30 detik, plus peristiwa masuk/keluar zona Anda.",
     childSees:
-      "The agent's notice on the phone says you can see its location, and Android shows its own location indicator. Needs the agent app's location permission.",
+      "Pemberitahuan agen di ponsel menyatakan Anda bisa melihat lokasinya, dan Android menampilkan indikator lokasinya sendiri. Butuh izin lokasi aplikasi agen.",
   },
   {
     id: "comms",
-    name: "Call & SMS log, contacts",
+    name: "Log panggilan & SMS, kontak",
     collects:
-      "Who called or texted and when, call durations, and the contact list. Never the text of a message and never call audio.",
+      "Siapa yang menelepon atau mengirim SMS dan kapan, durasi panggilan, serta daftar kontak. Tidak pernah isi pesan dan tidak pernah audio panggilan.",
     childSees:
-      "The agent's notice on the phone says you can see the call & SMS log and contacts. Needs the agent app's call log, SMS and contacts permissions.",
+      "Pemberitahuan agen di ponsel menyatakan Anda bisa melihat log panggilan & SMS serta kontak. Butuh izin log panggilan, SMS, dan kontak dari aplikasi agen.",
   },
   {
     id: "keywords",
-    name: "Keyword alerts",
+    name: "Peringatan kata kunci",
     collects:
-      "When a watched word is typed, shown on screen or arrives by SMS: the word, the app or SMS number, and the time. Never the surrounding text.",
-    childSees: "The agent's notice on the phone says keyword alerts are on.",
+      "Saat kata yang dipantau diketik, tampil di layar, atau masuk lewat SMS: kata, aplikasi atau nomor SMS, dan waktunya. Tidak pernah teks di sekitarnya.",
+    childSees: "Pemberitahuan agen di ponsel menyatakan peringatan kata kunci aktif.",
   },
   {
     id: "web",
-    name: "Web filter & history",
+    name: "Filter web & riwayat",
     collects:
-      "The domains the phone looks up while the filter is on, with a visit count per domain. Never the page, path, query or content. Blocked domains come from your block list.",
+      "Domain yang diakses ponsel selama filter aktif, dengan jumlah kunjungan per domain. Tidak pernah halaman, path, query, atau kontennya. Domain yang diblokir berasal dari daftar blokir Anda.",
     childSees:
-      "Android shows the VPN key while the filter runs. Needs the one-time VPN consent on the phone.",
+      "Android menampilkan ikon VPN selama filter berjalan. Butuh persetujuan VPN satu kali di ponsel.",
   },
   {
     id: "web_history",
-    name: "Domain history",
+    name: "Riwayat domain",
     collects:
-      "Only the domain name, the visit count and the time. Turn it off and blocking keeps working.",
-    childSees: "Nothing extra beyond the web filter notice.",
+      "Hanya nama domain, jumlah kunjungan, dan waktu. Matikan ini dan pemblokiran tetap berjalan.",
+    childSees: "Tidak ada tambahan selain pemberitahuan filter web.",
   },
   {
     id: "notifications",
-    name: "Notification summary",
+    name: "Ringkasan notifikasi",
     collects:
-      "How many notifications each app posted and whether it is muted. Never the title, the text or anything inside a notification.",
+      "Berapa notifikasi yang dipasang tiap aplikasi dan apakah dibisukan. Tidak pernah judul, teks, atau isi notifikasi.",
     childSees:
-      "Android's notification-access screen lists the agent app once you turn this on. Nothing inside a notification is read.",
+      "Layar akses notifikasi Android mencantumkan aplikasi agen setelah ini dinyalakan. Tidak ada isi notifikasi yang dibaca.",
   },
   {
     id: "data_usage",
-    name: "Data usage per app",
+    name: "Pemakaian data per aplikasi",
     collects:
-      "How many bytes each app used on mobile and Wi-Fi, per day. Never which sites or services the traffic reached.",
+      "Berapa byte yang dipakai tiap aplikasi di seluler dan Wi-Fi, per hari. Tidak pernah situs atau layanan yang dituju lalu lintasnya.",
     childSees:
-      "The agent's notice says data usage is counted per app. Android's own data usage screen shows the same totals. Needs the usage-access permission.",
+      "Pemberitahuan agen menyatakan pemakaian data dihitung per aplikasi. Layar pemakaian data Android menunjukkan total yang sama. Butuh izin akses pemakaian.",
   },
 ];
 
@@ -378,7 +378,7 @@ function askToConfirm(dialog: HTMLDialogElement): Promise<boolean> {
 
 /** Shows the disclosure for [c]; resolves true only if the parent confirms. */
 function confirmDisclosure(c: Capability): Promise<boolean> {
-  byId("disclosure-title").textContent = `Turn on ${c.name}?`;
+  byId("disclosure-title").textContent = `Nyalakan ${c.name}?`;
   byId("disclosure-collects").textContent = c.collects;
   byId("disclosure-child").textContent = c.childSees;
   return askToConfirm(byId<HTMLDialogElement>("disclosure-dialog"));
@@ -386,23 +386,23 @@ function confirmDisclosure(c: Capability): Promise<boolean> {
 
 /** Unpairing can't be undone from here, and on a Device Owner phone only a factory reset restores it. */
 function confirmUnpair(d: PairedDevice, status: DeviceStatus | undefined): Promise<boolean> {
-  byId("unpair-title").textContent = `Unpair ${d.device_name}?`;
+  byId("unpair-title").textContent = `Lepas pasangan ${d.device_name}?`;
   const released = d.release_code !== "";
   const rules = released
-    ? "The phone stops following your rules at its next sync"
-    : "An older dashboard paired this phone, so it keeps its last rules until it is paired again or the agent is removed";
+    ? "Ponsel berhenti mengikuti aturan Anda pada sinkronisasi berikutnya"
+    : "Dasbor lama memasangkan ponsel ini, jadi aturan terakhirnya tetap dipakai sampai dipasangkan lagi atau agen dicopot";
   // No status yet (dashboard just started, phone away): the tier is unknown, so say what would happen.
   const tier = status?.enforcement_tier;
-  const reset = "turning that on again needs a factory reset of the phone.";
+  const reset = "menyalakannya lagi butuh reset pabrik ponsel.";
   const deviceOwner = !released
     ? ""
     : tier === "device_owner"
-      ? ` It also leaves Device Owner mode, and ${reset}`
+      ? ` Ini juga keluar dari mode Device Owner, dan ${reset}`
       : !tier
-        ? ` If it is in Device Owner mode, it also leaves it, and ${reset}`
+        ? ` Jika dalam mode Device Owner, ini juga keluar darinya, dan ${reset}`
         : "";
   byId("unpair-text").textContent =
-    `${rules}, and its call log, alerts, location and usage history are deleted from this computer.${deviceOwner}`;
+    `${rules}, dan log panggilan, peringatan, lokasi, serta riwayat pemakaiannya dihapus dari komputer ini.${deviceOwner}`;
   return askToConfirm(byId<HTMLDialogElement>("unpair-dialog"));
 }
 
@@ -414,7 +414,7 @@ async function refreshCapabilities() {
       const li = document.createElement("li");
       li.textContent = `${c.name}: ${on ? "on" : "off"} `;
       const button = document.createElement("button");
-      button.textContent = on ? "Turn off" : "Turn on…";
+      button.textContent = on ? "Matikan" : "Nyalakan…";
       button.addEventListener("click", async () => {
         if (!on && !(await confirmDisclosure(c))) return;
         await invoke("set_capability", { name: c.id, enabled: !on });
@@ -444,7 +444,7 @@ async function submitLockForm(event: SubmitEvent) {
       await invoke("unlock_dashboard", { passphrase });
     } else {
       if (passphrase !== byId<HTMLInputElement>("lock-confirm").value) {
-        error.textContent = "The two passphrases differ.";
+        error.textContent = "Kedua frasa sandi berbeda.";
         return;
       }
       await invoke("create_passphrase", { passphrase });
@@ -464,12 +464,12 @@ async function changePassphrase() {
   const repeat = byId<HTMLInputElement>("passphrase-repeat");
   const result = byId("passphrase-change-result");
   if (replacement.value !== repeat.value) {
-    result.textContent = "The two new passphrases differ.";
+    result.textContent = "Kedua frasa sandi baru berbeda.";
     return;
   }
   try {
     await invoke("change_passphrase", { current: current.value, replacement: replacement.value });
-    result.textContent = "Passphrase changed.";
+    result.textContent = "Frasa sandi diubah.";
   } catch (e) {
     result.textContent = String(e);
   }
@@ -479,7 +479,7 @@ async function changePassphrase() {
 }
 
 function describeStatus(status: DeviceStatus | undefined): string {
-  if (!status) return "no status yet";
+  if (!status) return "belum ada status";
   const usageMin = Math.round(status.usage_today_ms / MS_PER_MINUTE);
   const ageSec = Math.max(0, Math.round(Date.now() / MS_PER_SECOND - status.timestamp));
   const loc = status.location;
@@ -511,8 +511,8 @@ function describeStatus(status: DeviceStatus | undefined): string {
     TIER_LABELS[status.enforcement_tier ?? ""] ?? "",
     status.accessibility_on === false
       ? status.enforcement_tier === "device_owner"
-        ? "⚠️ Accessibility off: apps with a time limit are paused, websites are not blocked"
-        : "⚠️ Accessibility off: app blocking, time limits and website blocking are off"
+        ? "⚠️ Aksesibilitas mati: aplikasi dengan batas waktu dijeda, situs web tidak diblokir"
+        : "⚠️ Aksesibilitas mati: pemblokiran aplikasi, batas waktu, dan pemblokiran situs web nonaktif"
       : "",
     (status.paused_packages ?? []).length > 0 ? `⏸ paused: ${(status.paused_packages ?? []).join(", ")}` : "",
     (status.enforcement_failures ?? []).length > 0
@@ -530,7 +530,7 @@ function fillReportList(selector: string, lines: string[]) {
   const listEl = document.querySelector(selector);
   if (!listEl) return;
   listEl.replaceChildren(
-    ...(lines.length ? lines : ["Nothing yet."]).map((line) => {
+    ...(lines.length ? lines : ["Belum ada."]).map((line) => {
       const li = document.createElement("li");
       li.textContent = line;
       return li;
@@ -548,7 +548,7 @@ async function refreshReport() {
   const token = select.value;
   if (!token) {
     for (const id of ["#report-usage", "#report-data-usage", "#report-categories", "#report-alerts"]) {
-      fillReportList(id, ["Pair a device first."]);
+      fillReportList(id, ["Pasangkan perangkat dulu."]);
     }
     return;
   }
@@ -622,7 +622,7 @@ async function refreshLocationMap() {
   ]);
   const chosen = select.value;
   select.replaceChildren(
-    new Option("All devices", ""),
+    new Option("Semua perangkat", ""),
     ...devices.map((d) => new Option(d.device_name, d.token)),
   );
   select.value = devices.some((d) => d.token === chosen) ? chosen : "";
@@ -638,7 +638,7 @@ async function refreshLocationMap() {
       ? "⚠️ location is off"
       : history.length
         ? `${history.length} stored samples`
-        : "No location samples yet";
+        : "Belum ada sampel lokasi";
 
   const points = history
     .map((h) => ({ lat: h.lat, lon: h.lon }))
@@ -649,7 +649,7 @@ async function refreshLocationMap() {
     const text = document.createElementNS("http://www.w3.org/2000/svg", "text");
     text.setAttribute("x", "20");
     text.setAttribute("y", "30");
-    text.textContent = "Nothing to show on the map yet.";
+    text.textContent = "Belum ada yang ditampilkan di peta.";
     svg.appendChild(text);
     return;
   }
@@ -673,7 +673,7 @@ async function refreshLocationMap() {
     circle.setAttribute("stroke", "#3b82f6");
     circle.setAttribute("stroke-dasharray", "4 3");
     const title = document.createElementNS(ns, "title");
-    title.textContent = `Safe zone: ${zone.name}`;
+    title.textContent = `Zona aman: ${zone.name}`;
     circle.appendChild(title);
     svg.appendChild(circle);
   }
@@ -704,7 +704,7 @@ async function refreshLocationMap() {
     dot.setAttribute("r", "5");
     dot.setAttribute("fill", status.location.trusted === false ? "#f59e0b" : "#16a34a");
     const title = document.createElementNS(ns, "title");
-    title.textContent = `Last location${status.location.trusted === false ? " (mock)" : ""}`;
+    title.textContent = `Lokasi terakhir${status.location.trusted === false ? " (palsu)" : ""}`;
     dot.appendChild(title);
     svg.appendChild(dot);
   }
@@ -720,7 +720,7 @@ async function refreshDeviceList() {
   listEl.replaceChildren();
   if (devices.length === 0) {
     const li = document.createElement("li");
-    li.textContent = "No devices paired yet";
+    li.textContent = "Belum ada perangkat terpasang";
     listEl.appendChild(li);
     return;
   }
@@ -743,7 +743,7 @@ async function refreshDeviceList() {
         try {
           await invoke("unpair_device", { token: d.token });
         } catch (e) {
-          unpairBtn.textContent = "Unpair (failed, try again)";
+          unpairBtn.textContent = "Lepas pasangan (gagal, coba lagi)";
           unpairBtn.title = String(e);
           return;
         }
@@ -762,8 +762,16 @@ async function refreshSilentMode() {
   const active = await invoke<boolean>("get_silent_mode");
   const button = document.querySelector<HTMLButtonElement>("#silent-mode-btn");
   const status = document.querySelector("#silent-mode-status");
-  if (button) button.textContent = active ? "Turn off" : "Turn on";
-  if (status) status.textContent = active ? "On, consent recorded." : "Off.";
+  if (button) button.textContent = active ? "Matikan" : "Nyalakan";
+  if (status) status.textContent = active ? "Aktif, persetujuan tercatat." : "Mati.";
+}
+
+async function refreshChatEvidence() {
+  const active = await invoke<boolean>("get_chat_evidence");
+  const button = document.querySelector<HTMLButtonElement>("#chat-evidence-btn");
+  const status = document.querySelector("#chat-evidence-status");
+  if (button) button.textContent = active ? "Matikan" : "Nyalakan";
+  if (status) status.textContent = active ? "Aktif, persetujuan tercatat." : "Mati.";
 }
 
 async function refreshAuditLog() {
@@ -792,7 +800,7 @@ async function refreshExceptionRequests() {
   listEl.replaceChildren();
   if (requests.length === 0) {
     const li = document.createElement("li");
-    li.textContent = "No pending requests.";
+    li.textContent = "Tidak ada permintaan tertunda.";
     listEl.appendChild(li);
     return;
   }
@@ -803,7 +811,7 @@ async function refreshExceptionRequests() {
         request.time_ms,
       ).toLocaleString()} `;
       const approve = document.createElement("button");
-      approve.textContent = "Allow 15 min";
+      approve.textContent = "Izinkan 15 mnt";
       approve.addEventListener("click", async () => {
         try {
           await invoke("decide_exception_request", {
@@ -848,13 +856,13 @@ async function refreshBlockedApps() {
     ...packages.map((pkg) => {
       const li = document.createElement("li");
       const removeBtn = document.createElement("button");
-      removeBtn.textContent = "Remove";
+      removeBtn.textContent = "Hapus";
       removeBtn.addEventListener("click", async () => {
         await invoke("set_blocked_apps", { packages: packages.filter((p) => p !== pkg) });
         refreshBlockedApps();
       });
       const allowBtn = document.createElement("button");
-      allowBtn.textContent = "Allow 15 min";
+      allowBtn.textContent = "Izinkan 15 mnt";
       allowBtn.addEventListener("click", async () => {
         await invoke("grant_app_exception", { package: pkg, minutes: 15 });
         refreshBlockedApps();
@@ -878,7 +886,7 @@ async function refreshBlockedDomains() {
     ...domains.map((domain) => {
       const li = document.createElement("li");
       const removeBtn = document.createElement("button");
-      removeBtn.textContent = "Remove";
+      removeBtn.textContent = "Hapus";
       removeBtn.addEventListener("click", async () => {
         await invoke("set_blocked_domains", { domains: domains.filter((d) => d !== domain) });
         refreshBlockedDomains();
@@ -988,7 +996,7 @@ async function refreshAppCatalog() {
         li.append(label, " ", document.createTextNode(app.domains.join(", ")));
         if (customIds.has(app.id)) {
           const remove = document.createElement("button");
-          remove.textContent = "Remove";
+          remove.textContent = "Hapus";
           remove.addEventListener("click", async () => {
             try {
               await invoke("delete_custom_app", { id: app.id });
@@ -1004,7 +1012,7 @@ async function refreshAppCatalog() {
     );
   }
 
-  setAppStatus(unknown.length ? `Unknown app ids: ${unknown.join(", ")}` : "");
+  setAppStatus(unknown.length ? `ID aplikasi tidak dikenal: ${unknown.join(", ")}` : "");
 }
 
 const SKIP_REASONS = [
@@ -1045,7 +1053,7 @@ function renderFilterPreview(preview: FilterPreview | null) {
     `${skipSummary(preview.report)} · ${preview.blocked} unique domains · ${preview.size} bytes`,
   ];
   if (preview.duplicate_of) {
-    lines.push(`Already imported as ${preview.duplicate_of}. Import will ask to replace.`);
+    lines.push(`Sudah diimpor sebagai ${preview.duplicate_of}. Impor akan menanyakan penggantian.`);
   }
   for (const sample of (preview.report.samples ?? []).slice(0, 20)) {
     lines.push(`line ${sample.line} [${sample.reason}] ${sample.excerpt}`);
@@ -1077,7 +1085,7 @@ async function refreshFilterSubscriptions() {
           await refreshFilterSubscriptions();
         });
         const remove = document.createElement("button");
-        remove.textContent = "Remove";
+        remove.textContent = "Hapus";
         remove.addEventListener("click", async () => {
           try {
             await invoke("delete_filter_subscription", { id: sub.id });
@@ -1099,7 +1107,7 @@ async function refreshFilterSubscriptions() {
   if (sizeEl) {
     sizeEl.textContent =
       payloadSize > 1024 * 1024
-        ? `Rules payload is ${(payloadSize / (1024 * 1024)).toFixed(1)} MiB.`
+        ? `Ukuran aturan ${(payloadSize / (1024 * 1024)).toFixed(1)} MiB.`
         : "";
   }
 }
@@ -1128,7 +1136,7 @@ function renderNumbers(selector: string, numbers: string[], remove: (n: string) 
     ...numbers.map((n) => {
       const li = document.createElement("li");
       const removeBtn = document.createElement("button");
-      removeBtn.textContent = "Remove";
+      removeBtn.textContent = "Hapus";
       removeBtn.addEventListener("click", () => remove(n));
       li.textContent = `${n} `;
       li.appendChild(removeBtn);
@@ -1159,13 +1167,13 @@ interface DowntimeSchedule {
 }
 
 const WEEKDAY_NAMES: Record<string, string> = {
-  mon: "Mon",
-  tue: "Tue",
-  wed: "Wed",
-  thu: "Thu",
-  fri: "Fri",
-  sat: "Sat",
-  sun: "Sun",
+  mon: "Sen",
+  tue: "Sel",
+  wed: "Rab",
+  thu: "Kam",
+  fri: "Jum",
+  sat: "Sab",
+  sun: "Min",
 };
 
 function minutesOf(value: string): number | null {
@@ -1197,9 +1205,9 @@ async function refreshDowntime() {
     ...downtime.map((schedule, index) => {
       const li = document.createElement("li");
       const removeBtn = document.createElement("button");
-      removeBtn.textContent = "Remove";
+      removeBtn.textContent = "Hapus";
       removeBtn.addEventListener("click", () => saveDowntime(downtime.filter((_, i) => i !== index)));
-      const days = schedule.days.map((d) => WEEKDAY_NAMES[d] ?? d).join(", ") || "No days";
+      const days = schedule.days.map((d) => WEEKDAY_NAMES[d] ?? d).join(", ") || "Tanpa hari";
       const state = schedule.active ? "" : " (inactive)";
       li.textContent = `${days} ${minuteLabel(schedule.start_minute)}-${minuteLabel(schedule.end_minute)}${state} `;
       li.appendChild(removeBtn);
@@ -1221,7 +1229,7 @@ async function refreshAlwaysAllowed() {
     ...packages.map((pkg) => {
       const li = document.createElement("li");
       const removeBtn = document.createElement("button");
-      removeBtn.textContent = "Remove";
+      removeBtn.textContent = "Hapus";
       removeBtn.addEventListener("click", () => saveAlwaysAllowed(packages.filter((p) => p !== pkg)));
       li.textContent = `${pkg} `;
       li.appendChild(removeBtn);
@@ -1239,7 +1247,7 @@ async function refreshKeywords() {
     ...keywords.map((keyword) => {
       const li = document.createElement("li");
       const removeBtn = document.createElement("button");
-      removeBtn.textContent = "Remove";
+      removeBtn.textContent = "Hapus";
       removeBtn.addEventListener("click", async () => {
         await invoke("set_keywords", { keywords: keywords.filter((k) => k !== keyword) });
         refreshKeywords();
@@ -1260,9 +1268,9 @@ function describeKeywordAlert(a: KeywordAlert, who: string): string {
       case "seen":
         return `saw ${word} in ${a.app}`;
       case "sms-received":
-        return `got an SMS with ${word} from ${a.address}`;
+        return `menerima SMS dengan ${word} dari ${a.address}`;
       case "sms-sent":
-        return `sent an SMS with ${word} to ${a.address}`;
+        return `mengirim SMS dengan ${word} ke ${a.address}`;
       default:
         return `${word} (${a.kind})`;
     }
@@ -1282,7 +1290,7 @@ async function refreshKeywordAlerts() {
   const recent = alerts.slice(0, MAX_EVENTS_SHOWN); // stored newest first
   const lines =
     recent.length === 0
-      ? ["No keyword alerts yet"]
+      ? ["Belum ada peringatan kata kunci"]
       : recent.map((a) => describeKeywordAlert(a, names.get(a.token) ?? "unpaired device"));
   listEl.append(
     ...lines.map((line) => {
@@ -1303,7 +1311,7 @@ async function refreshTimeLimits() {
       const li = document.createElement("li");
       li.textContent = `${pkg} — ${minutes} min/day `;
       const removeBtn = document.createElement("button");
-      removeBtn.textContent = "Remove";
+      removeBtn.textContent = "Hapus";
       removeBtn.addEventListener("click", async () => {
         const current = await invoke<Record<string, number>>("get_time_limits");
         delete current[pkg];
@@ -1326,7 +1334,7 @@ async function refreshZones() {
       const li = document.createElement("li");
       li.textContent = `${zone.name} — ${zone.lat.toFixed(COORD_DECIMALS)}, ${zone.lon.toFixed(COORD_DECIMALS)}, radius ${zone.radius_m} m `;
       const removeBtn = document.createElement("button");
-      removeBtn.textContent = "Remove";
+      removeBtn.textContent = "Hapus";
       removeBtn.addEventListener("click", async () => {
         await invoke("set_zones", { zones: zones.filter((z) => z.name !== zone.name) });
         refreshZones();
@@ -1349,7 +1357,7 @@ async function refreshGeofenceEvents() {
   const recent = events.slice(-MAX_EVENTS_SHOWN).reverse(); // newest first
   if (recent.length === 0) {
     const li = document.createElement("li");
-    li.textContent = "No geofence events yet";
+    li.textContent = "Belum ada peristiwa zona";
     listEl.appendChild(li);
     return;
   }
@@ -1384,7 +1392,7 @@ function renderDeviceReport(name: string, weekly: WeeklyUsage): HTMLElement[] {
     .slice(0, MAX_REPORT_APPS);
   if (apps.length === 0) {
     const empty = document.createElement("p");
-    empty.textContent = "No activity recorded yet";
+    empty.textContent = "Belum ada aktivitas tercatat";
     return [heading, empty];
   }
   const list = document.createElement("ul");
@@ -1407,7 +1415,7 @@ async function renderPerDevice(selector: string, render: (d: PairedDevice) => Pr
   container.replaceChildren();
   if (devices.length === 0) {
     const empty = document.createElement("p");
-    empty.textContent = "No devices paired yet";
+    empty.textContent = "Belum ada perangkat terpasang";
     container.appendChild(empty);
     return;
   }
@@ -1437,7 +1445,7 @@ async function refreshSos() {
       dismissBtn.textContent = "Dismiss";
       dismissBtn.setAttribute(
         "aria-label",
-        `Dismiss SOS from ${names.get(alert.token) ?? "unpaired device"} at ${when}`,
+        `Tutup SOS dari ${names.get(alert.token) ?? "perangkat tidak terpasang"} pada ${when}`,
       );
       dismissBtn.addEventListener("click", async () => {
         await invoke("dismiss_sos", { id: alert.id });
@@ -1447,6 +1455,32 @@ async function refreshSos() {
       return li;
     }),
   );
+  setSummarySos(alerts.length);
+}
+
+function setSummarySos(count: number) {
+  const value = document.querySelector("#summary-sos");
+  const card = value?.closest(".status-card");
+  if (value) value.textContent = count === 0 ? "None" : `${count} active`;
+  card?.classList.toggle("is-alert", count > 0);
+}
+
+async function refreshSummary() {
+  const [devices, statuses, requests] = await Promise.all([
+    invoke<PairedDevice[]>("list_paired_devices"),
+    invoke<DeviceStatus[]>("list_device_status"),
+    invoke<{ id: string }[]>("get_exception_requests"),
+  ]);
+  const set = (selector: string, text: string) => {
+    const el = document.querySelector(selector);
+    if (el) el.textContent = text;
+  };
+  const usage = statuses.reduce((sum, s) => sum + (s.usage_today_ms ?? 0), 0);
+  const issues = statuses.filter((s) => s.accessibility_on === false).length;
+  set("#summary-devices", devices.length === 0 ? "Belum ada" : `${devices.length} terpasang`);
+  set("#summary-usage", formatDuration(usage));
+  set("#summary-exceptions", String(requests.length));
+  set("#summary-agent", issues === 0 ? "OK" : `${issues} issue${issues === 1 ? "" : "s"}`);
 }
 
 async function refreshEmergencyContact() {
@@ -1500,7 +1534,7 @@ async function refreshDomainHistory() {
 }
 
 async function clearDomainHistory() {
-  if (!confirm("Clear the web history of every paired phone?")) return;
+  if (!confirm("Hapus riwayat web semua ponsel terpasang?")) return;
   const devices = await invoke<PairedDevice[]>("list_paired_devices");
   for (const d of devices) await invoke("clear_domain_history", { token: d.token });
   await refreshDomainHistory();
@@ -1511,7 +1545,7 @@ async function runBackup(importing: boolean) {
   const passphrase = document.querySelector<HTMLInputElement>("#backup-passphrase")?.value ?? "";
   const status = document.querySelector("#backup-status");
   if (!path.trim() || !passphrase) {
-    if (status) status.textContent = "path and passphrase are required";
+    if (status) status.textContent = "path dan frasa sandi wajib diisi";
     return;
   }
   try {
@@ -1524,7 +1558,7 @@ async function runBackup(importing: boolean) {
       if (status) status.textContent = "exported";
     }
   } catch (e) {
-    if (status) status.textContent = `failed: ${e}`;
+    if (status) status.textContent = `gagal: ${e}`;
   }
 }
 
@@ -1546,7 +1580,7 @@ function describeCall(c: CallEntry): string {
 }
 
 function describeSms(s: SmsEntry): string {
-  const direction = s.kind === "sent" ? "to" : "from";
+  const direction = s.kind === "sent" ? "ke" : "dari";
   const blocked = s.blocked ? " (blocked number)" : "";
   return `${new Date(s.time_ms).toLocaleString()} — ${s.kind} ${direction} ${s.address}${blocked}`;
 }
@@ -1573,9 +1607,9 @@ function renderComms(name: string, comms: Comms): HTMLElement[] {
   heading.textContent = name;
   return [
     heading,
-    detailsList("Calls", comms.calls.map(describeCall)),
+    detailsList("Panggilan", comms.calls.map(describeCall)),
     detailsList("SMS", comms.sms.map(describeSms)),
-    detailsList("Contacts", comms.contacts.map((c) => `${c.name} — ${c.number}`)),
+    detailsList("Kontak", comms.contacts.map((c) => `${c.name} — ${c.number}`)),
   ];
 }
 
@@ -1595,6 +1629,7 @@ function refreshAll() {
   refreshLocationMap();
   refreshReport();
   refreshSilentMode();
+  refreshChatEvidence();
   refreshBlockedDomains();
   refreshAppCatalog();
   refreshFilterSubscriptions();
@@ -1607,6 +1642,7 @@ function refreshAll() {
   refreshZones();
   refreshGeofenceEvents();
   refreshSos();
+  refreshSummary();
   refreshEmergencyContact();
   refreshDomainHistory();
   refreshNotifications();
@@ -1648,7 +1684,7 @@ window.addEventListener("DOMContentLoaded", () => {
     const select = document.querySelector<HTMLSelectElement>("#map-device");
     const token = select?.value;
     if (!token) return;
-    if (!confirm("Delete this device's stored location history? Export a backup first if you need it.")) {
+    if (!confirm("Hapus riwayat lokasi tersimpan perangkat ini? Ekspor cadangan dulu jika perlu.")) {
       return;
     }
     try {
@@ -1657,13 +1693,19 @@ window.addEventListener("DOMContentLoaded", () => {
       refreshLocationMap();
     }
   });
+  document.querySelector("#chat-evidence-btn")?.addEventListener("click", async () => {
+    const active = await invoke<boolean>("get_chat_evidence");
+    await invoke("set_chat_evidence", { enabled: !active });
+    refreshChatEvidence();
+    refreshAuditLog();
+  });
   document.querySelector("#retention-save")?.addEventListener("click", async () => {
     const kind = document.querySelector<HTMLSelectElement>("#retention-kind")?.value;
     const days = Number(document.querySelector<HTMLInputElement>("#retention-days")?.value);
     const status = document.querySelector("#retention-status");
     try {
       await invoke("set_retention_days", { kind, days });
-      if (status) status.textContent = `Saved: ${kind} kept ${days} days.`;
+      if (status) status.textContent = `Tersimpan: ${kind} disimpan ${days} hari.`;
     } catch (e) {
       if (status) status.textContent = String(e);
     }
@@ -1672,17 +1714,17 @@ window.addEventListener("DOMContentLoaded", () => {
     const status = document.querySelector("#retention-status");
     try {
       const removed = await invoke<number>("prune_records");
-      if (status) status.textContent = `Pruned ${removed} old records.`;
+      if (status) status.textContent = `${removed} catatan lama dipangkas.`;
     } catch (e) {
       if (status) status.textContent = String(e);
     }
   });
   document.querySelector("#delete-all-records")?.addEventListener("click", async () => {
     const status = document.querySelector("#retention-status");
-    if (!confirm("Delete all stored child data? Export a backup first. This cannot be undone.")) return;
+    if (!confirm("Hapus semua data anak tersimpan? Ekspor cadangan dulu. Tindakan ini tidak bisa dibatalkan.")) return;
     try {
       const removed = await invoke<number>("delete_all_records");
-      if (status) status.textContent = `Deleted ${removed} records.`;
+      if (status) status.textContent = `${removed} catatan dihapus.`;
     } catch (e) {
       if (status) status.textContent = String(e);
     }
@@ -1785,7 +1827,7 @@ window.addEventListener("DOMContentLoaded", () => {
     idInput.value = "";
     nameInput.value = "";
     domainsInput.value = "";
-    setAppStatus("App saved.");
+    setAppStatus("Aplikasi disimpan.");
     await refreshAppCatalog();
   });
   document.querySelector("#app-catalog-export-btn")?.addEventListener("click", async () => {
@@ -1793,7 +1835,7 @@ window.addEventListener("DOMContentLoaded", () => {
     if (!area) return;
     try {
       area.value = await invoke<string>("export_app_catalog");
-      setAppStatus("Catalog exported.");
+      setAppStatus("Katalog diekspor.");
     } catch (e) {
       setAppStatus(String(e));
     }
@@ -1803,7 +1845,7 @@ window.addEventListener("DOMContentLoaded", () => {
     if (!area || !area.value.trim()) return;
     try {
       const count = await invoke<number>("import_app_catalog", { json: area.value });
-      setAppStatus(`Imported ${count} app(s).`);
+      setAppStatus(`${count} aplikasi diimpor.`);
       await refreshAppCatalog();
     } catch (e) {
       setAppStatus(String(e));
@@ -1824,7 +1866,7 @@ window.addEventListener("DOMContentLoaded", () => {
     const path = document.querySelector<HTMLInputElement>("#filter-path")?.value.trim();
     const name = document.querySelector<HTMLInputElement>("#filter-name")?.value.trim();
     if (!path || !name) {
-      setFilterStatus("Path and name are required.");
+      setFilterStatus("Path dan nama wajib diisi.");
       return;
     }
     try {
@@ -1832,7 +1874,7 @@ window.addEventListener("DOMContentLoaded", () => {
       renderFilterPreview(preview);
       let replace = false;
       if (preview.duplicate_of) {
-        replace = confirm(`Already imported as ${preview.duplicate_of}. Replace it?`);
+        replace = confirm(`Sudah diimpor sebagai ${preview.duplicate_of}. Ganti?`);
         if (!replace) return;
       }
       const sub = await invoke<FilterSubscription>("apply_filter_import", {
@@ -1840,7 +1882,7 @@ window.addEventListener("DOMContentLoaded", () => {
         name,
         replace,
       });
-      setFilterStatus(`Imported ${sub.name} (${sub.id}).`);
+      setFilterStatus(`${sub.name} (${sub.id}) diimpor.`);
       await refreshFilterSubscriptions();
     } catch (e) {
       setFilterStatus(String(e));
@@ -1869,7 +1911,7 @@ window.addEventListener("DOMContentLoaded", () => {
       if (!input) return;
       const number = phoneNumber(input.value);
       if (!number) {
-        input.setCustomValidity("Enter a phone number: digits, spaces, +, (, ) and - only");
+        input.setCustomValidity("Masukkan nomor telepon: hanya angka, spasi, +, (, ), dan -");
         input.reportValidity();
         return;
       }
@@ -1892,15 +1934,15 @@ window.addEventListener("DOMContentLoaded", () => {
     const startMinute = start?.value ? minutesOf(start.value) : null;
     const endMinute = end?.value ? minutesOf(end.value) : null;
     if (startMinute == null || endMinute == null) {
-      alert("Pick a start and an end time.");
+      alert("Pilih waktu mulai dan selesai.");
       return;
     }
     if (startMinute === endMinute) {
-      alert("Start and end must differ.");
+      alert("Waktu mulai dan selesai harus berbeda.");
       return;
     }
     if (days.length === 0) {
-      alert("Pick at least one day.");
+      alert("Pilih minimal satu hari.");
       return;
     }
     const downtime = await invoke<DowntimeSchedule[]>("get_downtime");
@@ -1929,10 +1971,10 @@ window.addEventListener("DOMContentLoaded", () => {
     const pkg = pkgInput.value.trim();
     // valueAsNumber is NaN for an empty field; Number("") would be 0, a whole-day block nobody chose.
     const minutes = minInput.valueAsNumber;
-    if (!pkg) return refuse(pkgInput, "Enter the app's package name, e.g. com.instagram.android");
+    if (!pkg) return refuse(pkgInput, "Masukkan nama package aplikasi, mis. com.instagram.android");
     // Whole minutes within a day: 0.4 would round to a whole-day block, and a huge number overflows the phone's Int.
     if (!Number.isInteger(minutes) || minutes < 0 || minutes > MINUTES_PER_DAY) {
-      return refuse(minInput, `Enter whole minutes per day, 0 to ${MINUTES_PER_DAY} (0 blocks the app all day)`);
+      return refuse(minInput, `Masukkan menit bulat per hari, 0 sampai ${MINUTES_PER_DAY} (0 memblokir aplikasi sepanjang hari)`);
     }
     const current = await invoke<Record<string, number>>("get_time_limits");
     try {
