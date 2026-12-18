@@ -13,6 +13,7 @@ import android.os.Bundle
 import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import androidx.core.content.ContextCompat
@@ -133,21 +134,23 @@ class MainActivity : Activity() {
             }
         }
 
-        setContentView(LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(48, 96, 48, 48)
-            addView(statusView)
-            addView(hostInput)
-            addView(portInput)
-            addView(codeInput)
-            addView(pairButton)
-            addView(locationButton)
-            addView(commsButton)
-            addView(callsButton)
-            addView(mediaButton)
-            addView(sosButton)
-            addView(webButton)
-            addView(notificationsButton)
+        setContentView(ScrollView(this).apply {
+            addView(LinearLayout(this@MainActivity).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(48, 96, 48, 48)
+                addView(statusView)
+                addView(hostInput)
+                addView(portInput)
+                addView(codeInput)
+                addView(pairButton)
+                addView(locationButton)
+                addView(commsButton)
+                addView(callsButton)
+                addView(mediaButton)
+                addView(sosButton)
+                addView(webButton)
+                addView(notificationsButton)
+            })
         })
     }
 
