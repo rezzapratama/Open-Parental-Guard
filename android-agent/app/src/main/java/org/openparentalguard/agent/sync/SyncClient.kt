@@ -315,6 +315,7 @@ object SyncClient {
         }
         EnforcementFailures.resolve("rules_rejected")
         RulesStore.rulesLoaded = true
+        ChatEvidenceStore.deleteBefore(context, RulesStore.chatEvidenceWipeBeforeMs)
         if (!wasLoaded || RulesStore.capabilities != before) SyncForegroundService.showNotice(context)
         return true
     }

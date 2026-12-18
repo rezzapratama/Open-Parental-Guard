@@ -428,6 +428,14 @@ fn set_chat_evidence(
 }
 
 #[tauri::command]
+fn wipe_chat_evidence(state: tauri::State<Arc<SharedSyncState>>) -> Result<u64, String> {
+    let mut guard = state.lock().unwrap();
+    let cutoff = guard.wipe_chat_evidence()?;
+    guard.record_audit("chat_evidence.wipe", &cutoff.to_string());
+    Ok(cutoff)
+}
+
+#[tauri::command]
 fn get_audit_log(
     limit: u32,
     state: tauri::State<Arc<SharedSyncState>>,
@@ -784,6 +792,7 @@ fn commands<R: tauri::Runtime>(invoke: tauri::ipc::Invoke<R>) -> bool {
         set_silent_mode,
         get_chat_evidence,
         set_chat_evidence,
+        wipe_chat_evidence,
         list_location_history,
         get_data_usage,
         get_blocked_categories,

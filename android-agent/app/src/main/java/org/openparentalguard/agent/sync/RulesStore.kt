@@ -32,6 +32,9 @@ object RulesStore {
     /** Consent bukti obrolan AI dari aturan terakhir. */
     val chatEvidenceConsent: Boolean get() = engine?.rules()?.chatEvidenceConsent ?: false
 
+    /** Waktu cut-off hapus bukti obrolan dari orang tua; 0 berarti tidak ada. */
+    val chatEvidenceWipeBeforeMs: ULong get() = engine?.rules()?.chatEvidenceWipeBeforeMs ?: 0uL
+
     /** Store lokal terenkripsi yang sama dengan aturan, untuk modul lain. */
     fun sharedStorage(context: Context): Storage? = store(context)
 

@@ -25,6 +25,8 @@ pub struct FamilyRules {
     pub silent_mode: bool,
     /// Consent bukti tangkapan layar obrolan AI. Aditif.
     pub chat_evidence_consent: bool,
+    /// Hapus bukti obrolan yang lebih lama dari waktu ini. Idempoten.
+    pub chat_evidence_wipe_before_ms: u64,
 }
 
 /// Aturan panggilan masuk.

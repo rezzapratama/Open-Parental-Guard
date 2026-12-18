@@ -79,4 +79,20 @@ object ChatEvidenceStore {
         }
         return removed
     }
+
+    /** Menghapus bukti yang diambil sebelum `beforeMs`. Idempoten. */
+    fun deleteBefore(context: Context, beforeMs: ULong): Int {
+        if (beforeMs == 0uL) return 0
+        val storage = RulesStore.sharedStorage(context) ?: return 0
+        val records = try {
+            storage.query(RecordKind.CHAT_EVIDENCE, 0u, beforeMs, QUERY_LIMIT, 0u)
+        } catch (e: Exception) {
+            return 0
+        }
+        var removed = 0
+        for (record in records) {
+            if (record.occurredAtMs < beforeMs && storage.delete(record.id)) removed++
+        }
+        return removed
+    }
 }

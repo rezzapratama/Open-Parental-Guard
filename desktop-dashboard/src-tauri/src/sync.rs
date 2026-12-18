@@ -693,6 +693,8 @@ pub struct SyncState {
     pub silent_mode_consent: Option<opg_core::ConsentRecord>,
     /// Recorded guardian consent for AI-chat screenshot evidence, persisted.
     pub chat_evidence_consent: Option<opg_core::ConsentRecord>,
+    /// Parent asked to delete AI-chat evidence older than this time.
+    pub chat_evidence_wipe_before_ms: u64,
     pub call_rules: CallRules,
     pub capabilities: Capabilities,
     /// Latest per-package notification summary per device (token -> entries), persisted.
@@ -1099,6 +1101,19 @@ impl SyncState {
             next,
             &mut self.chat_evidence_consent,
         )
+    }
+
+    /// Asks the phone to delete all AI-chat evidence captured so far.
+    /// Returns the cutoff time; applying the same rules again is harmless.
+    pub fn wipe_chat_evidence(&mut self) -> Result<u64, String> {
+        let now = now_ms();
+        save_then_keep(
+            &mut self.store,
+            "chat-evidence-wipe.json",
+            now,
+            &mut self.chat_evidence_wipe_before_ms,
+        )?;
+        Ok(now)
     }
 
     pub fn set_keywords(&mut self, keywords: Vec<String>) -> Result<(), String> {
@@ -1898,6 +1913,7 @@ impl SyncState {
         self.blocked_categories = self.store.load("blocked-categories.json").0;
         self.silent_mode_consent = self.store.load("silent-mode.json").0;
         self.chat_evidence_consent = self.store.load("chat-evidence.json").0;
+        self.chat_evidence_wipe_before_ms = self.store.load("chat-evidence-wipe.json").0;
         self.call_rules = self.store.load_rules("call-rules.json");
         self.capabilities = self.store.load_rules("capabilities.json");
         self.downtime = self.store.load_rules("downtime.json");
@@ -2112,6 +2128,7 @@ struct RulesResponse {
     app_exceptions: Vec<opg_core::policy::exception::TemporaryException>,
     silent_mode: bool,
     chat_evidence_consent: bool,
+    chat_evidence_wipe_before_ms: u64,
 }
 
 pub fn handle_rules(sync: &SharedSyncState) -> tiny_http::Response<std::io::Cursor<Vec<u8>>> {
@@ -2143,6 +2160,7 @@ fn try_rules_json(s: &SyncState) -> Result<String, String> {
         app_exceptions: s.app_exceptions.clone(),
         silent_mode: s.silent_mode(),
         chat_evidence_consent: s.chat_evidence(),
+        chat_evidence_wipe_before_ms: s.chat_evidence_wipe_before_ms,
     })
     .map_err(|e| e.to_string())
 }
@@ -2420,11 +2438,12 @@ mod tests {
             app_exceptions: vec![],
             silent_mode: false,
             chat_evidence_consent: false,
+            chat_evidence_wipe_before_ms: 0,
         })
         .unwrap();
         assert_eq!(
             json,
-            r#"{"blocked_packages":["com.android.chrome"],"time_limits":{},"blocked_domains":[],"keywords":["judi online"],"call_rules":{"blocked":["+6281"],"allowed":["+6282"],"allowed_only":true},"capabilities":{"location":false,"comms":false,"keywords":false,"web":false,"web_history":false,"notifications":false,"data_usage":false},"downtime":[],"always_allowed":[],"zones":[],"emergency_contact":"","app_exceptions":[],"silent_mode":false,"chat_evidence_consent":false}"#
+            r#"{"blocked_packages":["com.android.chrome"],"time_limits":{},"blocked_domains":[],"keywords":["judi online"],"call_rules":{"blocked":["+6281"],"allowed":["+6282"],"allowed_only":true},"capabilities":{"location":false,"comms":false,"keywords":false,"web":false,"web_history":false,"notifications":false,"data_usage":false},"downtime":[],"always_allowed":[],"zones":[],"emergency_contact":"","app_exceptions":[],"silent_mode":false,"chat_evidence_consent":false,"chat_evidence_wipe_before_ms":0}"#
         );
     }
 
@@ -2446,11 +2465,12 @@ mod tests {
             app_exceptions: vec![],
             silent_mode: false,
             chat_evidence_consent: false,
+            chat_evidence_wipe_before_ms: 0,
         })
         .unwrap();
         assert_eq!(
             json,
-            r#"{"blocked_packages":[],"time_limits":{"com.instagram.android":30},"blocked_domains":[],"keywords":[],"call_rules":{"blocked":[],"allowed":[],"allowed_only":false},"capabilities":{"location":false,"comms":false,"keywords":false,"web":false,"web_history":false,"notifications":false,"data_usage":false},"downtime":[],"always_allowed":[],"zones":[],"emergency_contact":"","app_exceptions":[],"silent_mode":false,"chat_evidence_consent":false}"#
+            r#"{"blocked_packages":[],"time_limits":{"com.instagram.android":30},"blocked_domains":[],"keywords":[],"call_rules":{"blocked":[],"allowed":[],"allowed_only":false},"capabilities":{"location":false,"comms":false,"keywords":false,"web":false,"web_history":false,"notifications":false,"data_usage":false},"downtime":[],"always_allowed":[],"zones":[],"emergency_contact":"","app_exceptions":[],"silent_mode":false,"chat_evidence_consent":false,"chat_evidence_wipe_before_ms":0}"#
         );
     }
 
@@ -2641,11 +2661,12 @@ mod tests {
             app_exceptions: vec![],
             silent_mode: false,
             chat_evidence_consent: false,
+            chat_evidence_wipe_before_ms: 0,
         })
         .unwrap();
         assert_eq!(
             json,
-            r#"{"blocked_packages":[],"time_limits":{},"blocked_domains":["example.com"],"keywords":[],"call_rules":{"blocked":[],"allowed":[],"allowed_only":false},"capabilities":{"location":false,"comms":false,"keywords":false,"web":false,"web_history":false,"notifications":false,"data_usage":false},"downtime":[],"always_allowed":[],"zones":[],"emergency_contact":"","app_exceptions":[],"silent_mode":false,"chat_evidence_consent":false}"#
+            r#"{"blocked_packages":[],"time_limits":{},"blocked_domains":["example.com"],"keywords":[],"call_rules":{"blocked":[],"allowed":[],"allowed_only":false},"capabilities":{"location":false,"comms":false,"keywords":false,"web":false,"web_history":false,"notifications":false,"data_usage":false},"downtime":[],"always_allowed":[],"zones":[],"emergency_contact":"","app_exceptions":[],"silent_mode":false,"chat_evidence_consent":false,"chat_evidence_wipe_before_ms":0}"#
         );
     }
 

@@ -157,7 +157,7 @@
 - [ ] T044 [US5] Tampilkan sesi aktif ke anak dalam mode normal dan pilih kamera depan/belakang selama sesi di dashboard serta `android-agent/.../remote/` (FR-051, FR-054).
 - [x] T045 [US5] Implementasikan mode senyap dengan persetujuan wali yang tercatat dan dapat dicabut. Jangan sembunyikan indikator OS di `opg-core/src/storage/` dan `android-agent/.../service/`, dengan uji consent wajib (FR-004, FR-053).
 - [x] T046 [US5] Implementasikan deteksi kata kunci lokal pada media sosial dan chat. Simpan hanya event kecocokan, bukan isi pesan, di `opg-core/src/detect/` dan `android-agent/.../detect/`, dengan uji isi tidak pernah keluar perangkat (FR-058, FR-060).
-- [ ] T047 [US5] Implementasikan tangkapan layar obrolan AI saat kata kunci cocok dan consent aktif di `opg-core/src/media/mod.rs` dan `opg-core/src/storage/`. Enkripsi bukti, batasi retensi 30 hari, dan sediakan penghapusan (FR-059), dengan uji tanpa consent tidak ada tangkapan.
+- [x] T047 [US5] Implementasikan tangkapan layar obrolan AI saat kata kunci cocok dan consent aktif di `opg-core/src/media/mod.rs` dan `opg-core/src/storage/`. Enkripsi bukti, batasi retensi 30 hari, dan sediakan penghapusan (FR-059), dengan uji tanpa consent tidak ada tangkapan.
 - [ ] T048 [US5] Implementasikan blokir panggilan/SMS dari nomor tak dikenal atau spam, pengecualian nomor darurat yang selalu lolos, dan visibilitas upaya blokir ke anak serta orang tua di `opg-core/src/policy/` dan `android-agent/.../service/CallGuardService.kt` (FR-061, FR-062, FR-063), dengan uji nomor darurat tidak pernah diblokir.
 
 **Checkpoint**: Seluruh story berfungsi.
