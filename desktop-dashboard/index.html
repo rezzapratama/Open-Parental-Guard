@@ -57,10 +57,13 @@
       </p>
       <button id="refresh-btn">Muat ulang</button>
       <button id="lock-btn">Kunci</button>
+      <select id="global-device" aria-label="Saring tampilan per perangkat">
+        <option value="">Semua perangkat</option>
+      </select>
       <span id="last-updated" class="hint" role="status"></span>
 
       <details class="group" id="group-status" open>
-        <summary>Perangkat &amp; koneksi</summary>
+        <summary>Perangkat &amp; koneksi <span class="stamp" data-stamp="status"></span></summary>
       <h2>Perangkat terpasang</h2>
       <ul id="device-list"></ul>
       <p>
@@ -97,7 +100,7 @@
 
       </details>
       <details class="group" id="group-connection" open>
-        <summary>Koneksi</summary>
+        <summary>Koneksi <span class="stamp" data-stamp="connection"></span></summary>
         <p class="hint">Alamat dan kode untuk memasangkan ponsel anak. Path jarak jauh hanya perlu bila dasbor dihubungkan lewat Tailscale.</p>
       <details id="pairing-details" open>
         <summary>Pasangkan perangkat</summary>
@@ -123,14 +126,14 @@
       </details>
 
       <details class="group" id="group-queue">
-        <summary>Permintaan</summary>
+        <summary>Permintaan <span class="stamp" data-stamp="queue"></span></summary>
       <h2>Permintaan pengecualian</h2>
       <p>Permintaan dari ponsel anak. Menyetujui butuh dasbor ini terbuka.</p>
       <ul id="exception-requests-list"></ul>
 
       </details>
       <details class="group" id="group-rules">
-        <summary>Aturan</summary>
+        <summary>Aturan <span class="stamp" data-stamp="rules"></span></summary>
         <p class="hint">Aturan di grup ini berlaku untuk semua perangkat yang terpasang.</p>
         <p class="hint">Tiga sumber aturan: daftar langsung (package/domain spesifik), katalog aplikasi (domain aplikasi), dan daftar filter (domain eksternal). Periksa ketiganya sebelum menambah aturan ganda.</p>
       <h2>Peringatan kata kunci</h2>
@@ -268,7 +271,7 @@
 
       </details>
       <details class="group" id="group-activity">
-        <summary>Aktivitas</summary>
+        <summary>Aktivitas <span class="stamp" data-stamp="activity"></span></summary>
         <p class="hint">Bagian dengan pemilih perangkat berlaku untuk perangkat itu; sisanya menggabungkan semua perangkat.</p>
       <h2>Peristiwa zona</h2>
       <ul id="geofence-events-list"></ul>
@@ -295,6 +298,13 @@
         <button id="map-clear-history">Hapus riwayat</button>
       </p>
       <svg id="location-map" viewBox="0 0 400 260" width="400" height="260" role="img" aria-label="Peta lokasi terakhir anak dan zona aman"></svg>
+      <ul class="map-legend">
+        <li><span class="legend-dot" style="background:#16a34a"></span> Lokasi terakhir</li>
+        <li><span class="legend-dot" style="background:#6b7280"></span> Sampel riwayat</li>
+        <li><span class="legend-dot" style="background:#f59e0b"></span> Tidak tepercaya</li>
+        <li><span class="legend-dot legend-ring"></span> Zona aman</li>
+      </ul>
+      <p id="map-detail" class="hint" role="status">Pilih titik di peta untuk melihat detailnya.</p>
       <p class="hint">Skema posisi relatif, bukan peta jalan.</p>
 
       <h2>Log audit</h2>
@@ -313,7 +323,7 @@
 
       </details>
       <details class="group" id="group-settings">
-        <summary>Pengaturan</summary>
+        <summary>Pengaturan <span class="stamp" data-stamp="settings"></span></summary>
       <h2>Cadangan</h2>
       <div class="row">
         <input id="backup-path" placeholder="path file (mis. ~/pagari-backup.opg)" size="36" aria-label="Path file cadangan" />

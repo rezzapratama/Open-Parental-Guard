@@ -209,7 +209,7 @@ async function saveRemoteConfig() {
     await refreshPairingInfo();
     if (statusEl) statusEl.textContent = host.trim() ? "tersimpan" : "dikosongkan";
   } catch (e) {
-    if (statusEl) statusEl.textContent = `gagal menyimpan: ${e}`;
+    if (statusEl) statusEl.textContent = fail("Menyimpan path jarak jauh", e);
   }
 }
 
@@ -587,7 +587,7 @@ async function submitLockForm(event: SubmitEvent) {
       await invoke("create_passphrase", { passphrase });
     }
   } catch (e) {
-    error.textContent = String(e);
+    error.textContent = fail(passphraseConfigured ? "Membuka kunci" : "Membuat frasa sandi", e);
     input.value = "";
     return;
   }
@@ -608,12 +608,12 @@ async function changePassphrase() {
     await invoke("change_passphrase", { current: current.value, replacement: replacement.value });
     result.textContent = "Frasa sandi diubah.";
   } catch (e) {
-    result.textContent = String(e);
+    result.textContent = fail("Mengubah frasa sandi", e);
   }
 }
 
-function describeStatus(status: DeviceStatus | undefined): string {
-  if (!status) return "belum ada status";
+function statusParts(status: DeviceStatus | undefined): string[] {
+  if (!status) return [];
   const usageMin = Math.round(status.usage_today_ms / MS_PER_MINUTE);
   const ageSec = Math.max(0, Math.round(Date.now() / MS_PER_SECOND - status.timestamp));
   const loc = status.location;
@@ -655,9 +655,12 @@ function describeStatus(status: DeviceStatus | undefined): string {
           .join(", ")}`
       : "",
     ageSec > OFFLINE_AFTER_SEC ? `⚠️ offline, sinkronisasi terakhir ${formatAge(ageSec)} lalu` : `diperbarui ${ageSec} detik lalu`,
-  ]
-    .filter((part) => part !== "")
-    .join(" — ");
+  ].filter((part) => part !== "");
+}
+
+function isStatusOnline(status: DeviceStatus | undefined): boolean {
+  if (!status) return false;
+  return Math.max(0, Date.now() / MS_PER_SECOND - status.timestamp) <= OFFLINE_AFTER_SEC;
 }
 
 function fillReportList(selector: string, lines: string[]) {
@@ -799,6 +802,22 @@ async function refreshLocationMap() {
   const y = (lat: number) => 20 + ((latMax + padLat - lat) / (latMax - latMin + 2 * padLat)) * 220;
 
   const ns = "http://www.w3.org/2000/svg";
+  const detail = document.querySelector("#map-detail");
+  const makeInteractive = (node: SVGElement, label: string) => {
+    node.setAttribute("tabindex", "0");
+    node.setAttribute("role", "button");
+    node.setAttribute("aria-label", label);
+    const show = () => {
+      if (detail) detail.textContent = label;
+    };
+    node.addEventListener("click", show);
+    node.addEventListener("keydown", (event) => {
+      if (event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        show();
+      }
+    });
+  };
   for (const zone of zones) {
     if (token && !shown.some((s) => s.token === token)) continue;
     const circle = document.createElementNS(ns, "circle");
@@ -811,6 +830,7 @@ async function refreshLocationMap() {
     const title = document.createElementNS(ns, "title");
     title.textContent = `Zona aman: ${zone.name}`;
     circle.appendChild(title);
+    makeInteractive(circle, `Zona aman ${zone.name} (${zone.radius_m} m)`);
     svg.appendChild(circle);
   }
   if (history.length > 1) {
@@ -827,9 +847,11 @@ async function refreshLocationMap() {
     dot.setAttribute("cy", String(y(sample.lat)));
     dot.setAttribute("r", "2");
     dot.setAttribute("fill", sample.trusted ? "#6b7280" : "#f59e0b");
+    const label = `${new Date(sample.time_ms).toLocaleString()} · ${sample.lat.toFixed(5)}, ${sample.lon.toFixed(5)} (±${Math.round(sample.accuracy_m)} m)${sample.trusted ? "" : " · tidak tepercaya"}`;
     const title = document.createElementNS(ns, "title");
-    title.textContent = `${new Date(sample.time_ms).toLocaleString()}${sample.trusted ? "" : " (lokasi palsu)"}`;
+    title.textContent = label;
     dot.appendChild(title);
+    makeInteractive(dot, label);
     svg.appendChild(dot);
   }
   for (const status of shown) {
@@ -839,11 +861,37 @@ async function refreshLocationMap() {
     dot.setAttribute("cy", String(y(status.location.lat)));
     dot.setAttribute("r", "5");
     dot.setAttribute("fill", status.location.trusted === false ? "#f59e0b" : "#16a34a");
+    const label = `Lokasi terakhir${status.location.trusted === false ? " (palsu)" : ""}: ${status.location.lat.toFixed(5)}, ${status.location.lon.toFixed(5)} ±${Math.round(status.location.accuracy_m)} m`;
     const title = document.createElementNS(ns, "title");
-    title.textContent = `Lokasi terakhir${status.location.trusted === false ? " (palsu)" : ""}`;
+    title.textContent = label;
     dot.appendChild(title);
+    makeInteractive(dot, label);
     svg.appendChild(dot);
   }
+}
+
+async function refreshGlobalDeviceFilter() {
+  const select = document.querySelector<HTMLSelectElement>("#global-device");
+  if (!select) return;
+  const devices = await invoke<PairedDevice[]>("list_paired_devices");
+  const chosen = select.value;
+  select.replaceChildren(
+    new Option("Semua perangkat", ""),
+    ...devices.map((device) => new Option(device.device_name, device.token)),
+  );
+  select.value = devices.some((device) => device.token === chosen) ? chosen : "";
+}
+
+function applyGlobalDeviceFilter(token: string) {
+  const map = document.querySelector<HTMLSelectElement>("#map-device");
+  if (map) map.value = token;
+  const report = document.querySelector<HTMLSelectElement>("#report-device");
+  if (report) {
+    if (token) report.value = token;
+    else if (report.options.length > 0) report.selectedIndex = 0;
+  }
+  void refreshLocationMap();
+  void refreshReport();
 }
 
 async function refreshDeviceList() {
@@ -868,13 +916,39 @@ async function refreshDeviceList() {
     ...devices.map((d) => {
       const status = statuses.find((s) => s.token === d.token);
       const li = document.createElement("li");
-      li.textContent = `${d.device_name} — ${describeStatus(status)} `;
+      li.className = "device-row";
+      const head = document.createElement("p");
+      head.className = "device-head";
+      const name = document.createElement("strong");
+      name.textContent = d.device_name;
+      const badge = document.createElement("span");
+      badge.className = `badge ${status ? (isStatusOnline(status) ? "badge-ok" : "badge-warn") : ""}`;
+      badge.textContent = status ? (isStatusOnline(status) ? "Online" : "Offline") : "Tanpa status";
+      head.append(name, " ", badge);
+      li.append(head);
+      const parts = statusParts(status);
+      for (const warning of parts.filter((part) => /^(⚠️|⏸)/.test(part))) {
+        const chip = document.createElement("span");
+        chip.className = "badge badge-warn";
+        chip.textContent = warning.replace(/^(⚠️|⏸)\s*/, "");
+        li.append(chip);
+      }
+      const detail = parts.filter((part) => !/^(⚠️|⏸)/.test(part)).join(" · ");
+      if (detail) {
+        const p = document.createElement("p");
+        p.className = "device-detail";
+        p.textContent = detail;
+        li.append(p);
+      }
+      const actions = document.createElement("p");
+      actions.className = "device-actions";
+      li.append(actions);
       const loc = status?.location;
       if (loc) {
         const mapBtn = document.createElement("button");
         mapBtn.textContent = "Peta";
         mapBtn.addEventListener("click", () => openUrl(mapUrl(loc)));
-        li.appendChild(mapBtn);
+        actions.appendChild(mapBtn);
       }
       const unpairBtn = document.createElement("button");
       unpairBtn.textContent = "Lepas pasangan";
@@ -884,7 +958,7 @@ async function refreshDeviceList() {
           await invoke("unpair_device", { token: d.token });
         } catch (e) {
           unpairBtn.textContent = "Lepas pasangan (gagal, coba lagi)";
-          unpairBtn.title = String(e);
+          unpairBtn.title = fail("Melepas pasangan", e);
           return;
         }
         // Its history is gone from disk; take it off the manual-refresh views too.
@@ -892,7 +966,7 @@ async function refreshDeviceList() {
         refreshWeeklyReport();
         refreshComms();
       });
-      li.appendChild(unpairBtn);
+      actions.appendChild(unpairBtn);
       return li;
     }),
   );
@@ -1086,6 +1160,11 @@ function appForDomain(
   return undefined;
 }
 
+function fail(operation: string, e: unknown): string {
+  const detail = e instanceof Error ? e.message : String(e);
+  return `${operation} gagal: ${detail}`;
+}
+
 function setAppStatus(text: string) {
   const el = document.querySelector("#app-catalog-status");
   if (el) el.textContent = text;
@@ -1095,7 +1174,7 @@ async function saveAppSelection(selection: AppSelection) {
   try {
     await invoke("set_app_selection", { selection });
   } catch (e) {
-    setAppStatus(String(e));
+    setAppStatus(fail("Menyimpan pilihan aplikasi", e));
   }
   await refreshAppCatalog();
 }
@@ -1130,57 +1209,112 @@ async function refreshAppCatalog() {
     );
     const search = document.querySelector<HTMLInputElement>("#catalog-search");
     if (search) {
-      const applySearch = () => {
+      search.oninput = () => {
         const query = search.value.trim().toLowerCase();
         categoryEl.querySelectorAll("label").forEach((label) => {
           label.hidden = query !== "" && !(label.textContent ?? "").toLowerCase().includes(query);
         });
+        renderAppList();
       };
-      search.oninput = applySearch;
-      applySearch();
+      const query = search.value.trim().toLowerCase();
+      categoryEl.querySelectorAll("label").forEach((label) => {
+        label.hidden = query !== "" && !(label.textContent ?? "").toLowerCase().includes(query);
+      });
     }
+  }
+  renderAppList();
+
+  function renderAppList() {
+    const listEl = document.querySelector("#app-catalog-list");
+    if (!listEl) return;
+    const query = (document.querySelector<HTMLInputElement>("#catalog-search")?.value ?? "")
+      .trim()
+      .toLowerCase();
+    const visible = apps.filter(
+      (app) =>
+        query === "" ||
+        app.name.toLowerCase().includes(query) ||
+        app.category.toLowerCase().includes(query) ||
+        app.domains.some((domain) => domain.toLowerCase().includes(query)),
+    );
+    const order = (category: string) => {
+      const index = APP_CATEGORIES.indexOf(category as (typeof APP_CATEGORIES)[number]);
+      return index === -1 ? APP_CATEGORIES.length : index;
+    };
+    const groups = new Map<string, AppCatalogEntry[]>();
+    for (const app of visible) {
+      const bucket = groups.get(app.category);
+      if (bucket) bucket.push(app);
+      else groups.set(app.category, [app]);
+    }
+    const blocked = new Set(selection.blocked_apps);
+
+    const renderApp = (app: AppCatalogEntry) => {
+      const li = document.createElement("li");
+      const label = document.createElement("label");
+      const box = document.createElement("input");
+      box.type = "checkbox";
+      box.checked = blocked.has(app.id);
+      box.addEventListener("change", () => {
+        const ids = new Set(blocked);
+        if (box.checked) ids.add(app.id);
+        else ids.delete(app.id);
+        void saveAppSelection({ ...selection, blocked_apps: [...ids] });
+      });
+      label.append(box, ` ${app.name} (${app.category})`);
+      li.append(label, " ", document.createTextNode(app.domains.join(", ")));
+      if (customIds.has(app.id)) {
+        const remove = document.createElement("button");
+        remove.textContent = "Hapus";
+        remove.addEventListener("click", async () => {
+          if (!(await askConfirm(`Hapus aplikasi kustom ${app.name}?`))) return;
+          try {
+            await invoke("delete_custom_app", { id: app.id });
+            await refreshAppCatalog();
+          } catch (e) {
+            setAppStatus(fail("Menghapus aplikasi kustom", e));
+          }
+        });
+        li.append(" ", remove);
+      }
+      return li;
+    };
+
+    listEl.replaceChildren(
+      ...[...groups.entries()]
+        .sort(([a], [b]) => order(a) - order(b) || a.localeCompare(b))
+        .map(([category, entries]) => {
+          const groupLi = document.createElement("li");
+          groupLi.className = "catalog-group";
+          const heading = document.createElement("h3");
+          heading.textContent = CATEGORY_LABELS[category] ?? category;
+          const all = document.createElement("input");
+          all.type = "checkbox";
+          all.checked = entries.every((app) => blocked.has(app.id));
+          all.indeterminate = !all.checked && entries.some((app) => blocked.has(app.id));
+          all.setAttribute("aria-label", `Pilih semua ${heading.textContent}`);
+          all.addEventListener("change", () => {
+            const ids = new Set(blocked);
+            for (const app of entries) {
+              if (all.checked) ids.add(app.id);
+              else ids.delete(app.id);
+            }
+            void saveAppSelection({ ...selection, blocked_apps: [...ids] });
+          });
+          const bulk = document.createElement("label");
+          bulk.append(all, " Pilih semua");
+          const items = document.createElement("ul");
+          items.append(...entries.map(renderApp));
+          groupLi.append(heading, bulk, items);
+          return groupLi;
+        }),
+    );
   }
 
   const select = document.querySelector<HTMLSelectElement>("#custom-app-category");
   if (select && select.options.length === 0) {
     select.append(
       ...APP_CATEGORIES.map((category) => new Option(CATEGORY_LABELS[category] ?? category, category)),
-    );
-  }
-
-  const listEl = document.querySelector("#app-catalog-list");
-  if (listEl) {
-    listEl.replaceChildren(
-      ...apps.map((app) => {
-        const li = document.createElement("li");
-        const label = document.createElement("label");
-        const box = document.createElement("input");
-        box.type = "checkbox";
-        box.checked = selection.blocked_apps.includes(app.id);
-        box.addEventListener("change", () => {
-          const ids = new Set(selection.blocked_apps);
-          if (box.checked) ids.add(app.id);
-          else ids.delete(app.id);
-          void saveAppSelection({ ...selection, blocked_apps: [...ids] });
-        });
-        label.append(box, ` ${app.name} (${app.category})`);
-        li.append(label, " ", document.createTextNode(app.domains.join(", ")));
-        if (customIds.has(app.id)) {
-          const remove = document.createElement("button");
-          remove.textContent = "Hapus";
-          remove.addEventListener("click", async () => {
-            if (!(await askConfirm(`Hapus aplikasi kustom ${app.name}?`))) return;
-            try {
-              await invoke("delete_custom_app", { id: app.id });
-              await refreshAppCatalog();
-            } catch (e) {
-              setAppStatus(String(e));
-            }
-          });
-          li.append(" ", remove);
-        }
-        return li;
-      }),
     );
   }
 
@@ -1252,7 +1386,7 @@ async function refreshFilterSubscriptions() {
           try {
             await invoke("set_filter_subscription_enabled", { id: sub.id, enabled: box.checked });
           } catch (e) {
-            setFilterStatus(String(e));
+            setFilterStatus(fail("Mengubah daftar filter", e));
           }
           await refreshFilterSubscriptions();
         });
@@ -1263,7 +1397,7 @@ async function refreshFilterSubscriptions() {
           try {
             await invoke("delete_filter_subscription", { id: sub.id });
           } catch (e) {
-            setFilterStatus(String(e));
+            setFilterStatus(fail("Menghapus daftar filter", e));
           }
           await refreshFilterSubscriptions();
         });
@@ -1378,7 +1512,7 @@ async function saveDowntime(downtime: DowntimeSchedule[]) {
   try {
     await invoke("set_downtime", { downtime });
   } catch (e) {
-    await notify(String(e));
+    await notify(fail("Menyimpan jam blokir", e));
   }
   refreshDowntime();
 }
@@ -1784,7 +1918,7 @@ async function runBackup(importing: boolean) {
       if (status) status.textContent = "diekspor";
     }
   } catch (e) {
-    if (status) status.textContent = `gagal: ${e}`;
+    if (status) status.textContent = fail(importing ? "Mengimpor data" : "Mengekspor data", e);
   }
 }
 
@@ -1847,42 +1981,101 @@ async function refreshComms() {
 
 let refreshInFlight = false;
 
+const REFRESH_SECTIONS: Record<string, Array<() => Promise<unknown>>> = {
+  connection: [refreshPairingInfo],
+  status: [
+    refreshDeviceList,
+    refreshSummary,
+    refreshSos,
+    refreshEmergencyContact,
+    refreshGlobalDeviceFilter,
+  ],
+  queue: [refreshExceptionRequests, refreshNotifications, refreshComms],
+  rules: [
+    refreshBlockedApps,
+    refreshBlockedDomains,
+    refreshAppCatalog,
+    refreshFilterSubscriptions,
+    refreshKeywords,
+    refreshCallRules,
+    refreshDowntime,
+    refreshAlwaysAllowed,
+    refreshTimeLimits,
+    refreshZones,
+    refreshSilentMode,
+  ],
+  activity: [
+    refreshAuditLog,
+    refreshLocationMap,
+    refreshReport,
+    refreshChatEvidence,
+    refreshKeywordAlerts,
+    refreshGeofenceEvents,
+    refreshDomainHistory,
+    refreshWeeklyReport,
+  ],
+  settings: [refreshCapabilities],
+};
+
+const SECTION_LABELS: Record<string, string> = {
+  connection: "Koneksi",
+  status: "Perangkat",
+  queue: "Permintaan",
+  rules: "Aturan",
+  activity: "Aktivitas",
+  settings: "Pengaturan",
+};
+
+/** One inline error line with a retry button per group, created on first use. */
+function sectionErrorLine(section: string): HTMLElement | null {
+  const group = document.querySelector(`#group-${section}`);
+  if (!group) return null;
+  const existing = group.querySelector<HTMLElement>(":scope > .section-error");
+  if (existing) return existing;
+  const line = document.createElement("p");
+  line.className = "section-error";
+  line.setAttribute("role", "alert");
+  line.hidden = true;
+  const text = document.createElement("span");
+  text.className = "section-error-text";
+  const retry = document.createElement("button");
+  retry.type = "button";
+  retry.textContent = "Coba lagi";
+  retry.addEventListener("click", () => {
+    line.hidden = true;
+    void refreshSection(section);
+  });
+  line.append(text, " ", retry);
+  group.querySelector("summary")?.after(line);
+  return line;
+}
+
+async function refreshSection(section: string) {
+  const runs = REFRESH_SECTIONS[section] ?? [];
+  const failures = new Set<string>();
+  await Promise.allSettled(
+    runs.map(async (run) => {
+      try {
+        await run();
+      } catch (e) {
+        failures.add(fail(`Memuat ${SECTION_LABELS[section] ?? section}`, e));
+      }
+    }),
+  );
+  const stamp = document.querySelector(`[data-stamp="${section}"]`);
+  if (stamp) stamp.textContent = new Date().toLocaleTimeString();
+  const line = sectionErrorLine(section);
+  if (!line) return;
+  line.hidden = failures.size === 0;
+  const text = line.querySelector(".section-error-text");
+  if (text) text.textContent = [...failures].join(" ");
+}
+
 async function refreshAll() {
   if (refreshInFlight) return;
   refreshInFlight = true;
   try {
-    await Promise.allSettled([
-      refreshPairingInfo(),
-      refreshDeviceList(),
-      refreshCapabilities(),
-      refreshBlockedApps(),
-      refreshExceptionRequests(),
-      refreshAuditLog(),
-      refreshLocationMap(),
-      refreshReport(),
-      refreshSilentMode(),
-      refreshChatEvidence(),
-      refreshBlockedDomains(),
-      refreshAppCatalog(),
-      refreshFilterSubscriptions(),
-      refreshKeywords(),
-      refreshKeywordAlerts(),
-      refreshCallRules(),
-      refreshDowntime(),
-      refreshAlwaysAllowed(),
-      refreshTimeLimits(),
-      refreshZones(),
-      refreshGeofenceEvents(),
-      refreshSos(),
-      refreshSummary(),
-      refreshEmergencyContact(),
-      refreshDomainHistory(),
-      refreshNotifications(),
-      refreshWeeklyReport(),
-      // Manual refresh only, like the weekly report: re-rendering would close
-      // whichever list the parent has open.
-      refreshComms(),
-    ]);
+    await Promise.allSettled(Object.keys(REFRESH_SECTIONS).map((section) => refreshSection(section)));
     byId("last-updated").textContent = `Diperbarui ${new Date().toLocaleTimeString()}`;
   } finally {
     refreshInFlight = false;
@@ -1952,6 +2145,11 @@ window.addEventListener("DOMContentLoaded", () => {
   document.querySelector("#backup-export")?.addEventListener("click", () => runBackup(false));
   document.querySelector("#backup-import")?.addEventListener("click", () => runBackup(true));
   document.querySelector("#map-device")?.addEventListener("change", () => refreshLocationMap());
+  document
+    .querySelector("#global-device")
+    ?.addEventListener("change", (event) =>
+      applyGlobalDeviceFilter((event.target as HTMLSelectElement).value),
+    );
   document.querySelector("#report-device")?.addEventListener("change", () => refreshReport());
   document.querySelector("#silent-mode-btn")?.addEventListener("click", async () => {
     const active = await invoke<boolean>("get_silent_mode");
@@ -2156,7 +2354,7 @@ window.addEventListener("DOMContentLoaded", () => {
         },
       });
     } catch (e) {
-      setAppStatus(String(e));
+      setAppStatus(fail("Menyimpan aplikasi kustom", e));
       return;
     }
     idInput.value = "";
@@ -2172,7 +2370,7 @@ window.addEventListener("DOMContentLoaded", () => {
       area.value = await invoke<string>("export_app_catalog");
       setAppStatus("Katalog diekspor.");
     } catch (e) {
-      setAppStatus(String(e));
+      setAppStatus(fail("Mengekspor katalog", e));
     }
   });
   document.querySelector("#app-catalog-import-btn")?.addEventListener("click", async () => {
@@ -2183,7 +2381,7 @@ window.addEventListener("DOMContentLoaded", () => {
       setAppStatus(`${count} aplikasi diimpor.`);
       await refreshAppCatalog();
     } catch (e) {
-      setAppStatus(String(e));
+      setAppStatus(fail("Mengimpor katalog", e));
     }
   });
   document.querySelector("#filter-preview-btn")?.addEventListener("click", async () => {
@@ -2194,7 +2392,7 @@ window.addEventListener("DOMContentLoaded", () => {
       setFilterStatus("");
     } catch (e) {
       renderFilterPreview(null);
-      setFilterStatus(String(e));
+      setFilterStatus(fail("Membaca daftar filter", e));
     }
   });
   document.querySelector("#filter-apply-btn")?.addEventListener("click", async () => {
@@ -2220,7 +2418,7 @@ window.addEventListener("DOMContentLoaded", () => {
       setFilterStatus(`${sub.name} (${sub.id}) diimpor.`);
       await refreshFilterSubscriptions();
     } catch (e) {
-      setFilterStatus(String(e));
+      setFilterStatus(fail("Mengimpor daftar filter", e));
     }
   });
   document.querySelector("#keyword-add-btn")?.addEventListener("click", async () => {
