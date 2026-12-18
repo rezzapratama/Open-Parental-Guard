@@ -341,6 +341,15 @@
       <p>Tangkapan layar hanya disimpan saat kata yang dipantau muncul di aplikasi chat AI, dan hanya dengan persetujuan.</p>
       <p><button id="chat-evidence-btn">Nyalakan</button> <span id="chat-evidence-status"></span></p>
 
+      <h2>Akses isi pesan</h2>
+      <p>Opsional. Satu pesan per permintaan, maksimum 5 menit. Isi pesan tidak disimpan setelah ditutup.</p>
+      <p><button id="content-access-btn">Nyalakan</button> <span id="content-access-status"></span></p>
+      <div id="content-result" hidden>
+        <h3>Isi pesan</h3>
+        <pre id="content-result-text"></pre>
+        <button id="content-result-close">Tutup</button>
+      </div>
+
       <h2>Retensi data</h2>
       <div class="row">
         <select id="retention-kind" aria-label="Jenis catatan">

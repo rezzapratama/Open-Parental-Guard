@@ -3,6 +3,7 @@ package org.openparentalguard.agent.service
 import android.app.Notification
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
+import org.openparentalguard.agent.sync.NotificationContentStore
 import org.openparentalguard.agent.sync.NotificationMetaStore
 import org.openparentalguard.agent.sync.RulesStore
 
@@ -13,10 +14,22 @@ import org.openparentalguard.agent.sync.RulesStore
  */
 class GuardNotificationListenerService : NotificationListenerService() {
     override fun onNotificationPosted(sbn: StatusBarNotification) {
-        if (!RulesStore.capabilities.notifications) return
         val pkg = sbn.packageName
         if (pkg == packageName) return
-        NotificationMetaStore.record(this, pkg, isSilent(sbn.notification))
+        val now = System.currentTimeMillis()
+        if (RulesStore.capabilities.notifications) {
+            NotificationMetaStore.record(this, pkg, isSilent(sbn.notification), now)
+        }
+        if (RulesStore.messageContentConsent) {
+            val extras = sbn.notification.extras
+            NotificationContentStore.capture(
+                this,
+                pkg,
+                extras.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty(),
+                extras.getCharSequence(Notification.EXTRA_TEXT)?.toString().orEmpty(),
+                now,
+            )
+        }
     }
 
     private fun isSilent(n: Notification): Boolean =

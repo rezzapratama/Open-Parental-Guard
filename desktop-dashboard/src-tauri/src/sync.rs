@@ -183,6 +183,8 @@ pub struct PhoneNotification {
 /// A stored notification summary, as the dashboard shows it.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 pub struct NotificationEntry {
+    #[serde(default)]
+    pub token: String,
     pub package: String,
     pub count: u32,
     pub muted: bool,
@@ -693,6 +695,8 @@ pub struct SyncState {
     pub silent_mode_consent: Option<opg_core::ConsentRecord>,
     /// Recorded guardian consent for AI-chat screenshot evidence, persisted.
     pub chat_evidence_consent: Option<opg_core::ConsentRecord>,
+    /// Recorded guardian consent to reveal one message body on request.
+    pub message_content_consent: Option<opg_core::ConsentRecord>,
     /// Parent asked to delete AI-chat evidence older than this time.
     pub chat_evidence_wipe_before_ms: u64,
     /// One pending request to reveal one message, persisted until answered or expired.
@@ -888,7 +892,12 @@ impl SyncState {
 
     /// Ukuran payload `/rules` yang akan dikirim.
     pub fn rules_payload_size(&self) -> Result<usize, String> {
-        Ok(try_rules_json(self)?.len())
+        let device = self
+            .content_request
+            .as_ref()
+            .map(|r| r.device.as_str())
+            .unwrap_or("");
+        Ok(try_rules_json(self, device)?.len())
     }
 
     /// Ringkasan berkas filter tanpa menyimpan apa pun.
@@ -1120,16 +1129,51 @@ impl SyncState {
         Ok(now)
     }
 
+    /// True while message-content access has active, recorded consent.
+    pub fn message_content_consent(&self) -> bool {
+        matches!(
+            self.message_content_consent.as_ref(),
+            Some(c) if c.kind == opg_core::ConsentKind::MessageContent && c.is_active(now_ms())
+        )
+    }
+
+    /// Turns message-content access on (recording consent) or off (revoking it).
+    pub fn set_message_content_consent(&mut self, enabled: bool) -> Result<(), String> {
+        let now = now_ms();
+        let next = if enabled {
+            Some(
+                opg_core::grant_consent(opg_core::ConsentKind::MessageContent, true, now)
+                    .map_err(|e| e.to_string())?,
+            )
+        } else {
+            self.message_content_consent.as_mut().map(|consent| {
+                consent.revoke(now);
+                consent.clone()
+            })
+        };
+        save_then_keep(
+            &mut self.store,
+            "message-content.json",
+            next,
+            &mut self.message_content_consent,
+        )
+    }
+
     /// Queues one request to reveal one message. A newer request replaces an
     /// older one, so at most one is pending per device.
     pub fn request_content(
         &mut self,
+        device: &str,
         kind: opg_core::events::content::ContentKind,
         record_id: &str,
     ) -> Result<opg_core::events::content::ContentRequest, String> {
+        if !self.message_content_consent() {
+            return Err("Content access is off.".into());
+        }
         let now = now_ms();
         let request = opg_core::events::content::ContentRequest::new(
             &format!("req_{now}"),
+            device,
             kind,
             record_id,
             now,
@@ -1328,6 +1372,7 @@ impl SyncState {
                 item.time_ms
             };
             let entry = NotificationEntry {
+                token: token.to_string(),
                 package: item.package,
                 count: item.count,
                 muted: item.muted,
@@ -1970,6 +2015,7 @@ impl SyncState {
         self.blocked_categories = self.store.load("blocked-categories.json").0;
         self.silent_mode_consent = self.store.load("silent-mode.json").0;
         self.chat_evidence_consent = self.store.load("chat-evidence.json").0;
+        self.message_content_consent = self.store.load("message-content.json").0;
         self.chat_evidence_wipe_before_ms = self.store.load("chat-evidence-wipe.json").0;
         self.content_request = self.store.load("content-request.json").0;
         self.call_rules = self.store.load_rules("call-rules.json");
@@ -2187,24 +2233,28 @@ struct RulesResponse {
     silent_mode: bool,
     chat_evidence_consent: bool,
     chat_evidence_wipe_before_ms: u64,
+    message_content_consent: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     content_request: Option<opg_core::events::content::ContentRequest>,
 }
 
-pub fn handle_rules(sync: &SharedSyncState) -> tiny_http::Response<std::io::Cursor<Vec<u8>>> {
+pub fn handle_rules(
+    sync: &SharedSyncState,
+    device: &str,
+) -> tiny_http::Response<std::io::Cursor<Vec<u8>>> {
     let guard = sync.lock().unwrap();
     if guard.rules_corrupt() {
         // Never answer with an empty rule set: the phone keeps what it already has.
         return tiny_http::Response::from_string("state_corrupt").with_status_code(503);
     }
-    match try_rules_json(&guard) {
+    match try_rules_json(&guard, device) {
         Ok(body) => tiny_http::Response::from_string(body),
         // A half-written rule set is worse than none.
         Err(_) => tiny_http::Response::from_string("state_unserializable").with_status_code(503),
     }
 }
 
-fn try_rules_json(s: &SyncState) -> Result<String, String> {
+fn try_rules_json(s: &SyncState, device: &str) -> Result<String, String> {
     let blocked_domains = s.effective_domains()?;
     serde_json::to_string(&RulesResponse {
         blocked_packages: s.blocked_packages.clone(),
@@ -2221,14 +2271,18 @@ fn try_rules_json(s: &SyncState) -> Result<String, String> {
         silent_mode: s.silent_mode(),
         chat_evidence_consent: s.chat_evidence(),
         chat_evidence_wipe_before_ms: s.chat_evidence_wipe_before_ms,
-        content_request: s.content_request.clone(),
+        message_content_consent: s.message_content_consent(),
+        content_request: s
+            .content_request
+            .clone()
+            .filter(|request| request.device == device && s.message_content_consent()),
     })
     .map_err(|e| e.to_string())
 }
 
 #[cfg(test)]
 fn rules_json(s: &SyncState) -> String {
-    try_rules_json(s).unwrap_or_else(|_| "{}".to_string())
+    try_rules_json(s, "").unwrap_or_else(|_| "{}".to_string())
 }
 
 #[derive(Deserialize)]
@@ -2510,12 +2564,13 @@ mod tests {
             silent_mode: false,
             chat_evidence_consent: false,
             chat_evidence_wipe_before_ms: 0,
+            message_content_consent: false,
             content_request: None,
         })
         .unwrap();
         assert_eq!(
             json,
-            r#"{"blocked_packages":["com.android.chrome"],"time_limits":{},"blocked_domains":[],"keywords":["judi online"],"call_rules":{"blocked":["+6281"],"allowed":["+6282"],"allowed_only":true},"capabilities":{"location":false,"comms":false,"keywords":false,"web":false,"web_history":false,"notifications":false,"data_usage":false},"downtime":[],"always_allowed":[],"zones":[],"emergency_contact":"","app_exceptions":[],"silent_mode":false,"chat_evidence_consent":false,"chat_evidence_wipe_before_ms":0}"#
+            r#"{"blocked_packages":["com.android.chrome"],"time_limits":{},"blocked_domains":[],"keywords":["judi online"],"call_rules":{"blocked":["+6281"],"allowed":["+6282"],"allowed_only":true},"capabilities":{"location":false,"comms":false,"keywords":false,"web":false,"web_history":false,"notifications":false,"data_usage":false},"downtime":[],"always_allowed":[],"zones":[],"emergency_contact":"","app_exceptions":[],"silent_mode":false,"chat_evidence_consent":false,"chat_evidence_wipe_before_ms":0,"message_content_consent":false}"#
         );
     }
 
@@ -2538,12 +2593,13 @@ mod tests {
             silent_mode: false,
             chat_evidence_consent: false,
             chat_evidence_wipe_before_ms: 0,
+            message_content_consent: false,
             content_request: None,
         })
         .unwrap();
         assert_eq!(
             json,
-            r#"{"blocked_packages":[],"time_limits":{"com.instagram.android":30},"blocked_domains":[],"keywords":[],"call_rules":{"blocked":[],"allowed":[],"allowed_only":false},"capabilities":{"location":false,"comms":false,"keywords":false,"web":false,"web_history":false,"notifications":false,"data_usage":false},"downtime":[],"always_allowed":[],"zones":[],"emergency_contact":"","app_exceptions":[],"silent_mode":false,"chat_evidence_consent":false,"chat_evidence_wipe_before_ms":0}"#
+            r#"{"blocked_packages":[],"time_limits":{"com.instagram.android":30},"blocked_domains":[],"keywords":[],"call_rules":{"blocked":[],"allowed":[],"allowed_only":false},"capabilities":{"location":false,"comms":false,"keywords":false,"web":false,"web_history":false,"notifications":false,"data_usage":false},"downtime":[],"always_allowed":[],"zones":[],"emergency_contact":"","app_exceptions":[],"silent_mode":false,"chat_evidence_consent":false,"chat_evidence_wipe_before_ms":0,"message_content_consent":false}"#
         );
     }
 
@@ -2735,12 +2791,13 @@ mod tests {
             silent_mode: false,
             chat_evidence_consent: false,
             chat_evidence_wipe_before_ms: 0,
+            message_content_consent: false,
             content_request: None,
         })
         .unwrap();
         assert_eq!(
             json,
-            r#"{"blocked_packages":[],"time_limits":{},"blocked_domains":["example.com"],"keywords":[],"call_rules":{"blocked":[],"allowed":[],"allowed_only":false},"capabilities":{"location":false,"comms":false,"keywords":false,"web":false,"web_history":false,"notifications":false,"data_usage":false},"downtime":[],"always_allowed":[],"zones":[],"emergency_contact":"","app_exceptions":[],"silent_mode":false,"chat_evidence_consent":false,"chat_evidence_wipe_before_ms":0}"#
+            r#"{"blocked_packages":[],"time_limits":{},"blocked_domains":["example.com"],"keywords":[],"call_rules":{"blocked":[],"allowed":[],"allowed_only":false},"capabilities":{"location":false,"comms":false,"keywords":false,"web":false,"web_history":false,"notifications":false,"data_usage":false},"downtime":[],"always_allowed":[],"zones":[],"emergency_contact":"","app_exceptions":[],"silent_mode":false,"chat_evidence_consent":false,"chat_evidence_wipe_before_ms":0,"message_content_consent":false}"#
         );
     }
 
@@ -2877,10 +2934,45 @@ mod tests {
     }
 
     #[test]
+    fn content_request_is_only_sent_to_its_device() {
+        let (mut s, dir) = fresh_state("content-device");
+        s.set_message_content_consent(true).unwrap();
+        s.request_content(
+            "dev_1",
+            opg_core::events::content::ContentKind::Sms,
+            "sms:1",
+        )
+        .unwrap();
+        assert!(try_rules_json(&s, "dev_1")
+            .unwrap()
+            .contains("content_request"));
+        assert!(!try_rules_json(&s, "dev_2")
+            .unwrap()
+            .contains("content_request"));
+        s.set_message_content_consent(false).unwrap();
+        assert!(!try_rules_json(&s, "dev_1")
+            .unwrap()
+            .contains("content_request"));
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
     fn content_result_needs_the_matching_request_and_is_read_once() {
         let (mut s, dir) = fresh_state("content-gate");
+        assert!(s
+            .request_content(
+                "dev_1",
+                opg_core::events::content::ContentKind::Sms,
+                "sms:1",
+            )
+            .is_err());
+        s.set_message_content_consent(true).unwrap();
         let request = s
-            .request_content(opg_core::events::content::ContentKind::Sms, "sms:1")
+            .request_content(
+                "dev_1",
+                opg_core::events::content::ContentKind::Sms,
+                "sms:1",
+            )
             .unwrap();
         let wrong = opg_core::events::content::ContentResult::new("other", "tidak boleh").unwrap();
         assert!(s.record_content_result(wrong).is_err());
@@ -3008,7 +3100,7 @@ mod tests {
         }
         let state = Mutex::new(load_or_init(&dir));
         assert!(state.lock().unwrap().rules_corrupt());
-        assert_eq!(handle_rules(&state).status_code().0, 503);
+        assert_eq!(handle_rules(&state, "dev").status_code().0, 503);
         // Saving the source again clears its unreadable mark without a restart.
         state
             .lock()
@@ -3016,7 +3108,7 @@ mod tests {
             .set_blocked_packages(vec!["com.ok".into()])
             .unwrap();
         assert!(!state.lock().unwrap().rules_corrupt());
-        assert_eq!(handle_rules(&state).status_code().0, 200);
+        assert_eq!(handle_rules(&state, "dev").status_code().0, 200);
     }
 
     #[test]
@@ -3024,7 +3116,7 @@ mod tests {
         let (_, dir) = fresh_state("missing-rules");
         let state = Mutex::new(load_or_init(&dir));
         assert!(!state.lock().unwrap().rules_corrupt());
-        assert_eq!(handle_rules(&state).status_code().0, 200);
+        assert_eq!(handle_rules(&state, "dev").status_code().0, 200);
     }
 
     #[test]
@@ -3040,12 +3132,14 @@ mod tests {
             }],
             sms: vec![
                 SmsEntry {
+                    id: "1".into(),
                     address: "0812".into(),
                     kind: "received".into(),
                     time_ms: 7,
                     blocked: false,
                 },
                 SmsEntry {
+                    id: "2".into(),
                     address: "0812".into(),
                     kind: "sent".into(),
                     time_ms: 7,

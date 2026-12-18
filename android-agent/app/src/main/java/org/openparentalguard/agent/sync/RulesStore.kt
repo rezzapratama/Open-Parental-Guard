@@ -35,6 +35,24 @@ object RulesStore {
     /** Waktu cut-off hapus bukti obrolan dari orang tua; 0 berarti tidak ada. */
     val chatEvidenceWipeBeforeMs: ULong get() = engine?.rules()?.chatEvidenceWipeBeforeMs ?: 0uL
 
+    /** Opsi orang tua untuk menampilkan isi pesan atas permintaan. */
+    val messageContentConsent: Boolean get() = engine?.rules()?.messageContentConsent ?: false
+
+    /** Permintaan isi pesan yang belum dijawab, dari aturan terakhir. */
+    @Volatile
+    var contentRequest: PendingContentRequest? = null
+        private set
+
+    /** Id permintaan yang sudah dijawab; mencegah jawaban ganda sebelum dashboard menghapusnya. */
+    @Volatile
+    private var answeredRequestId: String? = null
+
+    /** Menandai permintaan selesai agar tidak dijawab dua kali. */
+    fun markContentAnswered(id: String) {
+        answeredRequestId = id
+        contentRequest = null
+    }
+
     /** Store lokal terenkripsi yang sama dengan aturan, untuk modul lain. */
     fun sharedStorage(context: Context): Storage? = store(context)
 
@@ -59,6 +77,8 @@ object RulesStore {
             target.replaceRulesJson(json)
             zones = SyncProtocol.parseZones(json)
             emergencyContact = SyncProtocol.parseEmergencyContact(json)
+            val request = SyncProtocol.parseContentRequest(json)
+            contentRequest = if (request != null && request.id != answeredRequestId) request else null
             true
         } catch (e: PolicyException) {
             false
@@ -71,6 +91,7 @@ object RulesStore {
         engine?.clear()
         zones = emptyList()
         emergencyContact = ""
+        contentRequest = null
     }
 
     private const val RECORD_ID = "android:rules"

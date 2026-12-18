@@ -150,6 +150,7 @@ interface FilterPreview {
 }
 
 interface NotificationEntry {
+  token: string;
   package: string;
   count: number;
   muted: boolean;
@@ -172,6 +173,7 @@ interface CallEntry {
 }
 
 interface SmsEntry {
+  id: string;
   address: string;
   kind: string;
   time_ms: number;
@@ -1000,6 +1002,65 @@ async function refreshChatEvidence() {
   const status = document.querySelector("#chat-evidence-status");
   if (button) button.textContent = active ? "Matikan" : "Nyalakan";
   if (status) status.textContent = active ? "Aktif, persetujuan tercatat." : "Mati.";
+}
+
+let contentAccessActive = false;
+let contentPoll: number | undefined;
+
+async function refreshContentAccess() {
+  contentAccessActive = await invoke<boolean>("get_message_content_consent");
+  const button = document.querySelector<HTMLButtonElement>("#content-access-btn");
+  const status = document.querySelector("#content-access-status");
+  if (button) button.textContent = contentAccessActive ? "Matikan" : "Nyalakan";
+  if (status) {
+    status.textContent = contentAccessActive
+      ? "Aktif, persetujuan tercatat."
+      : "Mati. Isi pesan tidak dapat diminta.";
+  }
+  refreshComms();
+  refreshNotifications();
+}
+
+function showContent(text: string) {
+  const panel = document.querySelector<HTMLElement>("#content-result");
+  const body = document.querySelector("#content-result-text");
+  if (!panel || !body) return;
+  body.textContent = text;
+  panel.hidden = false;
+}
+
+async function requestContent(device: string, kind: string, recordId: string) {
+  try {
+    const request = await invoke<{ id: string; expires_at_ms: number }>("request_message_content", {
+      device,
+      kind,
+      recordId,
+    });
+    pollContent(request.id, request.expires_at_ms);
+    refreshAuditLog();
+  } catch (e) {
+    showContent(fail("Meminta isi pesan", e));
+  }
+}
+
+function pollContent(id: string, expiresAt: number) {
+  window.clearTimeout(contentPoll);
+  const tick = async () => {
+    const result = await invoke<{ id: string; ok: boolean; text: string; truncated: boolean } | null>(
+      "take_content_result",
+      { id },
+    );
+    if (result) {
+      showContent(result.ok ? result.text + (result.truncated ? "\n\n[isi dipotong]" : "") : "Perangkat menolak permintaan.");
+      return;
+    }
+    if (Date.now() >= expiresAt) {
+      showContent("Permintaan kedaluwarsa.");
+      return;
+    }
+    contentPoll = window.setTimeout(tick, 2000);
+  };
+  contentPoll = window.setTimeout(tick, 2000);
 }
 
 type AuditEntry = { action: string; actor: string; summary: string; time_ms: number };
@@ -1832,6 +1893,14 @@ async function refreshNotifications() {
       const li = document.createElement("li");
       const when = new Date(entry.time).toLocaleString();
       li.textContent = `${when} — ${names.get(entry.package) ?? entry.package} ×${entry.count}${entry.muted ? " (dibisukan)" : ""}`;
+      if (contentAccessActive && entry.token) {
+        const button = document.createElement("button");
+        button.textContent = "Minta isi";
+        button.addEventListener("click", () =>
+          requestContent(entry.token, "notification", `ntf:${entry.package}:${entry.time}`),
+        );
+        li.append(" ", button);
+      }
       return li;
     }),
   );
@@ -1941,20 +2010,40 @@ function detailsList(title: string, lines: string[]): HTMLElement {
   return details;
 }
 
-function renderComms(name: string, comms: Comms): HTMLElement[] {
+function smsList(sms: SmsEntry[], token: string): HTMLElement {
+  const details = document.createElement("details");
+  const summary = document.createElement("summary");
+  summary.textContent = `SMS (${sms.length})`;
+  const list = document.createElement("ul");
+  for (const s of sms) {
+    const li = document.createElement("li");
+    li.textContent = describeSms(s);
+    if (contentAccessActive && s.id) {
+      const button = document.createElement("button");
+      button.textContent = "Minta isi";
+      button.addEventListener("click", () => requestContent(token, "sms", `sms:${s.id}`));
+      li.append(" ", button);
+    }
+    list.append(li);
+  }
+  details.append(summary, list);
+  return details;
+}
+
+function renderComms(name: string, comms: Comms, token: string): HTMLElement[] {
   const heading = document.createElement("h3");
   heading.textContent = name;
   return [
     heading,
     detailsList("Panggilan", comms.calls.map(describeCall)),
-    detailsList("SMS", comms.sms.map(describeSms)),
+    smsList(comms.sms, token),
     detailsList("Kontak", comms.contacts.map((c) => `${c.name} — ${c.number}`)),
   ];
 }
 
 async function refreshComms() {
   await renderPerDevice("#comms-report", (d) =>
-    invoke<Comms>("get_comms", { token: d.token }).then((comms) => renderComms(d.device_name, comms)),
+    invoke<Comms>("get_comms", { token: d.token }).then((comms) => renderComms(d.device_name, comms, d.token)),
   );
 }
 
@@ -1988,6 +2077,7 @@ const REFRESH_SECTIONS: Record<string, Array<() => Promise<unknown>>> = {
     refreshLocationMap,
     refreshReport,
     refreshChatEvidence,
+    refreshContentAccess,
     refreshKeywordAlerts,
     refreshGeofenceEvents,
     refreshDomainHistory,
@@ -2154,6 +2244,19 @@ window.addEventListener("DOMContentLoaded", () => {
     await invoke("set_chat_evidence", { enabled: !active });
     refreshChatEvidence();
     refreshAuditLog();
+  });
+  document.querySelector("#content-access-btn")?.addEventListener("click", async () => {
+    const active = await invoke<boolean>("get_message_content_consent");
+    await invoke("set_message_content_consent", { enabled: !active });
+    refreshContentAccess();
+    refreshAuditLog();
+  });
+  document.querySelector("#content-result-close")?.addEventListener("click", () => {
+    window.clearTimeout(contentPoll);
+    const panel = document.querySelector<HTMLElement>("#content-result");
+    const body = document.querySelector("#content-result-text");
+    if (body) body.textContent = "";
+    if (panel) panel.hidden = true;
   });
   document.querySelector("#chat-evidence-wipe")?.addEventListener("click", async () => {
     if (!(await askConfirm("Hapus semua bukti chat AI di ponsel? Tindakan ini tidak bisa dibatalkan."))) return;

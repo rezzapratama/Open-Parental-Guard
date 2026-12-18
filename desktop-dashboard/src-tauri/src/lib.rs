@@ -436,7 +436,24 @@ fn wipe_chat_evidence(state: tauri::State<Arc<SharedSyncState>>) -> Result<u64, 
 }
 
 #[tauri::command]
+fn get_message_content_consent(state: tauri::State<Arc<SharedSyncState>>) -> bool {
+    state.lock().unwrap().message_content_consent()
+}
+
+#[tauri::command]
+fn set_message_content_consent(
+    enabled: bool,
+    state: tauri::State<Arc<SharedSyncState>>,
+) -> Result<bool, String> {
+    let mut guard = state.lock().unwrap();
+    guard.set_message_content_consent(enabled)?;
+    guard.record_audit("message_content.set", if enabled { "on" } else { "off" });
+    Ok(guard.message_content_consent())
+}
+
+#[tauri::command]
 fn request_message_content(
+    device: String,
     kind: String,
     record_id: String,
     state: tauri::State<Arc<SharedSyncState>>,
@@ -447,7 +464,7 @@ fn request_message_content(
         _ => return Err("Unknown content kind.".into()),
     };
     let mut guard = state.lock().unwrap();
-    let request = guard.request_content(kind, &record_id)?;
+    let request = guard.request_content(&device, kind, &record_id)?;
     guard.record_audit("content.request", &request.id);
     Ok(request)
 }
@@ -820,6 +837,8 @@ fn commands<R: tauri::Runtime>(invoke: tauri::ipc::Invoke<R>) -> bool {
         get_chat_evidence,
         set_chat_evidence,
         wipe_chat_evidence,
+        get_message_content_consent,
+        set_message_content_consent,
         request_message_content,
         take_content_result,
         list_location_history,
