@@ -14,6 +14,14 @@ Needs one of:
 Default: Accessibility Service + UsageStatsManager. Device Owner mode is an
 optional extra tier on top (enf3, see device-owner.md), not a replacement.
 
+Roles that gate a feature:
+- **Call Screening** (`android.app.role.CALL_SCREENING`): needed to reject
+  calls. Granted from the app. Emergency numbers (112, 110, 113, 118, 119,
+  911, 999, 000) always pass, even when no rules are loaded.
+- **Default SMS app** (`android.app.role.SMS`): needed to truly block SMS.
+  A non-default app can only read metadata. Pagari Saja does not request this
+  role, so SMS from blocked numbers are marked, not blocked.
+
 ## iOS — not supported yet
 
 Apple has no free distribution path for a real end user:

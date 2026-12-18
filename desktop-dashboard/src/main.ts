@@ -198,6 +198,14 @@ interface Comms {
   calls: CallEntry[];
   sms: SmsEntry[];
   contacts: Contact[];
+  blocked_attempts: BlockedAttempt[];
+}
+
+interface BlockedAttempt {
+  kind: string;
+  number: string;
+  time_ms: number;
+  action: string;
 }
 
 async function refreshPairingInfo() {
@@ -2038,6 +2046,13 @@ function renderComms(name: string, comms: Comms, token: string): HTMLElement[] {
     detailsList("Panggilan", comms.calls.map(describeCall)),
     smsList(comms.sms, token),
     detailsList("Kontak", comms.contacts.map((c) => `${c.name} — ${c.number}`)),
+    detailsList(
+      "Upaya diblokir",
+      comms.blocked_attempts.map(
+        (a) =>
+          `${new Date(a.time_ms).toLocaleString()} — ${a.kind} ${a.number} (${a.action === "blocked" ? "diblokir" : "tidak dapat diblokir"})`,
+      ),
+    ),
   ];
 }
 

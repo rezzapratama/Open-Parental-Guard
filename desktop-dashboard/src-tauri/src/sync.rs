@@ -206,6 +206,8 @@ pub struct Comms {
     pub sms: Vec<SmsEntry>,
     #[serde(default)]
     pub contacts: Vec<Contact>,
+    #[serde(default)]
+    pub blocked_attempts: Vec<opg_core::events::blocked::BlockedAttempt>,
 }
 
 /// A watched word the phone found. There is no field for the text around it:
@@ -1207,6 +1209,28 @@ impl SyncState {
             None,
             &mut self.content_request,
         )
+    }
+
+    /// Stores validated block attempts per device, keeping the newest 100.
+    pub fn record_blocked_attempts(
+        &mut self,
+        token: &str,
+        attempts: Vec<opg_core::events::blocked::BlockedAttempt>,
+    ) {
+        if attempts.is_empty() {
+            return;
+        }
+        let stored = self.comms.entry(token.to_string()).or_default();
+        for attempt in attempts {
+            if attempt.validate().is_ok() {
+                stored.blocked_attempts.push(attempt);
+            }
+        }
+        let excess = stored.blocked_attempts.len().saturating_sub(100);
+        if excess > 0 {
+            stored.blocked_attempts.drain(0..excess);
+        }
+        let _ = self.store.save("comms.json", &self.comms);
     }
 
     /// Hands the revealed body to the page once, then forgets it.
@@ -2314,6 +2338,9 @@ struct StatusRequest {
     /// One revealed message body, only after a matching parent request.
     #[serde(default)]
     content_result: Option<opg_core::events::content::ContentResult>,
+    /// Call/SMS block attempts since the previous push.
+    #[serde(default)]
+    blocked_attempts: Vec<opg_core::events::blocked::BlockedAttempt>,
     #[serde(default)]
     enforcement_tier: String,
     #[serde(default)]
@@ -2461,6 +2488,13 @@ pub fn handle_status(
             guard.record_exception_requests(&req.token, req.exception_requests);
             guard.record_data_usage(&req.token, req.data_usage);
             guard.record_blocked_categories(&req.token, req.blocked_categories);
+            for attempt in &req.blocked_attempts {
+                guard.record_audit(
+                    "call.blocked",
+                    &format!("{} {} {}", attempt.kind, attempt.number, attempt.action),
+                );
+            }
+            guard.record_blocked_attempts(&req.token, req.blocked_attempts.clone());
             if let Some(result) = req.content_result.clone() {
                 let summary = result.audit_summary();
                 match guard.record_content_result(result) {
@@ -2934,6 +2968,35 @@ mod tests {
     }
 
     #[test]
+    fn blocked_attempts_are_validated_and_capped() {
+        let (mut s, dir) = fresh_state("blocked-attempts");
+        let attempts = (0..105)
+            .map(|i| {
+                opg_core::events::blocked::BlockedAttempt::new(
+                    "call",
+                    &format!("+6281{i}"),
+                    i,
+                    "blocked",
+                )
+                .unwrap()
+            })
+            .collect();
+        s.record_blocked_attempts("dev_1", attempts);
+        let stored = s.comms.get("dev_1").unwrap();
+        assert_eq!(stored.blocked_attempts.len(), 100);
+        assert_eq!(stored.blocked_attempts.last().unwrap().time_ms, 104);
+        let bad = opg_core::events::blocked::BlockedAttempt {
+            kind: "call".into(),
+            number: String::new(),
+            time_ms: 1,
+            action: "blocked".into(),
+        };
+        s.record_blocked_attempts("dev_1", vec![bad]);
+        assert_eq!(s.comms.get("dev_1").unwrap().blocked_attempts.len(), 100);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
     fn content_request_is_only_sent_to_its_device() {
         let (mut s, dir) = fresh_state("content-device");
         s.set_message_content_consent(true).unwrap();
@@ -3147,6 +3210,7 @@ mod tests {
                 },
             ],
             contacts: vec![],
+            blocked_attempts: vec![],
         };
         state.record_comms("tok", push());
         state.record_comms("tok", push()); // the same rows again must not duplicate
@@ -3459,6 +3523,7 @@ mod tests {
                 calls: first,
                 sms: vec![],
                 contacts: vec![mom.clone()],
+                blocked_attempts: vec![],
             },
         );
         // Row 1 was deleted on the phone, row 2 now has a cached name, row 3 is new.

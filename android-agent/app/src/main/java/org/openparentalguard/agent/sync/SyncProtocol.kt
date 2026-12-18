@@ -40,6 +40,9 @@ data class PendingContentRequest(val id: String, val kind: String, val recordId:
 /** Satu isi pesan yang dikirim balik sekali. Isi tidak pernah disimpan. */
 data class ContentResult(val id: String, val ok: Boolean, val text: String, val truncated: Boolean)
 
+/** Satu upaya blokir panggilan/SMS. Hanya metadata, tanpa isi pesan. */
+data class BlockedAttempt(val kind: String, val number: String, val timeMs: Long, val action: String)
+
 data class Contact(val name: String, val number: String)
 
 data class CommsSnapshot(val calls: List<CallEntry>, val sms: List<SmsEntry>, val contacts: List<Contact>)
@@ -100,6 +103,7 @@ object SyncProtocol {
         dataUsage: List<AppDataUsage> = emptyList(),
         blockedCategories: Map<String, Int> = emptyMap(),
         contentResult: ContentResult? = null,
+        blockedAttempts: List<BlockedAttempt> = emptyList(),
     ): String {
         val weekly = JSONObject()
         for ((pkg, ms) in weeklyUsage) weekly.put(pkg, ms)
@@ -210,6 +214,7 @@ object SyncProtocol {
                     .put("text", contentResult.text).put("truncated", contentResult.truncated),
             )
         }
+        if (blockedAttempts.isNotEmpty()) body.put("blocked_attempts", blockedAttemptsJson(blockedAttempts))
         return body.toString()
     }
 
@@ -346,6 +351,14 @@ object SyncProtocol {
         val text = textFor(request) ?: return refusedContentResult(request.id)
         return contentResult(request.id, text)
     }
+
+    /** Metadata only: no message body ever enters this JSON. */
+    fun blockedAttemptsJson(attempts: List<BlockedAttempt>): JSONArray = JSONArray(
+        attempts.map {
+            JSONObject().put("kind", it.kind).put("number", it.number)
+                .put("time_ms", it.timeMs).put("action", it.action)
+        },
+    )
 
     fun parseCallRules(json: String): CallRules {        val obj = JSONObject(json).optJSONObject("call_rules") ?: return CallRules()
         fun strings(key: String): Set<String> {
