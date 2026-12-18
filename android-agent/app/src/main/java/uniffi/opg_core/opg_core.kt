@@ -862,6 +862,8 @@ internal interface UniffiForeignFutureCompleteVoid : com.sun.jna.Callback {
 
 
 
+
+
 // A JNA Library to expose the extern-C FFI definitions.
 // This is an implementation detail which will be called internally by the public API.
 
@@ -1019,6 +1021,8 @@ internal interface UniffiLib : Library {
     ): RustBuffer.ByValue
     fun uniffi_opg_core_fn_func_generate_pairing_code(uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
+    fun uniffi_opg_core_fn_func_is_emergency_number(`number`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): Byte
     fun uniffi_opg_core_fn_func_merge_detection_events(`keywords`: RustBuffer.ByValue,`findings`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     fun uniffi_opg_core_fn_func_normalize_host(`raw`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
@@ -1172,6 +1176,8 @@ internal interface UniffiLib : Library {
     fun uniffi_opg_core_checksum_func_generate_keypair(
     ): Short
     fun uniffi_opg_core_checksum_func_generate_pairing_code(
+    ): Short
+    fun uniffi_opg_core_checksum_func_is_emergency_number(
     ): Short
     fun uniffi_opg_core_checksum_func_merge_detection_events(
     ): Short
@@ -1338,6 +1344,9 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_opg_core_checksum_func_generate_pairing_code() != 27246.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_opg_core_checksum_func_is_emergency_number() != 53987.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_opg_core_checksum_func_merge_detection_events() != 62911.toShort()) {
@@ -7061,6 +7070,19 @@ public object FfiConverterMapStringUInt: FfiConverterRustBuffer<Map<kotlin.Strin
     uniffiRustCall() { _status ->
     UniffiLib.INSTANCE.uniffi_opg_core_fn_func_generate_pairing_code(
         _status)
+}
+    )
+    }
+    
+
+        /**
+         * True for an emergency number. The phone uses this before any fail-closed
+         * default, so 112 is never rejected even when no rules are loaded.
+         */ fun `isEmergencyNumber`(`number`: kotlin.String): kotlin.Boolean {
+            return FfiConverterBoolean.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_opg_core_fn_func_is_emergency_number(
+        FfiConverterString.lower(`number`),_status)
 }
     )
     }

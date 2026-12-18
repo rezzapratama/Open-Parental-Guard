@@ -20,6 +20,7 @@ import org.openparentalguard.agent.sync.KeywordAlert
 import org.openparentalguard.agent.sync.LocationFix
 import org.openparentalguard.agent.sync.SmsEntry
 import org.openparentalguard.agent.sync.PendingContentRequest
+import org.openparentalguard.agent.sync.BlockedAttempt
 import org.openparentalguard.agent.sync.SyncProtocol
 import uniffi.opg_core.EnforcementFailure
 
@@ -446,6 +447,14 @@ class ProtocolTest {
         assertNull(SyncProtocol.parseContentRequest("""{"content_request":{"id":"a/b","kind":"sms","record_id":"sms:1","expires_at_ms":1}}"""))
         assertNull(SyncProtocol.parseContentRequest("""{"content_request":{"id":"req_1","kind":"other","record_id":"sms:1","expires_at_ms":1}}"""))
         assertNull(SyncProtocol.parseContentRequest("""{"content_request":{"id":"req_1","kind":"sms","record_id":"sms:1","expires_at_ms":0}}"""))
+    }
+
+    @Test
+    fun blockedAttemptsCarryMetadataOnly() {
+        val array = SyncProtocol.blockedAttemptsJson(listOf(BlockedAttempt("call", "+6281", 5L, "blocked")))
+        val entry = array.getJSONObject(0)
+        assertEquals(setOf("kind", "number", "time_ms", "action"), entry.keys().asSequence().toSet())
+        assertEquals("+6281", entry.getString("number"))
     }
 
     @Test

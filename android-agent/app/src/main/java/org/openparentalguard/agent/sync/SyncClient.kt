@@ -198,6 +198,7 @@ object SyncClient {
         val visits = if (caps.web && caps.webHistory) DomainHistoryStore.pending(context) else null
         val notifications = if (caps.notifications) NotificationMetaStore.pending(context) else null
         val contentResult = revealContent(context)
+        val blockedAttempts = BlockedAttemptStore.pending(context)
         BypassMonitor.check(context)
         TamperMonitor.check(context)
         val body = SyncProtocol.statusBody(
@@ -213,6 +214,7 @@ object SyncClient {
             dataUsage = if (caps.dataUsage) DataUsageReader.today(context) else emptyList(),
             blockedCategories = blockedCategories,
             contentResult = contentResult,
+            blockedAttempts = blockedAttempts,
         )
         OutputStreamWriter(conn.outputStream).use { it.write(body) }
         conn.inputStream.use { it.readBytes() }
@@ -229,6 +231,7 @@ object SyncClient {
         if (visits != null) DomainHistoryStore.delivered(context)
         if (notifications != null) NotificationMetaStore.delivered(context)
         if (contentResult != null) RulesStore.markContentAnswered(contentResult.id)
+        if (blockedAttempts.isNotEmpty()) BlockedAttemptStore.delivered(context)
     }
 
     /**

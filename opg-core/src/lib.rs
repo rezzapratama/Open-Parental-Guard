@@ -32,6 +32,13 @@ pub use session::{
     silent_mode_active, ConsentKind, ConsentRecord, RemoteKind, RemoteOutcome, RemoteSession,
     RemoteSessionLog, Session, SessionError, MAX_REMOTE_ID_LEN, REMOTE_SESSION_MAX_MS,
 };
+
+/// True for an emergency number. The phone uses this before any fail-closed
+/// default, so 112 is never rejected even when no rules are loaded.
+#[uniffi::export]
+pub fn is_emergency_number(number: &str) -> bool {
+    policy::matcher::is_emergency(number)
+}
 pub use storage::{
     ImportReport, MigrationReport, Record, RecordInput, RecordKind, Report, ReportCount, Storage,
     StorageError,
