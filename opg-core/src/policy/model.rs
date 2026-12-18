@@ -19,6 +19,8 @@ pub struct FamilyRules {
     pub capabilities: Capabilities,
     pub downtime: Vec<DowntimeSchedule>,
     pub always_allowed: Vec<String>,
+    /// Pengecualian sementara dari orang tua. Aditif: klien lama mengabaikannya.
+    pub app_exceptions: Vec<super::exception::TemporaryException>,
 }
 
 /// Aturan panggilan masuk.

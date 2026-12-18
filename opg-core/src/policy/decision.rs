@@ -24,10 +24,11 @@ impl State {
         )
     }
 
-    /// true jika ada pengecualian aktif untuk paket ini.
+    /// true jika ada pengecualian aktif untuk paket ini, dari aturan atau runtime.
     pub fn has_active_exception(&self, package: &str, now_ms: u64) -> bool {
         self.exceptions
             .iter()
+            .chain(self.rules.app_exceptions.iter())
             .any(|e| e.package == package && e.is_active(now_ms))
     }
 

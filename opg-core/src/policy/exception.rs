@@ -8,7 +8,7 @@ use super::model::PolicyError;
 /// Batas terpanjang satu pengecualian.
 pub const MAX_EXCEPTION_MS: u64 = 60 * 60 * 1000;
 
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize, uniffi::Record)]
 pub struct TemporaryException {
     pub package: String,
     pub granted_at_ms: u64,
@@ -31,6 +31,15 @@ impl TemporaryException {
     /// Aktif hanya dalam jendela [diberikan, kedaluwarsa).
     pub fn is_active(&self, now_ms: u64) -> bool {
         now_ms >= self.granted_at_ms && now_ms < self.expires_at_ms
+    }
+
+    /// Validasi saat dibaca dari penyimpanan atau wire.
+    pub fn validate(&self) -> Result<(), PolicyError> {
+        let duration = self.expires_at_ms.saturating_sub(self.granted_at_ms);
+        if self.package.is_empty() || duration == 0 || duration > MAX_EXCEPTION_MS {
+            return Err(PolicyError::InvalidException);
+        }
+        Ok(())
     }
 }
 

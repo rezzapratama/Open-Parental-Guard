@@ -4175,7 +4175,11 @@ data class FamilyRules (
     var `callRules`: CallRules, 
     var `capabilities`: Capabilities, 
     var `downtime`: List<DowntimeSchedule>, 
-    var `alwaysAllowed`: List<kotlin.String>
+    var `alwaysAllowed`: List<kotlin.String>, 
+    /**
+     * Pengecualian sementara dari orang tua. Aditif: klien lama mengabaikannya.
+     */
+    var `appExceptions`: List<TemporaryException>
 ) {
     
     companion object
@@ -4195,6 +4199,7 @@ public object FfiConverterTypeFamilyRules: FfiConverterRustBuffer<FamilyRules> {
             FfiConverterTypeCapabilities.read(buf),
             FfiConverterSequenceTypeDowntimeSchedule.read(buf),
             FfiConverterSequenceString.read(buf),
+            FfiConverterSequenceTypeTemporaryException.read(buf),
         )
     }
 
@@ -4206,7 +4211,8 @@ public object FfiConverterTypeFamilyRules: FfiConverterRustBuffer<FamilyRules> {
             FfiConverterTypeCallRules.allocationSize(value.`callRules`) +
             FfiConverterTypeCapabilities.allocationSize(value.`capabilities`) +
             FfiConverterSequenceTypeDowntimeSchedule.allocationSize(value.`downtime`) +
-            FfiConverterSequenceString.allocationSize(value.`alwaysAllowed`)
+            FfiConverterSequenceString.allocationSize(value.`alwaysAllowed`) +
+            FfiConverterSequenceTypeTemporaryException.allocationSize(value.`appExceptions`)
     )
 
     override fun write(value: FamilyRules, buf: ByteBuffer) {
@@ -4218,6 +4224,7 @@ public object FfiConverterTypeFamilyRules: FfiConverterRustBuffer<FamilyRules> {
             FfiConverterTypeCapabilities.write(value.`capabilities`, buf)
             FfiConverterSequenceTypeDowntimeSchedule.write(value.`downtime`, buf)
             FfiConverterSequenceString.write(value.`alwaysAllowed`, buf)
+            FfiConverterSequenceTypeTemporaryException.write(value.`appExceptions`, buf)
     }
 }
 
@@ -4982,6 +4989,42 @@ public object FfiConverterTypeSamplingPolicy: FfiConverterRustBuffer<SamplingPol
     override fun write(value: SamplingPolicy, buf: ByteBuffer) {
             FfiConverterULong.write(value.`minIntervalS`, buf)
             FfiConverterDouble.write(value.`minDistanceM`, buf)
+    }
+}
+
+
+
+data class TemporaryException (
+    var `package`: kotlin.String, 
+    var `grantedAtMs`: kotlin.ULong, 
+    var `expiresAtMs`: kotlin.ULong
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeTemporaryException: FfiConverterRustBuffer<TemporaryException> {
+    override fun read(buf: ByteBuffer): TemporaryException {
+        return TemporaryException(
+            FfiConverterString.read(buf),
+            FfiConverterULong.read(buf),
+            FfiConverterULong.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: TemporaryException) = (
+            FfiConverterString.allocationSize(value.`package`) +
+            FfiConverterULong.allocationSize(value.`grantedAtMs`) +
+            FfiConverterULong.allocationSize(value.`expiresAtMs`)
+    )
+
+    override fun write(value: TemporaryException, buf: ByteBuffer) {
+            FfiConverterString.write(value.`package`, buf)
+            FfiConverterULong.write(value.`grantedAtMs`, buf)
+            FfiConverterULong.write(value.`expiresAtMs`, buf)
     }
 }
 
@@ -6459,6 +6502,34 @@ public object FfiConverterSequenceTypeReportCount: FfiConverterRustBuffer<List<R
         buf.putInt(value.size)
         value.iterator().forEach {
             FfiConverterTypeReportCount.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeTemporaryException: FfiConverterRustBuffer<List<TemporaryException>> {
+    override fun read(buf: ByteBuffer): List<TemporaryException> {
+        val len = buf.getInt()
+        return List<TemporaryException>(len) {
+            FfiConverterTypeTemporaryException.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<TemporaryException>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeTemporaryException.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<TemporaryException>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeTemporaryException.write(it, buf)
         }
     }
 }

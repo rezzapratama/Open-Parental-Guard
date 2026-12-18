@@ -613,6 +613,8 @@ pub struct SyncState {
     pub filter_subscriptions: Vec<FilterSubscription>,
     /// Package -> allowed minutes of foreground use per day.
     pub time_limits: HashMap<String, u64>,
+    /// Pengecualian sementara per aplikasi, ikut dikirim ke perangkat anak.
+    pub app_exceptions: Vec<opg_core::policy::exception::TemporaryException>,
     /// Last-known status per device, keyed by pairing token. Not persisted:
     /// it's a live snapshot, stale on restart is fine.
     pub statuses: HashMap<String, DeviceStatus>,
@@ -954,6 +956,40 @@ impl SyncState {
             "time-limits.json",
             limits,
             &mut self.time_limits,
+        )
+    }
+
+    /// Beri pengecualian sementara (maksimal 60 menit) untuk satu aplikasi.
+    pub fn grant_app_exception(&mut self, package: String, minutes: u64) -> Result<(), String> {
+        let now = now_ms();
+        let exception = opg_core::policy::exception::TemporaryException::grant(
+            &package,
+            now,
+            minutes.saturating_mul(60_000),
+        )
+        .map_err(|e| e.to_string())?;
+        let mut next: Vec<_> = self
+            .app_exceptions
+            .iter()
+            .filter(|e| e.expires_at_ms > now && e.package != package)
+            .cloned()
+            .collect();
+        next.push(exception);
+        save_then_keep(
+            &mut self.store,
+            "app-exceptions.json",
+            next,
+            &mut self.app_exceptions,
+        )
+    }
+
+    /// Hapus semua pengecualian sementara.
+    pub fn clear_app_exceptions(&mut self) -> Result<(), String> {
+        save_then_keep(
+            &mut self.store,
+            "app-exceptions.json",
+            Vec::new(),
+            &mut self.app_exceptions,
         )
     }
 
@@ -1540,6 +1576,7 @@ impl SyncState {
         self.app_selection = self.store.load_rules("app-selection.json");
         self.load_filters();
         self.time_limits = self.store.load_rules("time-limits.json");
+        self.app_exceptions = self.store.load_rules("app-exceptions.json");
         self.weekly_usage = self.store.load("weekly-usage.json").0;
         self.zones = self.store.load("zones.json").0;
         self.geofence_events = self.store.load("geofence-events.json").0;
@@ -1754,6 +1791,7 @@ struct RulesResponse {
     always_allowed: Vec<String>,
     zones: Vec<Zone>,
     emergency_contact: String,
+    app_exceptions: Vec<opg_core::policy::exception::TemporaryException>,
 }
 
 pub fn handle_rules(sync: &SharedSyncState) -> tiny_http::Response<std::io::Cursor<Vec<u8>>> {
@@ -1782,6 +1820,7 @@ fn try_rules_json(s: &SyncState) -> Result<String, String> {
         always_allowed: s.always_allowed.clone(),
         zones: s.zones.clone(),
         emergency_contact: s.emergency_contact.clone(),
+        app_exceptions: s.app_exceptions.clone(),
     })
     .map_err(|e| e.to_string())
 }
@@ -2041,11 +2080,12 @@ mod tests {
             always_allowed: vec![],
             zones: vec![],
             emergency_contact: String::new(),
+            app_exceptions: vec![],
         })
         .unwrap();
         assert_eq!(
             json,
-            r#"{"blocked_packages":["com.android.chrome"],"time_limits":{},"blocked_domains":[],"keywords":["judi online"],"call_rules":{"blocked":["+6281"],"allowed":["+6282"],"allowed_only":true},"capabilities":{"location":false,"comms":false,"keywords":false,"web":false,"web_history":false,"notifications":false},"downtime":[],"always_allowed":[],"zones":[],"emergency_contact":""}"#
+            r#"{"blocked_packages":["com.android.chrome"],"time_limits":{},"blocked_domains":[],"keywords":["judi online"],"call_rules":{"blocked":["+6281"],"allowed":["+6282"],"allowed_only":true},"capabilities":{"location":false,"comms":false,"keywords":false,"web":false,"web_history":false,"notifications":false},"downtime":[],"always_allowed":[],"zones":[],"emergency_contact":"","app_exceptions":[]}"#
         );
     }
 
@@ -2064,11 +2104,12 @@ mod tests {
             always_allowed: vec![],
             zones: vec![],
             emergency_contact: String::new(),
+            app_exceptions: vec![],
         })
         .unwrap();
         assert_eq!(
             json,
-            r#"{"blocked_packages":[],"time_limits":{"com.instagram.android":30},"blocked_domains":[],"keywords":[],"call_rules":{"blocked":[],"allowed":[],"allowed_only":false},"capabilities":{"location":false,"comms":false,"keywords":false,"web":false,"web_history":false,"notifications":false},"downtime":[],"always_allowed":[],"zones":[],"emergency_contact":""}"#
+            r#"{"blocked_packages":[],"time_limits":{"com.instagram.android":30},"blocked_domains":[],"keywords":[],"call_rules":{"blocked":[],"allowed":[],"allowed_only":false},"capabilities":{"location":false,"comms":false,"keywords":false,"web":false,"web_history":false,"notifications":false},"downtime":[],"always_allowed":[],"zones":[],"emergency_contact":"","app_exceptions":[]}"#
         );
     }
 
@@ -2122,11 +2163,10 @@ mod tests {
         assert_eq!(domains.iter().filter(|d| *d == "manual.example").count(), 1);
         assert!(domains.contains(&"ads.example".to_string()));
         s.set_filter_subscription_enabled(&sub.id, false).unwrap();
-        assert!(
-            !s.effective_domains()
-                .unwrap()
-                .contains(&"ads.example".to_string())
-        );
+        assert!(!s
+            .effective_domains()
+            .unwrap()
+            .contains(&"ads.example".to_string()));
         let _ = fs::remove_dir_all(&dir);
     }
 
@@ -2140,11 +2180,10 @@ mod tests {
             .apply_filter_import(path.to_str().unwrap(), "Pengecualian", false)
             .unwrap();
         assert!(sub.blocked.is_empty());
-        assert!(
-            !s.effective_domains()
-                .unwrap()
-                .contains(&"allow.example".to_string())
-        );
+        assert!(!s
+            .effective_domains()
+            .unwrap()
+            .contains(&"allow.example".to_string()));
         assert_eq!(s.rules_payload_size().unwrap(), before);
         let _ = fs::remove_dir_all(&dir);
     }
@@ -2258,11 +2297,12 @@ mod tests {
             always_allowed: vec![],
             zones: vec![],
             emergency_contact: String::new(),
+            app_exceptions: vec![],
         })
         .unwrap();
         assert_eq!(
             json,
-            r#"{"blocked_packages":[],"time_limits":{},"blocked_domains":["example.com"],"keywords":[],"call_rules":{"blocked":[],"allowed":[],"allowed_only":false},"capabilities":{"location":false,"comms":false,"keywords":false,"web":false,"web_history":false,"notifications":false},"downtime":[],"always_allowed":[],"zones":[],"emergency_contact":""}"#
+            r#"{"blocked_packages":[],"time_limits":{},"blocked_domains":["example.com"],"keywords":[],"call_rules":{"blocked":[],"allowed":[],"allowed_only":false},"capabilities":{"location":false,"comms":false,"keywords":false,"web":false,"web_history":false,"notifications":false},"downtime":[],"always_allowed":[],"zones":[],"emergency_contact":"","app_exceptions":[]}"#
         );
     }
 
@@ -2891,7 +2931,7 @@ mod tests {
             ]
         );
         assert_eq!(c.contacts, vec![mom]); // an empty list (not granted) keeps them
-        // Persisted, and gone once the device is unpaired.
+                                           // Persisted, and gone once the device is unpaired.
         assert_eq!(load_or_init(&dir).comms, s.comms);
         s.forget_device_logs("t");
         assert!(load_or_init(&dir).comms.is_empty());
@@ -3081,10 +3121,9 @@ mod tests {
         let (mut s, dir) = fresh_state("limit-bounds");
         s.set_time_limits(HashMap::from([("com.x".to_string(), 1440)]))
             .unwrap();
-        assert!(
-            s.set_time_limits(HashMap::from([("com.x".to_string(), 1441)]))
-                .is_err()
-        );
+        assert!(s
+            .set_time_limits(HashMap::from([("com.x".to_string(), 1441)]))
+            .is_err());
         assert_eq!(load_or_init(&dir).time_limits["com.x"], 1440); // the refused one never saved
         let _ = fs::remove_dir_all(&dir);
     }
@@ -3093,10 +3132,9 @@ mod tests {
     fn a_change_that_cannot_be_saved_never_reaches_the_phone() {
         let (mut s, dir) = fresh_state("unsaved-changes");
         s.store.storage = None; // a store that cannot write, like a full or dead disk
-        assert!(
-            s.set_time_limits(HashMap::from([("com.x".to_string(), 30)]))
-                .is_err()
-        );
+        assert!(s
+            .set_time_limits(HashMap::from([("com.x".to_string(), 30)]))
+            .is_err());
         assert!(s.set_blocked_packages(vec!["com.y".into()]).is_err());
         assert!(s.set_capability("comms", true).is_err());
         let rules = rules_json(&s);
@@ -3247,5 +3285,32 @@ mod tests {
         assert_eq!(cleaned.len(), 50);
         assert_eq!(cleaned[0].package, "com.a");
         assert_eq!(cleaned[1].package, "com.b");
+    }
+
+    #[test]
+    fn app_exceptions_are_saved_sent_and_cleared() {
+        let dir = std::env::temp_dir().join(format!("opg-exc-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        let mut s = load_or_init(&dir);
+        assert!(s.grant_app_exception("com.game".into(), 0).is_err());
+        assert!(s.grant_app_exception("com.game".into(), 61).is_err());
+        s.grant_app_exception("com.game".into(), 15).unwrap();
+        // Memberi lagi untuk paket yang sama mengganti entri lama, bukan menumpuk.
+        s.grant_app_exception("com.game".into(), 30).unwrap();
+        assert_eq!(s.app_exceptions.len(), 1);
+        assert_eq!(s.app_exceptions[0].package, "com.game");
+
+        // Pengecualian sampai ke payload aturan dan bertahan setelah restart.
+        let json = rules_json(&s);
+        assert!(json.contains("app_exceptions"), "{json}");
+        assert!(json.contains("com.game"), "{json}");
+        let saved = load_or_init(&dir);
+        assert_eq!(saved.app_exceptions.len(), 1);
+
+        s.clear_app_exceptions().unwrap();
+        assert!(s.app_exceptions.is_empty());
+        assert!(load_or_init(&dir).app_exceptions.is_empty());
+        let _ = fs::remove_dir_all(&dir);
     }
 }

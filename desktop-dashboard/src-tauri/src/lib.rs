@@ -280,6 +280,27 @@ fn get_time_limits(state: tauri::State<Arc<SharedSyncState>>) -> HashMap<String,
 }
 
 #[tauri::command]
+fn get_app_exceptions(
+    state: tauri::State<Arc<SharedSyncState>>,
+) -> Vec<opg_core::policy::exception::TemporaryException> {
+    state.lock().unwrap().app_exceptions.clone()
+}
+
+#[tauri::command]
+fn grant_app_exception(
+    package: String,
+    minutes: u64,
+    state: tauri::State<Arc<SharedSyncState>>,
+) -> Result<(), String> {
+    state.lock().unwrap().grant_app_exception(package, minutes)
+}
+
+#[tauri::command]
+fn clear_app_exceptions(state: tauri::State<Arc<SharedSyncState>>) -> Result<(), String> {
+    state.lock().unwrap().clear_app_exceptions()
+}
+
+#[tauri::command]
 fn set_time_limits(
     limits: HashMap<String, u64>,
     state: tauri::State<Arc<SharedSyncState>>,
@@ -580,6 +601,9 @@ fn commands<R: tauri::Runtime>(invoke: tauri::ipc::Invoke<R>) -> bool {
         set_always_allowed,
         get_time_limits,
         set_time_limits,
+        get_app_exceptions,
+        grant_app_exception,
+        clear_app_exceptions,
         list_records,
         write_records,
         export_state,
@@ -611,9 +635,9 @@ fn commands<R: tauri::Runtime>(invoke: tauri::ipc::Invoke<R>) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use serde_json::{Value, json};
+    use serde_json::{json, Value};
     use tauri::test::{
-        INVOKE_KEY, MockRuntime, get_ipc_response, mock_builder, mock_context, noop_assets,
+        get_ipc_response, mock_builder, mock_context, noop_assets, MockRuntime, INVOKE_KEY,
     };
 
     fn call(
@@ -658,14 +682,12 @@ mod tests {
         assert_eq!(call(&webview, "list_paired_devices", json!({})), locked);
         assert_eq!(call(&webview, "get_pairing_info", json!({})), locked);
         assert!(call(&webview, "lock_status", json!({})).is_ok());
-        assert!(
-            call(
-                &webview,
-                "create_passphrase",
-                json!({ "passphrase": "correct horse" })
-            )
-            .is_ok()
-        );
+        assert!(call(
+            &webview,
+            "create_passphrase",
+            json!({ "passphrase": "correct horse" })
+        )
+        .is_ok());
         assert_eq!(
             call(&webview, "list_paired_devices", json!({})),
             Ok(json!([]))
@@ -673,23 +695,19 @@ mod tests {
 
         assert!(call(&webview, "lock_dashboard", json!({})).is_ok());
         assert_eq!(call(&webview, "list_paired_devices", json!({})), locked);
-        assert!(
-            call(
-                &webview,
-                "unlock_dashboard",
-                json!({ "passphrase": "wrong one" })
-            )
-            .is_err()
-        );
+        assert!(call(
+            &webview,
+            "unlock_dashboard",
+            json!({ "passphrase": "wrong one" })
+        )
+        .is_err());
         assert_eq!(call(&webview, "list_paired_devices", json!({})), locked);
-        assert!(
-            call(
-                &webview,
-                "unlock_dashboard",
-                json!({ "passphrase": "correct horse" })
-            )
-            .is_ok()
-        );
+        assert!(call(
+            &webview,
+            "unlock_dashboard",
+            json!({ "passphrase": "correct horse" })
+        )
+        .is_ok());
         assert_eq!(
             call(&webview, "list_paired_devices", json!({})),
             Ok(json!([]))

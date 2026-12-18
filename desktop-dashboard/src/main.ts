@@ -561,6 +561,9 @@ async function refreshDeviceList() {
 
 async function refreshBlockedApps() {
   const packages = await invoke<string[]>("get_blocked_apps");
+  const exceptions = await invoke<{ package: string; expires_at_ms: number }[]>(
+    "get_app_exceptions",
+  );
   const listEl = document.querySelector("#blocked-apps-list");
   if (!listEl) return;
   listEl.replaceChildren();
@@ -573,8 +576,17 @@ async function refreshBlockedApps() {
         await invoke("set_blocked_apps", { packages: packages.filter((p) => p !== pkg) });
         refreshBlockedApps();
       });
-      li.textContent = `${pkg} `;
-      li.appendChild(removeBtn);
+      const allowBtn = document.createElement("button");
+      allowBtn.textContent = "Allow 15 min";
+      allowBtn.addEventListener("click", async () => {
+        await invoke("grant_app_exception", { package: pkg, minutes: 15 });
+        refreshBlockedApps();
+      });
+      const active = exceptions.find((e) => e.package === pkg && e.expires_at_ms > Date.now());
+      li.textContent = active
+        ? `${pkg} (allowed until ${new Date(active.expires_at_ms).toLocaleTimeString()}) `
+        : `${pkg} `;
+      li.append(allowBtn, removeBtn);
       return li;
     }),
   );

@@ -152,6 +152,10 @@ object RulesStore {
     /** Domains (and their subdomains) to block in supported browsers. */
     val blockedDomains: Set<String> get() = rules()?.blockedDomains?.toSet() ?: emptySet()
 
+    /** Pengecualian sementara dari orang tua: aplikasi diizinkan sampai kedaluwarsa. */
+    val appExceptions: List<uniffi.opg_core.TemporaryException>
+        get() = rules()?.appExceptions ?: emptyList()
+
     /** Words and phrases to alert the parent about when typed, on screen, or in an SMS. */
     val keywords: Set<String>
         get() = Consent.keywords(rules()?.keywords?.toSet() ?: emptySet(), capabilities)

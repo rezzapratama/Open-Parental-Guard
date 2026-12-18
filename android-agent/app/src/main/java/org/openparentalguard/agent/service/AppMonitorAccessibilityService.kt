@@ -164,12 +164,13 @@ class AppMonitorAccessibilityService : AccessibilityService() {
         val rules = RulesStore.rules() ?: return false
         val now = LocalDateTime.now()
         val usedMs = if (rules.timeLimits.containsKey(pkg)) UsageStatsReader.todayForegroundMs(this, pkg) else 0L
-        val decision = engine.decideApp(
+        val decision = engine.decideAppAt(
             pkg,
             usedMs.toULong(),
             (now.hour * 60 + now.minute).toUInt(),
             weekdayOf(now.dayOfWeek),
             SystemClock.elapsedRealtime().toULong(),
+            System.currentTimeMillis().toULong(),
         )
         if (decision.action != AppAction.CLOSE) return false
         Log.d(TAG, "Sending $pkg home: ${decision.reason}")
