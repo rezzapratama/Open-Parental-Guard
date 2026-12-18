@@ -21,6 +21,12 @@ Roles that gate a feature:
 - **Default SMS app** (`android.app.role.SMS`): needed to truly block SMS.
   A non-default app can only read metadata. Pagari Saja does not request this
   role, so SMS from blocked numbers are marked, not blocked.
+- **Camera and microphone** (`CAMERA`, `RECORD_AUDIO`): needed for
+  parent-requested remote sessions. The sync service must run with the
+  `camera` and `microphone` foreground-service types while capturing.
+- **Screen capture**: uses the Accessibility Service's `takeScreenshot`
+  (Android 11+), so it needs the accessibility service enabled. A session is
+  one still or one short clip, not a live stream, and the child sees a notice.
 
 ## iOS — not supported yet
 
