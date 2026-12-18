@@ -350,6 +350,26 @@
         <button id="content-result-close">Tutup</button>
       </div>
 
+      <h2>Sesi jarak jauh</h2>
+      <p>Opsional. Satu potret kamera per permintaan, maksimum 5 menit. Anak melihat pemberitahuan saat sesi aktif.</p>
+      <p><button id="remote-consent-btn">Nyalakan</button> <span id="remote-consent-status"></span></p>
+      <div id="remote-controls" hidden>
+        <div class="row">
+          <select id="remote-device" aria-label="Perangkat untuk sesi"></select>
+          <select id="remote-camera" aria-label="Kamera">
+            <option value="camera_front">Kamera depan</option>
+            <option value="camera_back">Kamera belakang</option>
+          </select>
+          <button id="remote-start">Mulai sesi</button>
+          <button id="remote-stop" class="danger" disabled>Hentikan</button>
+        </div>
+        <p id="remote-status" role="status"></p>
+        <figure id="remote-result" hidden>
+          <img id="remote-image" alt="Potret dari kamera perangkat anak" />
+          <figcaption id="remote-caption"></figcaption>
+        </figure>
+      </div>
+
       <h2>Retensi data</h2>
       <div class="row">
         <select id="retention-kind" aria-label="Jenis catatan">

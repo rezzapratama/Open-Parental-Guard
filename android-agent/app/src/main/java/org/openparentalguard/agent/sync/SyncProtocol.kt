@@ -43,6 +43,19 @@ data class ContentResult(val id: String, val ok: Boolean, val text: String, val 
 /** Satu upaya blokir panggilan/SMS. Hanya metadata, tanpa isi pesan. */
 data class BlockedAttempt(val kind: String, val number: String, val timeMs: Long, val action: String)
 
+/** Permintaan sesi kamera, mikrofon, atau layar. */
+data class RemoteRequest(val id: String, val kind: String, val expiresAtMs: Long)
+
+/** Satu potongan media. `data` kosong saat ok=false. */
+data class RemoteFrame(
+    val id: String,
+    val kind: String,
+    val mime: String,
+    val data: String,
+    val bytes: Long,
+    val ok: Boolean,
+)
+
 data class Contact(val name: String, val number: String)
 
 data class CommsSnapshot(val calls: List<CallEntry>, val sms: List<SmsEntry>, val contacts: List<Contact>)
@@ -104,6 +117,7 @@ object SyncProtocol {
         blockedCategories: Map<String, Int> = emptyMap(),
         contentResult: ContentResult? = null,
         blockedAttempts: List<BlockedAttempt> = emptyList(),
+        remoteFrame: RemoteFrame? = null,
     ): String {
         val weekly = JSONObject()
         for ((pkg, ms) in weeklyUsage) weekly.put(pkg, ms)
@@ -215,6 +229,14 @@ object SyncProtocol {
             )
         }
         if (blockedAttempts.isNotEmpty()) body.put("blocked_attempts", blockedAttemptsJson(blockedAttempts))
+        if (remoteFrame != null) {
+            body.put(
+                "remote_frame",
+                JSONObject().put("id", remoteFrame.id).put("kind", remoteFrame.kind)
+                    .put("mime", remoteFrame.mime).put("data", remoteFrame.data)
+                    .put("bytes", remoteFrame.bytes).put("ok", remoteFrame.ok),
+            )
+        }
         return body.toString()
     }
 
@@ -350,6 +372,18 @@ object SyncProtocol {
         if (!consent || request.expiresAtMs <= nowMs) return refusedContentResult(request.id)
         val text = textFor(request) ?: return refusedContentResult(request.id)
         return contentResult(request.id, text)
+    }
+
+    /** The pending remote session request in the rules payload, or null. */
+    fun parseRemoteRequest(json: String): RemoteRequest? {
+        val obj = JSONObject(json).optJSONObject("remote_request") ?: return null
+        val id = obj.optString("id")
+        val kind = obj.optString("kind")
+        val expires = obj.optLong("expires_at_ms")
+        if (!CONTENT_ID.matches(id)) return null
+        if (kind !in setOf("camera_front", "camera_back", "microphone", "screen")) return null
+        if (expires <= 0) return null
+        return RemoteRequest(id, kind, expires)
     }
 
     /** Metadata only: no message body ever enters this JSON. */

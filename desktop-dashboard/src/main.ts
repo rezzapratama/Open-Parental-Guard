@@ -1071,6 +1071,135 @@ function pollContent(id: string, expiresAt: number) {
   contentPoll = window.setTimeout(tick, 2000);
 }
 
+interface RemoteSessionRequest {
+  id: string;
+  device: string;
+  kind: string;
+  requested_at_ms: number;
+  expires_at_ms: number;
+}
+
+interface RemoteSessionFrame {
+  id: string;
+  kind: string;
+  mime: string;
+  data: string;
+  bytes: number;
+  ok: boolean;
+}
+
+let remoteConsentActive = false;
+let remotePoll: number | undefined;
+let remoteGeneration = 0;
+
+function setRemoteStatus(text: string) {
+  const status = document.querySelector("#remote-status");
+  if (status) status.textContent = text;
+}
+
+function clearRemoteResult() {
+  const figure = document.querySelector<HTMLElement>("#remote-result");
+  const image = document.querySelector<HTMLImageElement>("#remote-image");
+  const caption = document.querySelector("#remote-caption");
+  if (image) image.removeAttribute("src");
+  if (caption) caption.textContent = "";
+  if (figure) figure.hidden = true;
+}
+
+async function refreshRemoteConsent() {
+  remoteConsentActive = await invoke<boolean>("get_remote_session_consent");
+  const button = document.querySelector<HTMLButtonElement>("#remote-consent-btn");
+  const status = document.querySelector("#remote-consent-status");
+  const controls = document.querySelector<HTMLElement>("#remote-controls");
+  if (button) button.textContent = remoteConsentActive ? "Matikan" : "Nyalakan";
+  if (status) {
+    status.textContent = remoteConsentActive
+      ? "Aktif, persetujuan tercatat."
+      : "Mati. Tidak ada sesi kamera.";
+  }
+  if (controls) controls.hidden = !remoteConsentActive;
+  if (!remoteConsentActive) {
+    remoteGeneration++;
+    window.clearTimeout(remotePoll);
+    clearRemoteResult();
+    setRemoteStatus("");
+    const stop = document.querySelector<HTMLButtonElement>("#remote-stop");
+    if (stop) stop.disabled = true;
+  }
+  await refreshRemoteDevices();
+}
+
+async function refreshRemoteDevices() {
+  const select = document.querySelector<HTMLSelectElement>("#remote-device");
+  if (!select) return;
+  const current = select.value;
+  const devices = await invoke<PairedDevice[]>("list_paired_devices");
+  select.replaceChildren(...devices.map((d) => new Option(d.device_name, d.token)));
+  if (devices.some((d) => d.token === current)) select.value = current;
+}
+
+async function startRemoteSession() {
+  const device = document.querySelector<HTMLSelectElement>("#remote-device")?.value;
+  const kind = document.querySelector<HTMLSelectElement>("#remote-camera")?.value;
+  if (!device || !kind) {
+    setRemoteStatus("Pilih perangkat dulu.");
+    return;
+  }
+  clearRemoteResult();
+  try {
+    const request = await invoke<RemoteSessionRequest>("start_remote_session", { device, kind });
+    setRemoteStatus("Menunggu potret dari perangkat...");
+    const stop = document.querySelector<HTMLButtonElement>("#remote-stop");
+    if (stop) stop.disabled = false;
+    pollRemoteFrame(request);
+  } catch (e) {
+    setRemoteStatus(fail("Memulai sesi", e));
+  }
+}
+
+async function endRemoteSession(message: string, clear: boolean) {
+  remoteGeneration++;
+  window.clearTimeout(remotePoll);
+  try {
+    await invoke("stop_remote_session");
+  } catch (e) {
+    setRemoteStatus(fail("Menghentikan sesi", e));
+  }
+  if (clear) clearRemoteResult();
+  setRemoteStatus(message);
+  const stop = document.querySelector<HTMLButtonElement>("#remote-stop");
+  if (stop) stop.disabled = true;
+  refreshAuditLog();
+}
+
+function pollRemoteFrame(request: RemoteSessionRequest) {
+  const generation = ++remoteGeneration;
+  const tick = async () => {
+    if (generation !== remoteGeneration) return;
+    const frame = await invoke<RemoteSessionFrame | null>("take_remote_frame", { id: request.id });
+    if (frame) {
+      const figure = document.querySelector<HTMLElement>("#remote-result");
+      const image = document.querySelector<HTMLImageElement>("#remote-image");
+      const caption = document.querySelector("#remote-caption");
+      if (frame.ok && image) image.src = `data:${frame.mime};base64,${frame.data}`;
+      if (caption) {
+        caption.textContent = frame.ok
+          ? `${frame.kind === "camera_front" ? "Kamera depan" : "Kamera belakang"} · ${formatBytes(frame.bytes)}`
+          : "Perangkat menolak atau gagal menangkap.";
+      }
+      if (figure && frame.ok) figure.hidden = false;
+      await endRemoteSession(frame.ok ? "Potret diterima. Sesi selesai." : "Potret gagal.", false);
+      return;
+    }
+    if (Date.now() >= request.expires_at_ms) {
+      await endRemoteSession("Permintaan kedaluwarsa.", false);
+      return;
+    }
+    remotePoll = window.setTimeout(tick, 2000);
+  };
+  remotePoll = window.setTimeout(tick, 2000);
+}
+
 type AuditEntry = { action: string; actor: string; summary: string; time_ms: number };
 let auditEntries: AuditEntry[] = [];
 
@@ -2093,6 +2222,7 @@ const REFRESH_SECTIONS: Record<string, Array<() => Promise<unknown>>> = {
     refreshReport,
     refreshChatEvidence,
     refreshContentAccess,
+    refreshRemoteConsent,
     refreshKeywordAlerts,
     refreshGeofenceEvents,
     refreshDomainHistory,
@@ -2266,6 +2396,16 @@ window.addEventListener("DOMContentLoaded", () => {
     refreshContentAccess();
     refreshAuditLog();
   });
+  document.querySelector("#remote-consent-btn")?.addEventListener("click", async () => {
+    const active = await invoke<boolean>("get_remote_session_consent");
+    await invoke("set_remote_session_consent", { enabled: !active });
+    refreshRemoteConsent();
+    refreshAuditLog();
+  });
+  document.querySelector("#remote-start")?.addEventListener("click", startRemoteSession);
+  document.querySelector("#remote-stop")?.addEventListener("click", () =>
+    endRemoteSession("Sesi dihentikan.", true),
+  );
   document.querySelector("#content-result-close")?.addEventListener("click", () => {
     window.clearTimeout(contentPoll);
     const panel = document.querySelector<HTMLElement>("#content-result");

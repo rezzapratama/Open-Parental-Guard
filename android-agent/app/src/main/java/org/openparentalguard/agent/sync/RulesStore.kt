@@ -38,6 +38,23 @@ object RulesStore {
     /** Opsi orang tua untuk menampilkan isi pesan atas permintaan. */
     val messageContentConsent: Boolean get() = engine?.rules()?.messageContentConsent ?: false
 
+    /** Opsi orang tua untuk sesi kamera, mikrofon, atau layar. */
+    val remoteSessionConsent: Boolean get() = engine?.rules()?.remoteSessionConsent ?: false
+
+    /** Permintaan sesi remote yang belum dijawab, dari aturan terakhir. */
+    @Volatile
+    var remoteRequest: RemoteRequest? = null
+        private set
+
+    @Volatile
+    private var answeredRemoteId: String? = null
+
+    /** Menandai sesi remote selesai agar tidak diulang sebelum dashboard menghapusnya. */
+    fun markRemoteAnswered(id: String) {
+        answeredRemoteId = id
+        remoteRequest = null
+    }
+
     /** Permintaan isi pesan yang belum dijawab, dari aturan terakhir. */
     @Volatile
     var contentRequest: PendingContentRequest? = null
@@ -79,6 +96,8 @@ object RulesStore {
             emergencyContact = SyncProtocol.parseEmergencyContact(json)
             val request = SyncProtocol.parseContentRequest(json)
             contentRequest = if (request != null && request.id != answeredRequestId) request else null
+            val remote = SyncProtocol.parseRemoteRequest(json)
+            remoteRequest = if (remote != null && remote.id != answeredRemoteId) remote else null
             true
         } catch (e: PolicyException) {
             false
@@ -92,6 +111,7 @@ object RulesStore {
         zones = emptyList()
         emergencyContact = ""
         contentRequest = null
+        remoteRequest = null
     }
 
     private const val RECORD_ID = "android:rules"

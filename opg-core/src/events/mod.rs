@@ -7,6 +7,7 @@
 pub mod audit;
 pub mod blocked;
 pub mod content;
+pub mod remote;
 
 use crate::policy::matcher::same_number;
 use serde::{Deserialize, Serialize};
@@ -55,6 +56,8 @@ pub enum EventsError {
     InvalidRequest,
     #[error("catatan upaya blokir tidak valid")]
     InvalidBlockedAttempt,
+    #[error("permintaan sesi jarak jauh tidak valid")]
+    InvalidRemote,
 }
 
 /// Nama paket Android yang wajar: 1..=128 karakter, tanpa spasi atau kontrol.

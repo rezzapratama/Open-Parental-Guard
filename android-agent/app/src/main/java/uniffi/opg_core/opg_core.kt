@@ -4367,7 +4367,11 @@ data class FamilyRules (
     /**
      * Opsi orang tua untuk menampilkan isi satu pesan atas permintaan. Aditif.
      */
-    var `messageContentConsent`: kotlin.Boolean
+    var `messageContentConsent`: kotlin.Boolean, 
+    /**
+     * Opsi orang tua untuk sesi kamera, mikrofon, atau layar. Aditif.
+     */
+    var `remoteSessionConsent`: kotlin.Boolean
 ) {
     
     companion object
@@ -4392,6 +4396,7 @@ public object FfiConverterTypeFamilyRules: FfiConverterRustBuffer<FamilyRules> {
             FfiConverterBoolean.read(buf),
             FfiConverterULong.read(buf),
             FfiConverterBoolean.read(buf),
+            FfiConverterBoolean.read(buf),
         )
     }
 
@@ -4408,7 +4413,8 @@ public object FfiConverterTypeFamilyRules: FfiConverterRustBuffer<FamilyRules> {
             FfiConverterBoolean.allocationSize(value.`silentMode`) +
             FfiConverterBoolean.allocationSize(value.`chatEvidenceConsent`) +
             FfiConverterULong.allocationSize(value.`chatEvidenceWipeBeforeMs`) +
-            FfiConverterBoolean.allocationSize(value.`messageContentConsent`)
+            FfiConverterBoolean.allocationSize(value.`messageContentConsent`) +
+            FfiConverterBoolean.allocationSize(value.`remoteSessionConsent`)
     )
 
     override fun write(value: FamilyRules, buf: ByteBuffer) {
@@ -4425,6 +4431,7 @@ public object FfiConverterTypeFamilyRules: FfiConverterRustBuffer<FamilyRules> {
             FfiConverterBoolean.write(value.`chatEvidenceConsent`, buf)
             FfiConverterULong.write(value.`chatEvidenceWipeBeforeMs`, buf)
             FfiConverterBoolean.write(value.`messageContentConsent`, buf)
+            FfiConverterBoolean.write(value.`remoteSessionConsent`, buf)
     }
 }
 

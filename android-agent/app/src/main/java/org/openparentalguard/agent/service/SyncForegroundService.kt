@@ -51,11 +51,13 @@ class SyncForegroundService : Service() {
          */
         private fun foregroundTypes(context: Context): Int {
             val location = RulesStore.capabilities.location && hasLocationPermission(context)
-            return if (location) {
-                ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE or ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION
-            } else {
-                ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
-            }
+            val camera = ContextCompat.checkSelfPermission(
+                context, android.Manifest.permission.CAMERA,
+            ) == PackageManager.PERMISSION_GRANTED
+            var types = ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
+            if (location) types = types or ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION
+            if (camera) types = types or ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA
+            return types
         }
 
         private fun hasLocationPermission(context: Context): Boolean =

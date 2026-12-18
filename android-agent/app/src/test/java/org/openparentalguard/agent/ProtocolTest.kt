@@ -450,6 +450,15 @@ class ProtocolTest {
     }
 
     @Test
+    fun remoteRequestIsParsedAndValidated() {
+        val json = """{"remote_request":{"id":"rem_1","device":"dev_1","kind":"camera_front","requested_at_ms":1000,"expires_at_ms":301000}}"""
+        assertEquals("camera_front", SyncProtocol.parseRemoteRequest(json)?.kind)
+        assertNull(SyncProtocol.parseRemoteRequest("{}"))
+        assertNull(SyncProtocol.parseRemoteRequest("""{"remote_request":{"id":"rem_1","kind":"camera_side","expires_at_ms":1}}"""))
+        assertNull(SyncProtocol.parseRemoteRequest("""{"remote_request":{"id":"a/b","kind":"camera_front","expires_at_ms":1}}"""))
+    }
+
+    @Test
     fun blockedAttemptsCarryMetadataOnly() {
         val array = SyncProtocol.blockedAttemptsJson(listOf(BlockedAttempt("call", "+6281", 5L, "blocked")))
         val entry = array.getJSONObject(0)
