@@ -1,5 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import { openUrl } from "@tauri-apps/plugin-opener";
+import { open as openFile, save as saveFile } from "@tauri-apps/plugin-dialog";
 import { formatBytes, formatDuration, topCategories } from "./report.ts";
 import { fail } from "./errors.ts";
 import {
@@ -12,6 +13,8 @@ import {
   toggleAll,
 } from "./catalog.ts";
 import { applyDrafts, collectDrafts, parseDrafts } from "./drafts.ts";
+import { pairingQrText } from "./pairing.ts";
+import { renderSVG } from "uqr";
 
 interface PairingInfo {
   code: string;
@@ -200,6 +203,14 @@ async function refreshPairingInfo() {
   const addrEl = document.querySelector("#pairing-address");
   if (codeEl) codeEl.textContent = info.code;
   if (addrEl) addrEl.textContent = `${info.lan_ip}:${info.port}`;
+  const qrEl = document.querySelector("#pairing-qr");
+  if (qrEl) {
+    qrEl.innerHTML = renderSVG(pairingQrText(info), {
+      ecc: "M",
+      border: 2,
+      pixelSize: 4,
+    });
+  }
   const hostEl = document.querySelector<HTMLInputElement>("#remote-host");
   const keyEl = document.querySelector<HTMLInputElement>("#remote-key");
   const statusEl = document.querySelector("#remote-status");
@@ -1869,13 +1880,17 @@ async function clearDomainHistory() {
 }
 
 async function runBackup(importing: boolean) {
-  const path = document.querySelector<HTMLInputElement>("#backup-path")?.value ?? "";
   const passphrase = document.querySelector<HTMLInputElement>("#backup-passphrase")?.value ?? "";
   const status = document.querySelector("#backup-status");
-  if (!path.trim() || !passphrase) {
-    if (status) status.textContent = "path dan frasa sandi wajib diisi";
+  if (!passphrase) {
+    if (status) status.textContent = "frasa sandi wajib diisi";
     return;
   }
+  const filters = [{ name: "Cadangan Pagari", extensions: ["opg"] }];
+  const path = importing
+    ? await openFile({ multiple: false, directory: false, filters })
+    : await saveFile({ defaultPath: "pagari-backup.opg", filters });
+  if (typeof path !== "string") return;
   try {
     if (importing) {
       const report = await invoke("import_state", { path, passphrase });

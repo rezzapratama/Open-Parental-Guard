@@ -372,6 +372,18 @@ button.status-card {
   color: #396cd8;
 }
 
+.pairing-qr {
+  background: #fff;
+  display: inline-block;
+  line-height: 0;
+  padding: 0.25rem;
+}
+
+.pairing-qr svg {
+  height: 180px;
+  width: 180px;
+}
+
 .map-legend {
   display: flex;
   flex-wrap: wrap;

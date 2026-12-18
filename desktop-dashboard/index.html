@@ -115,6 +115,7 @@
           Kode: <strong id="pairing-code">...</strong>
           <button id="copy-code-btn" type="button">Salin</button>
         </p>
+        <div id="pairing-qr" class="pairing-qr" role="img" aria-label="Kode QR berisi alamat dan kode pairing"></div>
       </details>
       <p>
         Path jarak jauh (opsional):
@@ -326,7 +327,6 @@
         <summary>Pengaturan <span class="stamp" data-stamp="settings"></span></summary>
       <h2>Cadangan</h2>
       <div class="row">
-        <input id="backup-path" placeholder="path file (mis. ~/pagari-backup.opg)" size="36" aria-label="Path file cadangan" />
         <input id="backup-passphrase" type="password" placeholder="frasa sandi cadangan" autocomplete="off" aria-label="Frasa sandi cadangan" />
         <button id="backup-export">Ekspor</button>
         <button id="backup-import">Impor</button>

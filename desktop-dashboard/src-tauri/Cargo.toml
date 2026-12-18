@@ -29,6 +29,7 @@ argon2 = "0.6.0"
 rcgen = { version = "0.14", default-features = false, features = ["pem", "ring"] }
 opg-core = { path = "../../opg-core" }
 opg-net = { path = "../../opg-net" }
+tauri-plugin-dialog = "2.9.0"
 
 [patch.crates-io]
 # tiny_http 0.12.0 with fixes for a forged Content-Length, stalled clients and a rustls DoS
