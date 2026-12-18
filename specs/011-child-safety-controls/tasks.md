@@ -64,13 +64,13 @@
 - [x] T011 [P] [US1] Tambah metadata kategori `adult` dan `ads` serta profil perlindungan bawaan di `opg-core/src/webfilter/model.rs`, `opg-core/src/webfilter/catalog.rs`, dan `opg-core/src/policy/`, dengan uji klasifikasi (FR-008, FR-009).
 - [x] T012 [US1] Implementasikan impor daftar filter bertanda tangan, pemeriksaan kesegaran, dan sikap fail-closed saat daftar kosong di `opg-core/src/webfilter/filterlist.rs` sesuai `contracts/filter-list.md`, dengan uji daftar rusak ditolak dan tanpa daftar berarti blokir (FR-014, FR-015).
 - [x] T013 [US1] Implementasikan intersepsi DNS/web di `android-agent/.../service/` (VpnService) yang memanggil keputusan `opg-core`, termasuk browser tertanam dan mode privat, dengan uji unit keputusan (FR-007).
-- [ ] T014 [US1] Buat halaman blokir Android yang menampilkan alasan kategori dan tombol permintaan pengecualian di `android-agent/.../service/` (FR-011).
+- [x] T014 [US1] Buat halaman blokir Android yang menampilkan alasan kategori dan tombol permintaan pengecualian di `android-agent/.../service/` (FR-011).
 - [x] T015 [US1] Implementasikan allowlist per aplikasi dan domain izin/blokir dari orang tua di `opg-core/src/policy/` dan kontrol dashboard `desktop-dashboard/src/`, dengan uji prioritas aturan (FR-009, FR-010).
-- [ ] T016 [US1] Implementasikan deteksi bypass (VPN lain, DNS privat, proxy, browser tersembunyi) di `opg-core/src/detect/` dan sambungkan alert di `android-agent/.../service/`, dengan uji sinyal per jenis bypass (FR-017).
-- [ ] T017 [US1] Tambah indikator perlindungan aplikasi, alert tamper (izin dicabut, aplikasi dihapus, perlindungan dimatikan), dan provisioning Device Owner di `android-agent/.../service/` serta dashboard (FR-004, FR-005).
-- [ ] T018 [US1] Pastikan kebijakan bertahan setelah reboot dan pulih tanpa kehilangan data setelah crash di `android-agent/.../service/` dengan uji pemuatan kebijakan dan `opg-core/src/storage/` (FR-038, FR-040).
-- [ ] T019 [US1] Buat halaman peringatan dan blokir yang accessible di `android-agent/app/src/main/java/org/openparentalguard/agent/service/` dan `android-agent/app/src/main/res/values/`: label pembaca layar, kontras memadai, dan bahasa Indonesia (FR-042), dengan uji Compose accessibility.
-- [ ] T020 [US1] Pastikan penyaringan tetap berjalan tanpa internet menggunakan daftar terakhir yang tersimpan di `opg-core/src/webfilter/` dan `android-agent/.../service/`, dengan uji mode offline (FR-015).
+- [x] T016 [US1] Implementasikan deteksi bypass (VPN lain, DNS privat, proxy, browser tersembunyi) di `opg-core/src/detect/` dan sambungkan alert di `android-agent/.../service/`, dengan uji sinyal per jenis bypass (FR-017).
+- [x] T017 [US1] Tambah indikator perlindungan aplikasi, alert tamper (izin dicabut, aplikasi dihapus, perlindungan dimatikan), dan provisioning Device Owner di `android-agent/.../service/` serta dashboard (FR-004, FR-005).
+- [x] T018 [US1] Pastikan kebijakan bertahan setelah reboot dan pulih tanpa kehilangan data setelah crash di `android-agent/.../service/` dengan uji pemuatan kebijakan dan `opg-core/src/storage/` (FR-038, FR-040).
+- [x] T019 [US1] Buat halaman peringatan dan blokir yang accessible di `android-agent/app/src/main/java/org/openparentalguard/agent/service/` dan `android-agent/app/src/main/res/values/`: label pembaca layar, kontras memadai, dan bahasa Indonesia (FR-042), dengan uji Compose accessibility.
+- [x] T020 [US1] Pastikan penyaringan tetap berjalan tanpa internet menggunakan daftar terakhir yang tersimpan di `opg-core/src/webfilter/` dan `android-agent/.../service/`, dengan uji mode offline (FR-015).
 - [ ] T021 [US1] Jalankan uji integrasi dua perangkat dari Skenario 2 `quickstart.md`: 20 domain porno dan 20 halaman iklan di 5 browser serta 5 aplikasi. Catat hasil di `memory/status.md`.
 
 **Checkpoint**: US1 berfungsi penuh. MVP dapat dirilis.
@@ -109,13 +109,13 @@
 
 ### Implementation
 
-- [ ] T029 [US3] Implementasikan agregasi pemakaian dan blokir per kategori di `opg-core/src/events/` dan `opg-core/src/storage/`. Jangan simpan URL lengkap secara bawaan (FR-025, FR-026), dengan uji tidak ada URL di record.
-- [ ] T030 [US3] Implementasikan persetujuan pengecualian oleh orang tua dengan kredensial dan batas waktu di `opg-core/src/policy/` dan dashboard, dengan uji pengecualian ditolak tanpa kredensial (FR-012).
-- [ ] T031 [US3] Implementasikan pengiriman alert cepat di jaringan lokal dan tampilan perangkat offline serta waktu sinkronisasi terakhir di `desktop-dashboard/src/` dan `android-agent/.../sync/` (FR-030, FR-031).
-- [ ] T032 [US3] Tampilkan audit log perubahan kebijakan yang terlihat orang tua di dashboard, dari record `opg-core/src/events/` (FR-044).
-- [ ] T033 [US3] Baca penggunaan data per aplikasi untuk seluler dan Wi-Fi di `android-agent/.../service/`, kirim sebagai `DataUsageRecord`, lalu tampilkan di dashboard (FR-055).
-- [ ] T034 [US3] Implementasikan konfigurasi retensi (bawaan 30 hari) serta ekspor dan hapus data anak di `opg-core/src/storage/` dan dashboard, dengan uji ekspor lengkap lalu hapus (FR-027, FR-028).
-- [ ] T035 [US3] Bangun halaman laporan dashboard: pemakaian per aplikasi, blokir per kategori, alert, dan data usage di `desktop-dashboard/src/`, dengan uji komponen.
+- [x] T029 [US3] Implementasikan agregasi pemakaian dan blokir per kategori di `opg-core/src/events/` dan `opg-core/src/storage/`. Jangan simpan URL lengkap secara bawaan (FR-025, FR-026), dengan uji tidak ada URL di record.
+- [x] T030 [US3] Implementasikan persetujuan pengecualian oleh orang tua dengan kredensial dan batas waktu di `opg-core/src/policy/` dan dashboard, dengan uji pengecualian ditolak tanpa kredensial (FR-012).
+- [x] T031 [US3] Implementasikan pengiriman alert cepat di jaringan lokal dan tampilan perangkat offline serta waktu sinkronisasi terakhir di `desktop-dashboard/src/` dan `android-agent/.../sync/` (FR-030, FR-031).
+- [x] T032 [US3] Tampilkan audit log perubahan kebijakan yang terlihat orang tua di dashboard, dari record `opg-core/src/events/` (FR-044).
+- [x] T033 [US3] Baca penggunaan data per aplikasi untuk seluler dan Wi-Fi di `android-agent/.../service/`, kirim sebagai `DataUsageRecord`, lalu tampilkan di dashboard (FR-055).
+- [x] T034 [US3] Implementasikan konfigurasi retensi (bawaan 30 hari) serta ekspor dan hapus data anak di `opg-core/src/storage/` dan dashboard, dengan uji ekspor lengkap lalu hapus (FR-027, FR-028).
+- [x] T035 [US3] Bangun halaman laporan dashboard: pemakaian per aplikasi, blokir per kategori, alert, dan data usage di `desktop-dashboard/src/`, dengan uji komponen.
 
 **Checkpoint**: US1 sampai US3 berfungsi.
 
@@ -131,11 +131,11 @@
 
 ### Implementation
 
-- [ ] T036 [US4] Sambungkan izin lokasi eksplisit dan indikator sistem operasi, lalu kirim lokasi terakhir beserta waktu di `opg-core/src/location/` dan `android-agent/.../sync/` (FR-032, FR-033), dengan uji tanpa izin tidak ada lokasi.
-- [ ] T037 [US4] Implementasikan pembuatan geofence dan alert masuk/keluar di `opg-core/src/location/geofence.rs`, dengan uji perpindahan batas dan histeresis (FR-034).
-- [ ] T038 [US4] Implementasikan SOS lokal: tombol disengaja, kirim lokasi dan waktu, jalur cadangan, dan status pengiriman di `opg-core/src/location/sos.rs` serta UI anak (FR-035, FR-036), dengan uji tanpa koneksi.
-- [ ] T039 [US4] Implementasikan posisi real-time dengan latensi maksimal 60 detik selama izin aktif di `opg-core/src/location/sampling.rs` dan `opg-net/src/` (FR-056).
-- [ ] T040 [US4] Simpan riwayat perjalanan 30 hari dan sediakan penghapusan oleh orang tua di `opg-core/src/location/` dan dashboard (FR-057).
+- [x] T036 [US4] Sambungkan izin lokasi eksplisit dan indikator sistem operasi, lalu kirim lokasi terakhir beserta waktu di `opg-core/src/location/` dan `android-agent/.../sync/` (FR-032, FR-033), dengan uji tanpa izin tidak ada lokasi.
+- [x] T037 [US4] Implementasikan pembuatan geofence dan alert masuk/keluar di `opg-core/src/location/geofence.rs`, dengan uji perpindahan batas dan histeresis (FR-034).
+- [x] T038 [US4] Implementasikan SOS lokal: tombol disengaja, kirim lokasi dan waktu, jalur cadangan, dan status pengiriman di `opg-core/src/location/sos.rs` serta UI anak (FR-035, FR-036), dengan uji tanpa koneksi.
+- [x] T039 [US4] Implementasikan posisi real-time dengan latensi maksimal 60 detik selama izin aktif di `opg-core/src/location/sampling.rs` dan `opg-net/src/` (FR-056).
+- [x] T040 [US4] Simpan riwayat perjalanan 30 hari dan sediakan penghapusan oleh orang tua di `opg-core/src/location/` dan dashboard (FR-057).
 - [ ] T041 [US4] Bangun peta dashboard: lokasi terakhir, status izin, geofence, dan riwayat di `desktop-dashboard/src/`, dengan uji komponen.
 
 **Checkpoint**: US1 sampai US4 berfungsi.
@@ -156,7 +156,7 @@
 - [ ] T043 [US5] Implementasikan sesi remote kamera, mikrofon, dan layar dengan kredensial, batas waktu, berhenti otomatis, dan log sesi (waktu, jenis, durasi, hasil) di `opg-core/src/session.rs`, `opg-net/src/`, dan `android-agent/.../remote/` (folder baru), dengan uji sesi berakhir saat izin dicabut (FR-048, FR-049, FR-050).
 - [ ] T044 [US5] Tampilkan sesi aktif ke anak dalam mode normal dan pilih kamera depan/belakang selama sesi di dashboard serta `android-agent/.../remote/` (FR-051, FR-054).
 - [ ] T045 [US5] Implementasikan mode senyap dengan persetujuan wali yang tercatat dan dapat dicabut. Jangan sembunyikan indikator OS di `opg-core/src/storage/` dan `android-agent/.../service/`, dengan uji consent wajib (FR-004, FR-053).
-- [ ] T046 [US5] Implementasikan deteksi kata kunci lokal pada media sosial dan chat. Simpan hanya event kecocokan, bukan isi pesan, di `opg-core/src/detect/` dan `android-agent/.../detect/`, dengan uji isi tidak pernah keluar perangkat (FR-058, FR-060).
+- [x] T046 [US5] Implementasikan deteksi kata kunci lokal pada media sosial dan chat. Simpan hanya event kecocokan, bukan isi pesan, di `opg-core/src/detect/` dan `android-agent/.../detect/`, dengan uji isi tidak pernah keluar perangkat (FR-058, FR-060).
 - [ ] T047 [US5] Implementasikan tangkapan layar obrolan AI saat kata kunci cocok dan consent aktif di `opg-core/src/media/mod.rs` dan `opg-core/src/storage/`. Enkripsi bukti, batasi retensi 30 hari, dan sediakan penghapusan (FR-059), dengan uji tanpa consent tidak ada tangkapan.
 - [ ] T048 [US5] Implementasikan blokir panggilan/SMS dari nomor tak dikenal atau spam, pengecualian nomor darurat yang selalu lolos, dan visibilitas upaya blokir ke anak serta orang tua di `opg-core/src/policy/` dan `android-agent/.../service/CallGuardService.kt` (FR-061, FR-062, FR-063), dengan uji nomor darurat tidak pernah diblokir.
 

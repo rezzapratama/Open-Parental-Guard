@@ -123,6 +123,33 @@ impl PolicyEngine {
         self.lock().domain_matcher.check_domain(&text)
     }
 
+    /// Keputusan domain dengan keberadaan daftar filter diketahui.
+    ///
+    /// Tanpa daftar sama sekali, semua akses diblokir kecuali domain yang
+    /// selalu diizinkan orang tua (FR-015, gagal tertutup).
+    pub fn check_domain_with_list(&self, text: String, list_available: bool) -> DomainDecision {
+        let state = self.lock();
+        let decision = state.domain_matcher.check_domain(&text);
+        if decision.blocked || list_available {
+            return decision;
+        }
+        match crate::webfilter::domain::normalize_domain(&text) {
+            Some(host) => {
+                let always_allowed = state.rules.always_allowed.iter().any(|allowed| {
+                    let allowed = allowed.trim().trim_start_matches("www.").to_lowercase();
+                    !allowed.is_empty()
+                        && (host == allowed || host.ends_with(&format!(".{allowed}")))
+                });
+                DomainDecision {
+                    blocked: !always_allowed,
+                    host,
+                    matched_domain: None,
+                }
+            }
+            None => decision,
+        }
+    }
+
     /// Keputusan untuk satu nomor panggilan masuk.
     pub fn should_reject_call(&self, number: Option<String>) -> CallDecision {
         let rules = self.lock().rules.call_rules.clone();
@@ -163,6 +190,38 @@ mod tests {
             .replace_rules_json(r#"{"keywords": ["judi"]}"#.into())
             .expect("payload valid harus diterima");
         assert_eq!(engine.rules().keywords, vec!["judi"]);
+    }
+
+    #[test]
+    fn domain_without_filter_list_fails_closed_but_keeps_always_allowed() {
+        let engine = PolicyEngine::new();
+        engine
+            .replace_rules_json(
+                r#"{"blocked_domains": ["porno.example"], "always_allowed": ["sekolah.example"]}"#
+                    .into(),
+            )
+            .expect("payload valid harus diterima");
+        assert!(
+            engine
+                .check_domain_with_list("porno.example".into(), false)
+                .blocked
+        );
+        assert!(
+            engine
+                .check_domain_with_list("berita.example".into(), false)
+                .blocked
+        );
+        assert!(
+            !engine
+                .check_domain_with_list("sekolah.example".into(), false)
+                .blocked
+        );
+        // Dengan daftar tersedia, domain lain tidak diblokir.
+        assert!(
+            !engine
+                .check_domain_with_list("berita.example".into(), true)
+                .blocked
+        );
     }
 
     #[test]

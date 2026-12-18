@@ -125,6 +125,16 @@ pub fn same_number(a: &str, b: &str) -> bool {
     }
 }
 
+/// Nomor darurat yang selalu lolos, apa pun aturan orang tua.
+pub const EMERGENCY_NUMBERS: &[&str] = &["112", "110", "113", "118", "119", "911", "999", "000"];
+
+/// True bila nomor adalah kode darurat yang dikenal.
+pub fn is_emergency(number: &str) -> bool {
+    let digits: String = number.chars().filter(|c| c.is_ascii_digit()).collect();
+    let local = digits.strip_prefix("62").unwrap_or(&digits);
+    EMERGENCY_NUMBERS.contains(&local)
+}
+
 /// Keputusan panggilan masuk beserta alasannya.
 pub fn reject_call(number: Option<&str>, rules: &CallRules) -> CallDecision {
     let hidden = number.is_none_or(|n| !n.chars().any(|c| c.is_numeric()));
@@ -135,6 +145,13 @@ pub fn reject_call(number: Option<&str>, rules: &CallRules) -> CallDecision {
         };
     }
     let number = number.unwrap_or_default();
+    // Nomor darurat tidak pernah diblokir, termasuk oleh allowed_only.
+    if is_emergency(number) {
+        return CallDecision {
+            reject: false,
+            reason: CallReason::Allowed,
+        };
+    }
     if rules
         .blocked
         .iter()
@@ -290,6 +307,17 @@ mod tests {
         assert!(!reject_call(Some("+16505551234"), &none).reject);
         assert!(!reject_call(None, &none).reject);
         assert!(!reject_call(Some(""), &none).reject);
+    }
+
+    #[test]
+    fn emergency_numbers_are_never_blocked() {
+        let r = rules(&["112", "911", "110"], &[], true);
+        for number in ["112", "+62 112", "911", "110", "119"] {
+            let decision = reject_call(Some(number), &r);
+            assert!(!decision.reject, "{number} must always ring");
+            assert_eq!(decision.reason, CallReason::Allowed, "{number}");
+        }
+        assert!(reject_call(Some("+6281234567890"), &r).reject);
     }
 
     #[test]

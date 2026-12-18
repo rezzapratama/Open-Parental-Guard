@@ -852,6 +852,16 @@ internal interface UniffiForeignFutureCompleteVoid : com.sun.jna.Callback {
 
 
 
+
+
+
+
+
+
+
+
+
+
 // A JNA Library to expose the extern-C FFI definitions.
 // This is an implementation detail which will be called internally by the public API.
 
@@ -910,6 +920,8 @@ internal interface UniffiLib : Library {
     fun uniffi_opg_core_fn_constructor_policyengine_new(uniffi_out_err: UniffiRustCallStatus, 
     ): Pointer
     fun uniffi_opg_core_fn_method_policyengine_check_domain(`ptr`: Pointer,`text`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_opg_core_fn_method_policyengine_check_domain_with_list(`ptr`: Pointer,`text`: RustBuffer.ByValue,`listAvailable`: Byte,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     fun uniffi_opg_core_fn_method_policyengine_clear(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
@@ -987,7 +999,15 @@ internal interface UniffiLib : Library {
     ): RustBuffer.ByValue
     fun uniffi_opg_core_fn_method_visitqueue_visits(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
+    fun uniffi_opg_core_fn_func_aggregate_categories(`reasons`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_opg_core_fn_func_bypass_code(`kind`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_opg_core_fn_func_category_of(`reason`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
     fun uniffi_opg_core_fn_func_classify_image_scores(`scores`: RustBuffer.ByValue,`thresholds`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_opg_core_fn_func_detect_bypass(`signals`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     fun uniffi_opg_core_fn_func_dns_nxdomain(`packet`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
@@ -1133,7 +1153,15 @@ internal interface UniffiLib : Library {
     ): Unit
     fun ffi_opg_core_rust_future_complete_void(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
+    fun uniffi_opg_core_checksum_func_aggregate_categories(
+    ): Short
+    fun uniffi_opg_core_checksum_func_bypass_code(
+    ): Short
+    fun uniffi_opg_core_checksum_func_category_of(
+    ): Short
     fun uniffi_opg_core_checksum_func_classify_image_scores(
+    ): Short
+    fun uniffi_opg_core_checksum_func_detect_bypass(
     ): Short
     fun uniffi_opg_core_checksum_func_dns_nxdomain(
     ): Short
@@ -1188,6 +1216,8 @@ internal interface UniffiLib : Library {
     fun uniffi_opg_core_checksum_method_notificationqueue_to_json(
     ): Short
     fun uniffi_opg_core_checksum_method_policyengine_check_domain(
+    ): Short
+    fun uniffi_opg_core_checksum_method_policyengine_check_domain_with_list(
     ): Short
     fun uniffi_opg_core_checksum_method_policyengine_clear(
     ): Short
@@ -1280,7 +1310,19 @@ private fun uniffiCheckContractApiVersion(lib: UniffiLib) {
 
 @Suppress("UNUSED_PARAMETER")
 private fun uniffiCheckApiChecksums(lib: UniffiLib) {
+    if (lib.uniffi_opg_core_checksum_func_aggregate_categories() != 13595.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_opg_core_checksum_func_bypass_code() != 19801.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_opg_core_checksum_func_category_of() != 49833.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if (lib.uniffi_opg_core_checksum_func_classify_image_scores() != 61401.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_opg_core_checksum_func_detect_bypass() != 10827.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_opg_core_checksum_func_dns_nxdomain() != 5791.toShort()) {
@@ -1362,6 +1404,9 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_opg_core_checksum_method_policyengine_check_domain() != 42468.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_opg_core_checksum_method_policyengine_check_domain_with_list() != 27616.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_opg_core_checksum_method_policyengine_clear() != 40738.toShort()) {
@@ -2549,6 +2594,14 @@ public interface PolicyEngineInterface {
     fun `checkDomain`(`text`: kotlin.String): DomainDecision
     
     /**
+     * Keputusan domain dengan keberadaan daftar filter diketahui.
+     *
+     * Tanpa daftar sama sekali, semua akses diblokir kecuali domain yang
+     * selalu diizinkan orang tua (FR-015, gagal tertutup).
+     */
+    fun `checkDomainWithList`(`text`: kotlin.String, `listAvailable`: kotlin.Boolean): DomainDecision
+    
+    /**
      * Kosongkan aturan dan latch.
      */
     fun `clear`()
@@ -2706,6 +2759,24 @@ open class PolicyEngine: Disposable, AutoCloseable, PolicyEngineInterface {
     uniffiRustCall() { _status ->
     UniffiLib.INSTANCE.uniffi_opg_core_fn_method_policyengine_check_domain(
         it, FfiConverterString.lower(`text`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * Keputusan domain dengan keberadaan daftar filter diketahui.
+     *
+     * Tanpa daftar sama sekali, semua akses diblokir kecuali domain yang
+     * selalu diizinkan orang tua (FR-015, gagal tertutup).
+     */override fun `checkDomainWithList`(`text`: kotlin.String, `listAvailable`: kotlin.Boolean): DomainDecision {
+            return FfiConverterTypeDomainDecision.lift(
+    callWithPointer {
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_opg_core_fn_method_policyengine_check_domain_with_list(
+        it, FfiConverterString.lower(`text`),FfiConverterBoolean.lower(`listAvailable`),_status)
 }
     }
     )
@@ -3797,6 +3868,56 @@ public object FfiConverterTypeAppDecision: FfiConverterRustBuffer<AppDecision> {
 
 
 /**
+ * Sinyal mentah dari platform. Isian teks kosong berarti tidak ada.
+ */
+data class BypassSignals (
+    var `vpnActive`: kotlin.Boolean, 
+    var `privateDns`: kotlin.Boolean, 
+    var `proxyConfigured`: kotlin.Boolean, 
+    /**
+     * Paket browser yang bisa membuka web tetapi tidak diizinkan orang tua.
+     */
+    var `alternateBrowsers`: List<kotlin.String>, 
+    var `protectionDisabled`: kotlin.Boolean
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeBypassSignals: FfiConverterRustBuffer<BypassSignals> {
+    override fun read(buf: ByteBuffer): BypassSignals {
+        return BypassSignals(
+            FfiConverterBoolean.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterSequenceString.read(buf),
+            FfiConverterBoolean.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: BypassSignals) = (
+            FfiConverterBoolean.allocationSize(value.`vpnActive`) +
+            FfiConverterBoolean.allocationSize(value.`privateDns`) +
+            FfiConverterBoolean.allocationSize(value.`proxyConfigured`) +
+            FfiConverterSequenceString.allocationSize(value.`alternateBrowsers`) +
+            FfiConverterBoolean.allocationSize(value.`protectionDisabled`)
+    )
+
+    override fun write(value: BypassSignals, buf: ByteBuffer) {
+            FfiConverterBoolean.write(value.`vpnActive`, buf)
+            FfiConverterBoolean.write(value.`privateDns`, buf)
+            FfiConverterBoolean.write(value.`proxyConfigured`, buf)
+            FfiConverterSequenceString.write(value.`alternateBrowsers`, buf)
+            FfiConverterBoolean.write(value.`protectionDisabled`, buf)
+    }
+}
+
+
+
+/**
  * Keputusan untuk satu nomor panggilan masuk.
  */
 data class CallDecision (
@@ -3888,7 +4009,11 @@ data class Capabilities (
     /**
      * Per-app notification counts and mute state; never the content.
      */
-    var `notifications`: kotlin.Boolean
+    var `notifications`: kotlin.Boolean, 
+    /**
+     * Per-app mobile and Wi-Fi bytes, never traffic content.
+     */
+    var `dataUsage`: kotlin.Boolean
 ) {
     
     companion object
@@ -3906,6 +4031,7 @@ public object FfiConverterTypeCapabilities: FfiConverterRustBuffer<Capabilities>
             FfiConverterBoolean.read(buf),
             FfiConverterBoolean.read(buf),
             FfiConverterBoolean.read(buf),
+            FfiConverterBoolean.read(buf),
         )
     }
 
@@ -3915,7 +4041,8 @@ public object FfiConverterTypeCapabilities: FfiConverterRustBuffer<Capabilities>
             FfiConverterBoolean.allocationSize(value.`keywords`) +
             FfiConverterBoolean.allocationSize(value.`web`) +
             FfiConverterBoolean.allocationSize(value.`webHistory`) +
-            FfiConverterBoolean.allocationSize(value.`notifications`)
+            FfiConverterBoolean.allocationSize(value.`notifications`) +
+            FfiConverterBoolean.allocationSize(value.`dataUsage`)
     )
 
     override fun write(value: Capabilities, buf: ByteBuffer) {
@@ -3925,6 +4052,42 @@ public object FfiConverterTypeCapabilities: FfiConverterRustBuffer<Capabilities>
             FfiConverterBoolean.write(value.`web`, buf)
             FfiConverterBoolean.write(value.`webHistory`, buf)
             FfiConverterBoolean.write(value.`notifications`, buf)
+            FfiConverterBoolean.write(value.`dataUsage`, buf)
+    }
+}
+
+
+
+/**
+ * Jumlah kejadian per kategori. Tidak ada field URL, domain, atau isi.
+ */
+data class CategoryCount (
+    var `category`: kotlin.String, 
+    var `count`: kotlin.UInt
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeCategoryCount: FfiConverterRustBuffer<CategoryCount> {
+    override fun read(buf: ByteBuffer): CategoryCount {
+        return CategoryCount(
+            FfiConverterString.read(buf),
+            FfiConverterUInt.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: CategoryCount) = (
+            FfiConverterString.allocationSize(value.`category`) +
+            FfiConverterUInt.allocationSize(value.`count`)
+    )
+
+    override fun write(value: CategoryCount, buf: ByteBuffer) {
+            FfiConverterString.write(value.`category`, buf)
+            FfiConverterUInt.write(value.`count`, buf)
     }
 }
 
@@ -5146,6 +5309,42 @@ public object FfiConverterTypeAppAction: FfiConverterRustBuffer<AppAction> {
 
 
 /**
+ * Satu jenis upaya bypass yang terdeteksi.
+ */
+
+enum class BypassKind {
+    
+    VPN,
+    PRIVATE_DNS,
+    PROXY,
+    ALTERNATE_BROWSER,
+    PROTECTION_DISABLED;
+    companion object
+}
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeBypassKind: FfiConverterRustBuffer<BypassKind> {
+    override fun read(buf: ByteBuffer) = try {
+        BypassKind.values()[buf.getInt() - 1]
+    } catch (e: IndexOutOfBoundsException) {
+        throw RuntimeException("invalid enum value, something is very wrong!!", e)
+    }
+
+    override fun allocationSize(value: BypassKind) = 4UL
+
+    override fun write(value: BypassKind, buf: ByteBuffer) {
+        buf.putInt(value.ordinal + 1)
+    }
+}
+
+
+
+
+
+/**
  * Alasan keputusan panggilan masuk.
  */
 
@@ -6288,6 +6487,34 @@ public object FfiConverterSequenceString: FfiConverterRustBuffer<List<kotlin.Str
 /**
  * @suppress
  */
+public object FfiConverterSequenceTypeCategoryCount: FfiConverterRustBuffer<List<CategoryCount>> {
+    override fun read(buf: ByteBuffer): List<CategoryCount> {
+        val len = buf.getInt()
+        return List<CategoryCount>(len) {
+            FfiConverterTypeCategoryCount.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<CategoryCount>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeCategoryCount.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<CategoryCount>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeCategoryCount.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
 public object FfiConverterSequenceTypeDetectionEvent: FfiConverterRustBuffer<List<DetectionEvent>> {
     override fun read(buf: ByteBuffer): List<DetectionEvent> {
         val len = buf.getInt()
@@ -6596,6 +6823,34 @@ public object FfiConverterSequenceTypeZone: FfiConverterRustBuffer<List<Zone>> {
 /**
  * @suppress
  */
+public object FfiConverterSequenceTypeBypassKind: FfiConverterRustBuffer<List<BypassKind>> {
+    override fun read(buf: ByteBuffer): List<BypassKind> {
+        val len = buf.getInt()
+        return List<BypassKind>(len) {
+            FfiConverterTypeBypassKind.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<BypassKind>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeBypassKind.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<BypassKind>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeBypassKind.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
 public object FfiConverterSequenceTypeWeekday: FfiConverterRustBuffer<List<Weekday>> {
     override fun read(buf: ByteBuffer): List<Weekday> {
         val len = buf.getInt()
@@ -6657,6 +6912,48 @@ public object FfiConverterMapStringUInt: FfiConverterRustBuffer<Map<kotlin.Strin
     }
 }
         /**
+         * Agregasi alasan blokir per kategori, urut nama.
+         *
+         * Pemanggil menyerahkan kategori, bukan URL. Alasan yang tidak lolos
+         * [`category_of`] dibuang dan tidak pernah disimpan.
+         */ fun `aggregateCategories`(`reasons`: List<kotlin.String>): List<CategoryCount> {
+            return FfiConverterSequenceTypeCategoryCount.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_opg_core_fn_func_aggregate_categories(
+        FfiConverterSequenceString.lower(`reasons`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * Kode stabil satu jenis bypass, untuk laporan dan dashboard.
+         */ fun `bypassCode`(`kind`: BypassKind): kotlin.String {
+            return FfiConverterString.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_opg_core_fn_func_bypass_code(
+        FfiConverterTypeBypassKind.lower(`kind`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * Kategori aman dari satu alasan blokir.
+         *
+         * Hanya huruf kecil, angka, `-`, dan `_` yang diterima. Teks lain (URL, path,
+         * query, isi pesan) ditolak, sehingga laporan tidak pernah membawa URL.
+         */ fun `categoryOf`(`reason`: kotlin.String): kotlin.String? {
+            return FfiConverterOptionalString.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_opg_core_fn_func_category_of(
+        FfiConverterString.lower(`reason`),_status)
+}
+    )
+    }
+    
+
+        /**
          * Versi UniFFI dari [`classify_images`]: nilai dimiliki pemanggil Kotlin/Swift.
          */
     @Throws(DetectException::class) fun `classifyImageScores`(`scores`: ImageScores, `thresholds`: DetectThresholds): List<ImageFinding> {
@@ -6664,6 +6961,21 @@ public object FfiConverterMapStringUInt: FfiConverterRustBuffer<Map<kotlin.Strin
     uniffiRustCallWithError(DetectException) { _status ->
     UniffiLib.INSTANCE.uniffi_opg_core_fn_func_classify_image_scores(
         FfiConverterTypeImageScores.lower(`scores`),FfiConverterTypeDetectThresholds.lower(`thresholds`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * Jenis bypass yang aktif, urut tetap dan tanpa duplikat.
+         *
+         * Urutan tetap membuat laporan stabil antar push, sehingga dashboard bisa
+         * membandingkan snapshot tanpa melihat perubahan palsu.
+         */ fun `detectBypass`(`signals`: BypassSignals): List<BypassKind> {
+            return FfiConverterSequenceTypeBypassKind.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_opg_core_fn_func_detect_bypass(
+        FfiConverterTypeBypassSignals.lower(`signals`),_status)
 }
     )
     }

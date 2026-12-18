@@ -613,6 +613,39 @@ pub(crate) mod tests {
     }
 
     #[test]
+    fn export_is_complete_before_delete_all() {
+        let dir = TempDir::new("export-then-delete");
+        let storage = Storage::open(dir.db(), SECRET.to_vec()).unwrap();
+        storage
+            .append(record("a", RecordKind::Event, 10, "{}"))
+            .unwrap();
+        storage
+            .append(record("b", RecordKind::Domain, 20, r#"{"d":"x"}"#))
+            .unwrap();
+        let export = dir.dir().join("data.opgex");
+        let export = export.to_string_lossy().into_owned();
+        storage
+            .export(export.clone(), "kata sandi uji".into())
+            .unwrap();
+        assert_eq!(storage.delete_all().unwrap(), 2);
+        storage.import(export, "kata sandi uji".into()).unwrap();
+        assert_eq!(
+            storage
+                .query(RecordKind::Event, 0, u64::MAX, 10, 0)
+                .unwrap()
+                .len(),
+            1
+        );
+        assert_eq!(
+            storage
+                .query(RecordKind::Domain, 0, u64::MAX, 10, 0)
+                .unwrap()
+                .len(),
+            1
+        );
+    }
+
+    #[test]
     fn report_counts_each_kind_in_the_half_open_range() {
         let dir = TempDir::new("report");
         let storage = Storage::open(dir.db(), SECRET.to_vec()).unwrap();

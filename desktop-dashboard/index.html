@@ -91,6 +91,10 @@
       </p>
       <ul id="blocked-apps-list"></ul>
 
+      <h2>Exception requests</h2>
+      <p>Requests from the child's phone. Approving needs this dashboard unlocked.</p>
+      <ul id="exception-requests-list"></ul>
+
       <h2>Blocked websites</h2>
       <p>
         <input id="block-domain-input" type="text" placeholder="e.g. example.com" />
@@ -240,6 +244,46 @@
         <button id="backup-import">Import</button>
         <span id="backup-status"></span>
       </p>
+
+      <h2>Data retention</h2>
+      <p>
+        <select id="retention-kind" aria-label="Record kind">
+          <option value="event">Events</option>
+          <option value="domain">Website history</option>
+          <option value="keyword">Keyword matches</option>
+          <option value="location">Location history</option>
+          <option value="notification_record">Notification metadata</option>
+          <option value="data_usage_record">Data usage</option>
+        </select>
+        <input id="retention-days" type="number" min="1" max="3650" value="30" aria-label="Retention days" />
+        <button id="retention-save">Save</button>
+        <button id="retention-prune">Prune now</button>
+        <button id="delete-all-records">Delete all child data</button>
+        <span id="retention-status"></span>
+      </p>
+
+      <h2>Report</h2>
+      <p><select id="report-device" aria-label="Device for the report"></select></p>
+      <h3>App usage this week</h3>
+      <ul id="report-usage"></ul>
+      <h3>Data usage today</h3>
+      <ul id="report-data-usage"></ul>
+      <h3>Blocks per category</h3>
+      <ul id="report-categories"></ul>
+      <h3>Alerts</h3>
+      <ul id="report-alerts"></ul>
+
+      <h2>Location map</h2>
+      <p>
+        <select id="map-device" aria-label="Device"><option value="">All devices</option></select>
+        <span id="map-permission"></span>
+        <button id="map-clear-history">Delete history</button>
+      </p>
+      <svg id="location-map" viewBox="0 0 400 260" width="400" height="260"
+        role="img" aria-label="Map of the child's last locations and safe zones"></svg>
+
+      <h2>Audit log</h2>
+      <ul id="audit-log-list"></ul>
 
       <h2>Notifications</h2>
       <ul id="notification-list"></ul>

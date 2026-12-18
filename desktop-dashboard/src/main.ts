@@ -1,5 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import { openUrl } from "@tauri-apps/plugin-opener";
+import { formatBytes, formatDuration, topCategories } from "./report.ts";
 
 interface PairingInfo {
   code: string;
@@ -221,6 +222,15 @@ const MAX_LON = 180;
 const MINUTES_PER_DAY = 1440; // the dashboard refuses more, too (sync.rs)
 const MAX_EVENTS_SHOWN = 20;
 const AUTO_REFRESH_MS = 30_000;
+// Tiga interval tanpa status berarti perangkat tidak terjangkau; tampilkan offline.
+const OFFLINE_AFTER_SEC = 90;
+
+function formatAge(seconds: number): string {
+  if (seconds < 120) return `${seconds}s`;
+  const minutes = Math.round(seconds / 60);
+  if (minutes < 120) return `${minutes}m`;
+  return `${Math.round(minutes / 60)}h`;
+}
 
 interface LockStatus {
   configured: boolean;
@@ -288,6 +298,7 @@ interface Capabilities {
   web: boolean;
   web_history: boolean;
   notifications: boolean;
+  data_usage: boolean;
 }
 
 interface Capability {
@@ -345,6 +356,14 @@ const CAPABILITIES: Capability[] = [
       "How many notifications each app posted and whether it is muted. Never the title, the text or anything inside a notification.",
     childSees:
       "Android's notification-access screen lists the agent app once you turn this on. Nothing inside a notification is read.",
+  },
+  {
+    id: "data_usage",
+    name: "Data usage per app",
+    collects:
+      "How many bytes each app used on mobile and Wi-Fi, per day. Never which sites or services the traffic reached.",
+    childSees:
+      "The agent's notice says data usage is counted per app. Android's own data usage screen shows the same totals. Needs the usage-access permission.",
   },
 ];
 
@@ -501,14 +520,194 @@ function describeStatus(status: DeviceStatus | undefined): string {
           .map((failure) => (failure.package ? `${failure.code} (${failure.package})` : failure.code))
           .join(", ")}`
       : "",
-    `updated ${ageSec}s ago`,
+    ageSec > OFFLINE_AFTER_SEC ? `⚠️ offline, last sync ${formatAge(ageSec)} ago` : `updated ${ageSec}s ago`,
   ]
     .filter((part) => part !== "")
     .join(" — ");
 }
 
+function fillReportList(selector: string, lines: string[]) {
+  const listEl = document.querySelector(selector);
+  if (!listEl) return;
+  listEl.replaceChildren(
+    ...(lines.length ? lines : ["Nothing yet."]).map((line) => {
+      const li = document.createElement("li");
+      li.textContent = line;
+      return li;
+    }),
+  );
+}
+
+async function refreshReport() {
+  const select = document.querySelector<HTMLSelectElement>("#report-device");
+  if (!select) return;
+  const devices = await invoke<PairedDevice[]>("list_paired_devices");
+  const chosen = select.value;
+  select.replaceChildren(...devices.map((d) => new Option(d.device_name, d.token)));
+  select.value = devices.some((d) => d.token === chosen) ? chosen : (devices[0]?.token ?? "");
+  const token = select.value;
+  if (!token) {
+    for (const id of ["#report-usage", "#report-data-usage", "#report-categories", "#report-alerts"]) {
+      fillReportList(id, ["Pair a device first."]);
+    }
+    return;
+  }
+  const [usage, dataUsage, categories, alerts] = await Promise.all([
+    invoke<Record<string, number>>("get_weekly_report", { token }),
+    invoke<DataUsageEntry[]>("get_data_usage", { token }),
+    invoke<Record<string, number>>("get_blocked_categories", { token }),
+    invoke<KeywordAlert[]>("get_keyword_alerts"),
+  ]);
+  fillReportList(
+    "#report-usage",
+    Object.entries(usage)
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 20)
+      .map(([app, ms]) => `${app}: ${formatDuration(ms)}`),
+  );
+  fillReportList(
+    "#report-data-usage",
+    dataUsage.map(
+      (entry) =>
+        `${entry.package}: ${formatBytes(entry.mobile_bytes)} mobile, ${formatBytes(
+          entry.wifi_bytes,
+        )} Wi-Fi`,
+    ),
+  );
+  fillReportList(
+    "#report-categories",
+    topCategories(categories).map((entry) => `${entry.category}: ${entry.count}`),
+  );
+  fillReportList(
+    "#report-alerts",
+    alerts
+      .filter((alert) => alert.token === token)
+      .slice(0, 20)
+      .map(
+        (alert) =>
+          `${new Date(alert.time_ms).toLocaleString()} · ${alert.keyword} · ${alert.app} (${alert.kind})`,
+      ),
+  );
+}
+
 function mapUrl(loc: DeviceLocation): string {
   return `https://www.openstreetmap.org/?mlat=${loc.lat}&mlon=${loc.lon}#map=${MAP_ZOOM}/${loc.lat}/${loc.lon}`;
+}
+
+interface DataUsageEntry {
+  package: string;
+  mobile_bytes: number;
+  wifi_bytes: number;
+  time_ms: number;
+}
+
+interface LocationEntry {
+  token: string;
+  lat: number;
+  lon: number;
+  accuracy_m: number;
+  time_ms: number;
+  trusted: boolean;
+}
+
+async function refreshLocationMap() {
+  const svg = document.querySelector<SVGSVGElement>("#location-map");
+  const select = document.querySelector<HTMLSelectElement>("#map-device");
+  const note = document.querySelector("#map-permission");
+  if (!svg || !select || !note) return;
+  const [devices, statuses, zones] = await Promise.all([
+    invoke<PairedDevice[]>("list_paired_devices"),
+    invoke<DeviceStatus[]>("list_device_status"),
+    invoke<Zone[]>("get_zones"),
+  ]);
+  const chosen = select.value;
+  select.replaceChildren(
+    new Option("All devices", ""),
+    ...devices.map((d) => new Option(d.device_name, d.token)),
+  );
+  select.value = devices.some((d) => d.token === chosen) ? chosen : "";
+  const token = select.value || null;
+  const history = await invoke<LocationEntry[]>("list_location_history", { token });
+
+  const shown = statuses.filter((s) => !token || s.token === token);
+  const denied = shown.filter((s) => s.location_status === "no_permission");
+  const off = shown.filter((s) => s.location_status === "disabled");
+  note.textContent = denied.length
+    ? "⚠️ location permission denied"
+    : off.length
+      ? "⚠️ location is off"
+      : history.length
+        ? `${history.length} stored samples`
+        : "No location samples yet";
+
+  const points = history
+    .map((h) => ({ lat: h.lat, lon: h.lon }))
+    .concat(zones.map((z) => ({ lat: z.lat, lon: z.lon })))
+    .concat(shown.flatMap((s) => (s.location ? [{ lat: s.location.lat, lon: s.location.lon }] : [])));
+  svg.replaceChildren();
+  if (points.length === 0) {
+    const text = document.createElementNS("http://www.w3.org/2000/svg", "text");
+    text.setAttribute("x", "20");
+    text.setAttribute("y", "30");
+    text.textContent = "Nothing to show on the map yet.";
+    svg.appendChild(text);
+    return;
+  }
+  const latMin = Math.min(...points.map((p) => p.lat));
+  const latMax = Math.max(...points.map((p) => p.lat));
+  const lonMin = Math.min(...points.map((p) => p.lon));
+  const lonMax = Math.max(...points.map((p) => p.lon));
+  const padLat = Math.max((latMax - latMin) * 0.15, 0.002);
+  const padLon = Math.max((lonMax - lonMin) * 0.15, 0.002);
+  const x = (lon: number) => 20 + ((lon - lonMin + padLon) / (lonMax - lonMin + 2 * padLon)) * 360;
+  const y = (lat: number) => 20 + ((latMax + padLat - lat) / (latMax - latMin + 2 * padLat)) * 220;
+
+  const ns = "http://www.w3.org/2000/svg";
+  for (const zone of zones) {
+    if (token && !shown.some((s) => s.token === token)) continue;
+    const circle = document.createElementNS(ns, "circle");
+    circle.setAttribute("cx", String(x(zone.lon)));
+    circle.setAttribute("cy", String(y(zone.lat)));
+    circle.setAttribute("r", String(Math.max(4, (zone.radius_m / 111_320) * 220)));
+    circle.setAttribute("fill", "none");
+    circle.setAttribute("stroke", "#3b82f6");
+    circle.setAttribute("stroke-dasharray", "4 3");
+    const title = document.createElementNS(ns, "title");
+    title.textContent = `Safe zone: ${zone.name}`;
+    circle.appendChild(title);
+    svg.appendChild(circle);
+  }
+  if (history.length > 1) {
+    const line = document.createElementNS(ns, "polyline");
+    line.setAttribute("points", history.map((h) => `${x(h.lon)},${y(h.lat)}`).join(" "));
+    line.setAttribute("fill", "none");
+    line.setAttribute("stroke", "#6b7280");
+    line.setAttribute("stroke-width", "1.5");
+    svg.appendChild(line);
+  }
+  for (const sample of history.slice(0, 200)) {
+    const dot = document.createElementNS(ns, "circle");
+    dot.setAttribute("cx", String(x(sample.lon)));
+    dot.setAttribute("cy", String(y(sample.lat)));
+    dot.setAttribute("r", "2");
+    dot.setAttribute("fill", sample.trusted ? "#6b7280" : "#f59e0b");
+    const title = document.createElementNS(ns, "title");
+    title.textContent = `${new Date(sample.time_ms).toLocaleString()}${sample.trusted ? "" : " (mock location)"}`;
+    dot.appendChild(title);
+    svg.appendChild(dot);
+  }
+  for (const status of shown) {
+    if (!status.location) continue;
+    const dot = document.createElementNS(ns, "circle");
+    dot.setAttribute("cx", String(x(status.location.lon)));
+    dot.setAttribute("cy", String(y(status.location.lat)));
+    dot.setAttribute("r", "5");
+    dot.setAttribute("fill", status.location.trusted === false ? "#f59e0b" : "#16a34a");
+    const title = document.createElementNS(ns, "title");
+    title.textContent = `Last location${status.location.trusted === false ? " (mock)" : ""}`;
+    dot.appendChild(title);
+    svg.appendChild(dot);
+  }
 }
 
 async function refreshDeviceList() {
@@ -554,6 +753,76 @@ async function refreshDeviceList() {
         refreshComms();
       });
       li.appendChild(unpairBtn);
+      return li;
+    }),
+  );
+}
+
+async function refreshAuditLog() {
+  const entries = await invoke<
+    { action: string; actor: string; summary: string; time_ms: number }[]
+  >("get_audit_log", { limit: 50 });
+  const listEl = document.querySelector("#audit-log-list");
+  if (!listEl) return;
+  listEl.replaceChildren(
+    ...entries.map((entry) => {
+      const li = document.createElement("li");
+      li.textContent = `${new Date(entry.time_ms).toLocaleString()} · ${entry.action} · ${
+        entry.summary
+      } (${entry.actor})`;
+      return li;
+    }),
+  );
+}
+
+async function refreshExceptionRequests() {
+  const requests = await invoke<
+    { id: string; package: string; reason: string; time_ms: number; token: string }[]
+  >("get_exception_requests");
+  const listEl = document.querySelector("#exception-requests-list");
+  if (!listEl) return;
+  listEl.replaceChildren();
+  if (requests.length === 0) {
+    const li = document.createElement("li");
+    li.textContent = "No pending requests.";
+    listEl.appendChild(li);
+    return;
+  }
+  listEl.append(
+    ...requests.map((request) => {
+      const li = document.createElement("li");
+      const label = `${request.package || "unknown app"} · ${request.reason} · ${new Date(
+        request.time_ms,
+      ).toLocaleString()} `;
+      const approve = document.createElement("button");
+      approve.textContent = "Allow 15 min";
+      approve.addEventListener("click", async () => {
+        try {
+          await invoke("decide_exception_request", {
+            id: request.id,
+            approve: true,
+            minutes: 15,
+          });
+        } finally {
+          refreshExceptionRequests();
+          refreshBlockedApps();
+        }
+      });
+      const reject = document.createElement("button");
+      reject.textContent = "Reject";
+      reject.addEventListener("click", async () => {
+        try {
+          await invoke("decide_exception_request", {
+            id: request.id,
+            approve: false,
+            minutes: 0,
+          });
+        } finally {
+          refreshExceptionRequests();
+        }
+      });
+      li.textContent = label;
+      li.append(approve, reject);
       return li;
     }),
   );
@@ -1309,6 +1578,10 @@ function refreshAll() {
   refreshDeviceList();
   refreshCapabilities();
   refreshBlockedApps();
+  refreshExceptionRequests();
+  refreshAuditLog();
+  refreshLocationMap();
+  refreshReport();
   refreshBlockedDomains();
   refreshAppCatalog();
   refreshFilterSubscriptions();
@@ -1350,6 +1623,51 @@ window.addEventListener("DOMContentLoaded", () => {
   document.querySelector("#domain-history-clear")?.addEventListener("click", clearDomainHistory);
   document.querySelector("#backup-export")?.addEventListener("click", () => runBackup(false));
   document.querySelector("#backup-import")?.addEventListener("click", () => runBackup(true));
+  document.querySelector("#map-device")?.addEventListener("change", () => refreshLocationMap());
+  document.querySelector("#report-device")?.addEventListener("change", () => refreshReport());
+  document.querySelector("#map-clear-history")?.addEventListener("click", async () => {
+    const select = document.querySelector<HTMLSelectElement>("#map-device");
+    const token = select?.value;
+    if (!token) return;
+    if (!confirm("Delete this device's stored location history? Export a backup first if you need it.")) {
+      return;
+    }
+    try {
+      await invoke("clear_location_history", { token });
+    } finally {
+      refreshLocationMap();
+    }
+  });
+  document.querySelector("#retention-save")?.addEventListener("click", async () => {
+    const kind = document.querySelector<HTMLSelectElement>("#retention-kind")?.value;
+    const days = Number(document.querySelector<HTMLInputElement>("#retention-days")?.value);
+    const status = document.querySelector("#retention-status");
+    try {
+      await invoke("set_retention_days", { kind, days });
+      if (status) status.textContent = `Saved: ${kind} kept ${days} days.`;
+    } catch (e) {
+      if (status) status.textContent = String(e);
+    }
+  });
+  document.querySelector("#retention-prune")?.addEventListener("click", async () => {
+    const status = document.querySelector("#retention-status");
+    try {
+      const removed = await invoke<number>("prune_records");
+      if (status) status.textContent = `Pruned ${removed} old records.`;
+    } catch (e) {
+      if (status) status.textContent = String(e);
+    }
+  });
+  document.querySelector("#delete-all-records")?.addEventListener("click", async () => {
+    const status = document.querySelector("#retention-status");
+    if (!confirm("Delete all stored child data? Export a backup first. This cannot be undone.")) return;
+    try {
+      const removed = await invoke<number>("delete_all_records");
+      if (status) status.textContent = `Deleted ${removed} records.`;
+    } catch (e) {
+      if (status) status.textContent = String(e);
+    }
+  });
   // Location, geofence events and keyword alerts change with every device sync; keep them live.
   setInterval(() => {
     if (!dashboardShown()) return;

@@ -19,6 +19,8 @@ const LOCATION_PRUNE_INTERVAL_MS: u64 = 60 * 60 * 1000;
 const MAX_SOS_ALERTS: usize = 50;
 /// Per device, per log (calls, SMS); and for keyword alerts, across devices.
 const MAX_LOG_ENTRIES: usize = 500;
+const MAX_EXCEPTION_REQUESTS: usize = 100;
+const MAX_DATA_USAGE_ENTRIES: usize = 200;
 /// Keyword alerts from one push shown one by one; the rest as one summary line.
 const MAX_NOTIFIED_ALERTS: usize = 3;
 
@@ -74,6 +76,9 @@ pub struct Capabilities {
     /// Per-app notification counts and mute state; never the notification content.
     #[serde(default)]
     pub notifications: bool,
+    /// Per-app mobile and Wi-Fi bytes; never the traffic content.
+    #[serde(default)]
+    pub data_usage: bool,
 }
 
 /// A circular geofence the parent defines on the dashboard; identified by name.
@@ -218,6 +223,41 @@ pub struct KeywordAlert {
     /// The SMS sender or recipient; empty otherwise.
     #[serde(default)]
     pub address: String,
+    pub time_ms: u64,
+}
+
+/// Permintaan pengecualian dari anak. Orang tua memutuskan dengan kredensial
+/// dashboard; isi hanya kategori dan paket, tidak ada URL atau isi layar.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+pub struct ExceptionRequest {
+    /// The device it came from. Overwritten with the pushing device's token on receipt.
+    #[serde(default)]
+    pub token: String,
+    pub id: String,
+    #[serde(rename = "package", default)]
+    pub package: String,
+    pub reason: String,
+    pub time_ms: u64,
+}
+
+/// One stored location sample, safe to show in the dashboard map.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+pub struct LocationEntry {
+    pub token: String,
+    pub lat: f64,
+    pub lon: f64,
+    pub accuracy_m: f64,
+    pub time_ms: u64,
+    pub trusted: bool,
+}
+
+/// One app's byte counters for today, as the phone reports them.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct DataUsageEntry {
+    #[serde(rename = "package")]
+    pub package: String,
+    pub mobile_bytes: u64,
+    pub wifi_bytes: u64,
     pub time_ms: u64,
 }
 
@@ -641,6 +681,14 @@ pub struct SyncState {
     pub keywords: Vec<String>,
     /// Keyword alerts from all devices, newest first, persisted.
     pub keyword_alerts: Vec<KeywordAlert>,
+    /// Exception requests from children waiting for a parent decision, persisted.
+    pub exception_requests: Vec<ExceptionRequest>,
+    /// Parent-visible policy change log, persisted.
+    pub audit_log: opg_core::events::audit::AuditLog,
+    /// Latest per-app data usage per device, persisted.
+    pub data_usage: HashMap<String, Vec<DataUsageEntry>>,
+    /// Running block counts per category per device, persisted.
+    pub blocked_categories: HashMap<String, HashMap<String, u32>>,
     pub call_rules: CallRules,
     pub capabilities: Capabilities,
     /// Latest per-package notification summary per device (token -> entries), persisted.
@@ -1012,6 +1060,7 @@ impl SyncState {
             "web" => &mut caps.web,
             "web_history" => &mut caps.web_history,
             "notifications" => &mut caps.notifications,
+            "data_usage" => &mut caps.data_usage,
             _ => return Err(format!("unknown capability: {name}")),
         };
         *flag = enabled;
@@ -1497,6 +1546,92 @@ impl SyncState {
             .collect()
     }
 
+    /// Stores exception requests from a device, newest first, capped. A phone
+    /// can't file under another device: the token is overwritten here.
+    pub fn record_exception_requests(&mut self, token: &str, pushed: Vec<ExceptionRequest>) {
+        if pushed.is_empty() {
+            return;
+        }
+        let pushed: Vec<ExceptionRequest> = pushed
+            .into_iter()
+            .map(|r| ExceptionRequest {
+                token: token.to_string(),
+                ..r
+            })
+            .collect();
+        let existing: HashSet<(String, String)> = self
+            .exception_requests
+            .iter()
+            .map(|r| (r.token.clone(), r.id.clone()))
+            .collect();
+        let fresh: Vec<ExceptionRequest> = pushed
+            .into_iter()
+            .filter(|r| !existing.contains(&(r.token.clone(), r.id.clone())))
+            .collect();
+        if fresh.is_empty() {
+            return;
+        }
+        self.exception_requests.extend(fresh);
+        self.exception_requests
+            .sort_by(|a, b| b.time_ms.cmp(&a.time_ms));
+        self.exception_requests.truncate(MAX_EXCEPTION_REQUESTS);
+        self.save_exception_requests();
+    }
+
+    /// Stores the latest per-app byte counters for a device. Only package
+    /// names and totals; no traffic content. Also keeps one daily record.
+    pub fn record_data_usage(&mut self, token: &str, pushed: Vec<DataUsageEntry>) {
+        if pushed.is_empty() {
+            return;
+        }
+        let mut entries = pushed;
+        entries
+            .sort_by(|a, b| (b.mobile_bytes + b.wifi_bytes).cmp(&(a.mobile_bytes + a.wifi_bytes)));
+        entries.truncate(MAX_DATA_USAGE_ENTRIES);
+        self.data_usage.insert(token.to_string(), entries.clone());
+        let _ = self.store.save("data-usage.json", &self.data_usage);
+        let Some(storage) = self.store.storage.as_ref() else {
+            return;
+        };
+        let now = now_ms();
+        let record = opg_core::RecordInput {
+            id: format!("data_usage:{token}:{}", now / 86_400_000),
+            kind: opg_core::RecordKind::DataUsageRecord,
+            device_id: token.to_string(),
+            occurred_at_ms: now,
+            payload_json: serde_json::to_string(&entries).unwrap_or_default(),
+        };
+        if storage.append(record.clone()).is_err() {
+            let _ = storage.update(record);
+        }
+    }
+
+    /// Adds a phone's block counts per category. The phone clears what it sent.
+    pub fn record_blocked_categories(&mut self, token: &str, pushed: HashMap<String, u32>) {
+        if pushed.is_empty() {
+            return;
+        }
+        let entry = self
+            .blocked_categories
+            .entry(token.to_string())
+            .or_default();
+        for (category, count) in pushed {
+            let total = entry.entry(category).or_default();
+            *total = total.saturating_add(count);
+        }
+        let _ = self
+            .store
+            .save("blocked-categories.json", &self.blocked_categories);
+    }
+
+    /// Removes one request after the parent decided, and returns it.
+    pub fn resolve_exception_request(&mut self, id: &str) -> Option<ExceptionRequest> {
+        let index = self.exception_requests.iter().position(|r| r.id == id)?;
+        let request = self.exception_requests.remove(index);
+        self.save_exception_requests();
+        Some(request)
+    }
+
     /// Drops everything kept about an unpaired device: call/SMS log, contacts,
     /// keyword alerts, zone visits and app usage.
     pub fn forget_device_logs(&mut self, token: &str) {
@@ -1507,6 +1642,19 @@ impl SyncState {
         self.keyword_alerts.retain(|a| a.token != token);
         if self.keyword_alerts.len() != before {
             self.save_keyword_alerts();
+        }
+        let before = self.exception_requests.len();
+        self.exception_requests.retain(|r| r.token != token);
+        if self.exception_requests.len() != before {
+            self.save_exception_requests();
+        }
+        if self.data_usage.remove(token).is_some() {
+            let _ = self.store.save("data-usage.json", &self.data_usage);
+        }
+        if self.blocked_categories.remove(token).is_some() {
+            let _ = self
+                .store
+                .save("blocked-categories.json", &self.blocked_categories);
         }
         let before = self.geofence_events.len();
         self.geofence_events.retain(|e| e.token != token);
@@ -1528,6 +1676,104 @@ impl SyncState {
             let _ = self.store.save("notifications.json", &self.notifications);
         }
         self.presence.remove(token);
+    }
+
+    /// Appends one parent-visible audit entry. Invalid actions are dropped.
+    pub fn record_audit(&mut self, action: &str, summary: &str) {
+        if self.audit_log.record(action, "parent", summary, now_ms()) {
+            let _ = self.store.save("audit-log.json", &self.audit_log);
+        }
+    }
+
+    /// Retention window for one record kind, in days.
+    pub fn retention_days(&self, kind: opg_core::RecordKind) -> Result<u32, String> {
+        let storage = self
+            .store
+            .storage
+            .as_ref()
+            .ok_or("The state store is not open.")?;
+        storage.retention_days(kind).map_err(|e| e.to_string())
+    }
+
+    /// Changes one retention window. The new value applies at the next prune.
+    pub fn set_retention_days(
+        &mut self,
+        kind: opg_core::RecordKind,
+        days: u32,
+    ) -> Result<(), String> {
+        let storage = self
+            .store
+            .storage
+            .as_ref()
+            .ok_or("The state store is not open.")?;
+        storage
+            .set_retention_days(kind, days)
+            .map_err(|e| e.to_string())
+    }
+
+    /// Deletes every stored record. Export first: this cannot be undone.
+    pub fn delete_all_records(&mut self) -> Result<u64, String> {
+        let storage = self
+            .store
+            .storage
+            .as_ref()
+            .ok_or("The state store is not open.")?;
+        storage.delete_all().map_err(|e| e.to_string())
+    }
+
+    /// Prunes records older than their retention window now.
+    pub fn prune_records(&mut self) -> Result<u64, String> {
+        let storage = self
+            .store
+            .storage
+            .as_ref()
+            .ok_or("The state store is not open.")?;
+        storage.prune(now_ms()).map_err(|e| e.to_string())
+    }
+
+    /// Location samples newest first, optionally for one device.
+    pub fn location_history(&self, token: Option<&str>) -> Vec<LocationEntry> {
+        let Some(storage) = self.store.storage.as_ref() else {
+            return Vec::new();
+        };
+        let Ok(records) = storage.query(opg_core::RecordKind::Location, 0, u64::MAX, 5000, 0)
+        else {
+            return Vec::new();
+        };
+        records
+            .iter()
+            .filter(|record| token.is_none_or(|wanted| record.device_id == wanted))
+            .filter_map(|record| {
+                let value: serde_json::Value = serde_json::from_str(&record.payload_json).ok()?;
+                Some(LocationEntry {
+                    token: record.device_id.clone(),
+                    lat: value.get("lat")?.as_f64()?,
+                    lon: value.get("lon")?.as_f64()?,
+                    accuracy_m: value.get("accuracy_m")?.as_f64()?,
+                    time_ms: value.get("time")?.as_u64().unwrap_or(record.occurred_at_ms),
+                    trusted: value.get("trusted")?.as_bool().unwrap_or(true),
+                })
+            })
+            .collect()
+    }
+
+    /// Deletes one device's stored location history; returns how many records went.
+    pub fn clear_location_history(&mut self, token: &str) -> Result<u64, String> {
+        let storage = self
+            .store
+            .storage
+            .as_ref()
+            .ok_or("The state store is not open.")?;
+        let records = storage
+            .query(opg_core::RecordKind::Location, 0, u64::MAX, 5000, 0)
+            .map_err(|e| e.to_string())?;
+        let mut removed = 0;
+        for record in records.into_iter().filter(|r| r.device_id == token) {
+            if storage.delete(record.id).map_err(|e| e.to_string())? {
+                removed += 1;
+            }
+        }
+        Ok(removed)
     }
 
     /// Records of one kind in `[from_ms, to_ms)`, for the dashboard's record view.
@@ -1586,6 +1832,10 @@ impl SyncState {
         self.notifications = self.store.load("notifications.json").0;
         self.keywords = self.store.load_rules("keywords.json");
         self.keyword_alerts = self.store.load("keyword-alerts.json").0;
+        self.exception_requests = self.store.load("exception-requests.json").0;
+        self.audit_log = self.store.load("audit-log.json").0;
+        self.data_usage = self.store.load("data-usage.json").0;
+        self.blocked_categories = self.store.load("blocked-categories.json").0;
         self.call_rules = self.store.load_rules("call-rules.json");
         self.capabilities = self.store.load_rules("capabilities.json");
         self.downtime = self.store.load_rules("downtime.json");
@@ -1630,6 +1880,12 @@ impl SyncState {
 
     fn save_keyword_alerts(&mut self) {
         let _ = self.store.save("keyword-alerts.json", &self.keyword_alerts);
+    }
+
+    fn save_exception_requests(&mut self) {
+        let _ = self
+            .store
+            .save("exception-requests.json", &self.exception_requests);
     }
 
     fn save_comms(&mut self) {
@@ -1847,6 +2103,15 @@ struct StatusRequest {
     /// Alerts the phone raised since its last accepted push.
     #[serde(default)]
     keyword_alerts: Vec<KeywordAlert>,
+    /// Exception requests queued on the phone; empty from older agents.
+    #[serde(default)]
+    exception_requests: Vec<ExceptionRequest>,
+    /// Per-app byte counters; empty unless the parent turned data usage on.
+    #[serde(default)]
+    data_usage: Vec<DataUsageEntry>,
+    /// Block counts per safe category since the previous push.
+    #[serde(default)]
+    blocked_categories: HashMap<String, u32>,
     #[serde(default)]
     enforcement_tier: String,
     #[serde(default)]
@@ -1925,6 +2190,9 @@ fn drop_unconsented(mut req: StatusRequest, caps: &Capabilities) -> StatusReques
     if !caps.notifications {
         req.notification_meta.clear();
     }
+    if !caps.data_usage {
+        req.data_usage.clear();
+    }
     req
 }
 
@@ -1988,6 +2256,9 @@ pub fn handle_status(
                 None => fallback_events,
             };
             let new_keyword_alerts = guard.record_keyword_alerts(&req.token, req.keyword_alerts);
+            guard.record_exception_requests(&req.token, req.exception_requests);
+            guard.record_data_usage(&req.token, req.data_usage);
+            guard.record_blocked_categories(&req.token, req.blocked_categories);
             let new_sos = guard.record_sos(&req.token, req.sos, req.timestamp);
             guard.record_domain_visits(&req.token, req.domain_visits, req.timestamp);
             guard.record_notifications(&req.token, req.notification_meta, req.timestamp);
@@ -2085,7 +2356,7 @@ mod tests {
         .unwrap();
         assert_eq!(
             json,
-            r#"{"blocked_packages":["com.android.chrome"],"time_limits":{},"blocked_domains":[],"keywords":["judi online"],"call_rules":{"blocked":["+6281"],"allowed":["+6282"],"allowed_only":true},"capabilities":{"location":false,"comms":false,"keywords":false,"web":false,"web_history":false,"notifications":false},"downtime":[],"always_allowed":[],"zones":[],"emergency_contact":"","app_exceptions":[]}"#
+            r#"{"blocked_packages":["com.android.chrome"],"time_limits":{},"blocked_domains":[],"keywords":["judi online"],"call_rules":{"blocked":["+6281"],"allowed":["+6282"],"allowed_only":true},"capabilities":{"location":false,"comms":false,"keywords":false,"web":false,"web_history":false,"notifications":false,"data_usage":false},"downtime":[],"always_allowed":[],"zones":[],"emergency_contact":"","app_exceptions":[]}"#
         );
     }
 
@@ -2109,7 +2380,7 @@ mod tests {
         .unwrap();
         assert_eq!(
             json,
-            r#"{"blocked_packages":[],"time_limits":{"com.instagram.android":30},"blocked_domains":[],"keywords":[],"call_rules":{"blocked":[],"allowed":[],"allowed_only":false},"capabilities":{"location":false,"comms":false,"keywords":false,"web":false,"web_history":false,"notifications":false},"downtime":[],"always_allowed":[],"zones":[],"emergency_contact":"","app_exceptions":[]}"#
+            r#"{"blocked_packages":[],"time_limits":{"com.instagram.android":30},"blocked_domains":[],"keywords":[],"call_rules":{"blocked":[],"allowed":[],"allowed_only":false},"capabilities":{"location":false,"comms":false,"keywords":false,"web":false,"web_history":false,"notifications":false,"data_usage":false},"downtime":[],"always_allowed":[],"zones":[],"emergency_contact":"","app_exceptions":[]}"#
         );
     }
 
@@ -2302,7 +2573,7 @@ mod tests {
         .unwrap();
         assert_eq!(
             json,
-            r#"{"blocked_packages":[],"time_limits":{},"blocked_domains":["example.com"],"keywords":[],"call_rules":{"blocked":[],"allowed":[],"allowed_only":false},"capabilities":{"location":false,"comms":false,"keywords":false,"web":false,"web_history":false,"notifications":false},"downtime":[],"always_allowed":[],"zones":[],"emergency_contact":"","app_exceptions":[]}"#
+            r#"{"blocked_packages":[],"time_limits":{},"blocked_domains":["example.com"],"keywords":[],"call_rules":{"blocked":[],"allowed":[],"allowed_only":false},"capabilities":{"location":false,"comms":false,"keywords":false,"web":false,"web_history":false,"notifications":false,"data_usage":false},"downtime":[],"always_allowed":[],"zones":[],"emergency_contact":"","app_exceptions":[]}"#
         );
     }
 
@@ -2408,7 +2679,7 @@ mod tests {
         let (s, dir) = fresh_state("caps-default");
         assert_eq!(s.capabilities, Capabilities::default());
         assert!(rules_json(&s).contains(
-            r#""capabilities":{"location":false,"comms":false,"keywords":false,"web":false,"web_history":false,"notifications":false}"#
+            r#""capabilities":{"location":false,"comms":false,"keywords":false,"web":false,"web_history":false,"notifications":false,"data_usage":false}"#
         ));
         let _ = fs::remove_dir_all(&dir);
     }
@@ -2420,7 +2691,7 @@ mod tests {
         s.set_capability("comms", true).unwrap();
         s.set_capability("comms", false).unwrap();
         assert!(rules_json(&s).contains(
-            r#""capabilities":{"location":true,"comms":false,"keywords":false,"web":false,"web_history":false,"notifications":false}"#
+            r#""capabilities":{"location":true,"comms":false,"keywords":false,"web":false,"web_history":false,"notifications":false,"data_usage":false}"#
         ));
         let reloaded = load_or_init(&dir);
         assert_eq!(
@@ -2431,7 +2702,8 @@ mod tests {
                 keywords: false,
                 web: false,
                 web_history: false,
-                notifications: false
+                notifications: false,
+                data_usage: false,
             }
         );
         let _ = fs::remove_dir_all(&dir);

@@ -14,8 +14,9 @@ use serde::Serialize;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use sync::{
-    CallRules, Capabilities, Comms, DeviceStatus, DomainEntry, FilterPreview, GeofenceEvent,
-    KeywordAlert, NotificationEntry, SharedSyncState, SosAlert, WeeklyUsage, Zone,
+    CallRules, Capabilities, Comms, DataUsageEntry, DeviceStatus, DomainEntry, ExceptionRequest,
+    FilterPreview, GeofenceEvent, KeywordAlert, LocationEntry, NotificationEntry, SharedSyncState,
+    SosAlert, WeeklyUsage, Zone,
 };
 use tauri::Manager;
 use tauri_plugin_notification::NotificationExt;
@@ -80,7 +81,13 @@ fn set_blocked_apps(
     packages: Vec<String>,
     state: tauri::State<Arc<SharedSyncState>>,
 ) -> Result<(), String> {
-    state.lock().unwrap().set_blocked_packages(packages)
+    let mut guard = state.lock().unwrap();
+    guard.set_blocked_packages(packages.clone())?;
+    guard.record_audit(
+        "apps.block",
+        &format!("blocked apps: {}", packages.join(", ")),
+    );
+    Ok(())
 }
 
 #[tauri::command]
@@ -146,7 +153,13 @@ fn set_blocked_domains(
     domains: Vec<String>,
     state: tauri::State<Arc<SharedSyncState>>,
 ) -> Result<(), String> {
-    state.lock().unwrap().set_blocked_domains(domains)
+    let mut guard = state.lock().unwrap();
+    guard.set_blocked_domains(domains.clone())?;
+    guard.record_audit(
+        "domains.block",
+        &format!("blocked domains: {}", domains.len()),
+    );
+    Ok(())
 }
 
 #[tauri::command]
@@ -210,7 +223,10 @@ fn set_keywords(
     keywords: Vec<String>,
     state: tauri::State<Arc<SharedSyncState>>,
 ) -> Result<(), String> {
-    state.lock().unwrap().set_keywords(keywords)
+    let mut guard = state.lock().unwrap();
+    guard.set_keywords(keywords.clone())?;
+    guard.record_audit("keywords.set", &format!("keywords: {}", keywords.len()));
+    Ok(())
 }
 
 #[tauri::command]
@@ -227,6 +243,7 @@ fn set_capability(
 ) -> Result<Capabilities, String> {
     let mut sync = state.lock().unwrap();
     sync.set_capability(&name, enabled)?;
+    sync.record_audit("capability.set", &format!("{name}={enabled}"));
     Ok(sync.capabilities.clone())
 }
 
@@ -298,6 +315,128 @@ fn grant_app_exception(
 #[tauri::command]
 fn clear_app_exceptions(state: tauri::State<Arc<SharedSyncState>>) -> Result<(), String> {
     state.lock().unwrap().clear_app_exceptions()
+}
+
+#[tauri::command]
+fn get_exception_requests(state: tauri::State<Arc<SharedSyncState>>) -> Vec<ExceptionRequest> {
+    state.lock().unwrap().exception_requests.clone()
+}
+
+/// Approves or rejects a child's request. Approving needs the unlocked
+/// dashboard (the command gate) and is capped at one hour by opg-core.
+#[tauri::command]
+fn decide_exception_request(
+    id: String,
+    approve: bool,
+    minutes: u64,
+    state: tauri::State<Arc<SharedSyncState>>,
+) -> Result<(), String> {
+    let mut guard = state.lock().unwrap();
+    let request = guard
+        .exception_requests
+        .iter()
+        .find(|r| r.id == id)
+        .cloned()
+        .ok_or("The request no longer exists.")?;
+    if approve {
+        guard.grant_app_exception(request.package.clone(), minutes)?;
+        guard.record_audit(
+            "exception.approve",
+            &format!("{} for {} min", request.package, minutes),
+        );
+    } else {
+        guard.record_audit("exception.reject", &request.package);
+    }
+    guard.resolve_exception_request(&id);
+    Ok(())
+}
+
+#[tauri::command]
+fn get_blocked_categories(
+    token: String,
+    state: tauri::State<Arc<SharedSyncState>>,
+) -> std::collections::HashMap<String, u32> {
+    state
+        .lock()
+        .unwrap()
+        .blocked_categories
+        .get(&token)
+        .cloned()
+        .unwrap_or_default()
+}
+
+#[tauri::command]
+fn get_data_usage(token: String, state: tauri::State<Arc<SharedSyncState>>) -> Vec<DataUsageEntry> {
+    state
+        .lock()
+        .unwrap()
+        .data_usage
+        .get(&token)
+        .cloned()
+        .unwrap_or_default()
+}
+
+#[tauri::command]
+fn list_location_history(
+    token: Option<String>,
+    state: tauri::State<Arc<SharedSyncState>>,
+) -> Vec<LocationEntry> {
+    state.lock().unwrap().location_history(token.as_deref())
+}
+
+#[tauri::command]
+fn clear_location_history(
+    token: String,
+    state: tauri::State<Arc<SharedSyncState>>,
+) -> Result<u64, String> {
+    let mut guard = state.lock().unwrap();
+    let removed = guard.clear_location_history(&token)?;
+    guard.record_audit("location.history_clear", &format!("{removed} samples"));
+    Ok(removed)
+}
+
+#[tauri::command]
+fn get_audit_log(
+    limit: u32,
+    state: tauri::State<Arc<SharedSyncState>>,
+) -> Vec<opg_core::events::audit::AuditEntry> {
+    state.lock().unwrap().audit_log.recent(limit as usize)
+}
+
+#[tauri::command]
+fn get_retention_days(
+    kind: String,
+    state: tauri::State<Arc<SharedSyncState>>,
+) -> Result<u32, String> {
+    let kind = opg_core::RecordKind::parse(&kind).ok_or("Unknown record kind.")?;
+    state.lock().unwrap().retention_days(kind)
+}
+
+#[tauri::command]
+fn set_retention_days(
+    kind: String,
+    days: u32,
+    state: tauri::State<Arc<SharedSyncState>>,
+) -> Result<(), String> {
+    let kind = opg_core::RecordKind::parse(&kind).ok_or("Unknown record kind.")?;
+    let mut guard = state.lock().unwrap();
+    guard.set_retention_days(kind, days)?;
+    guard.record_audit("retention.set", &format!("{}={} days", kind.as_str(), days));
+    Ok(())
+}
+
+/// Deletes every stored record. The page must export first; there is no undo.
+#[tauri::command]
+fn delete_all_records(state: tauri::State<Arc<SharedSyncState>>) -> Result<u64, String> {
+    let mut guard = state.lock().unwrap();
+    let removed = guard.delete_all_records()?;
+    guard.record_audit("records.delete_all", &format!("deleted {removed} records"));
+    Ok(removed)
+}
+
+#[tauri::command]
+fn prune_records(state: tauri::State<Arc<SharedSyncState>>) -> Result<u64, String> {
+    state.lock().unwrap().prune_records()
 }
 
 #[tauri::command]
@@ -604,6 +743,17 @@ fn commands<R: tauri::Runtime>(invoke: tauri::ipc::Invoke<R>) -> bool {
         get_app_exceptions,
         grant_app_exception,
         clear_app_exceptions,
+        get_exception_requests,
+        decide_exception_request,
+        get_retention_days,
+        set_retention_days,
+        get_audit_log,
+        list_location_history,
+        get_data_usage,
+        get_blocked_categories,
+        clear_location_history,
+        delete_all_records,
+        prune_records,
         list_records,
         write_records,
         export_state,

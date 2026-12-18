@@ -48,6 +48,12 @@ pub enum SessionError {
     BadMeta,
     #[error("dekripsi/autentikasi gagal")]
     Crypto,
+    #[error("kredensial orang tua tidak sah")]
+    Unauthorized,
+    #[error("persetujuan tidak aktif")]
+    ConsentRequired,
+    #[error("permintaan sesi jarak jauh tidak sah")]
+    InvalidRequest,
 }
 
 /// Persetujuan yang harus tercatat sebelum fitur sensitif aktif.
@@ -166,6 +172,156 @@ impl Session {
     }
 }
 
+/// Batas satu sesi jarak jauh, apa pun yang diminta orang tua.
+pub const REMOTE_SESSION_MAX_MS: u64 = 5 * 60_000;
+/// Panjang maksimum id sesi.
+pub const MAX_REMOTE_ID_LEN: usize = 64;
+
+/// Jenis media sesi jarak jauh.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RemoteKind {
+    CameraFront,
+    CameraBack,
+    Microphone,
+    Screen,
+}
+
+/// Bagaimana satu sesi jarak jauh berakhir.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RemoteOutcome {
+    Completed,
+    TimedOut,
+    PermissionRevoked,
+    Denied,
+}
+
+/// Catatan satu sesi: waktu, jenis, durasi, hasil, ukuran.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RemoteSessionLog {
+    pub id: String,
+    pub kind: RemoteKind,
+    pub started_at_ms: u64,
+    pub ended_at_ms: u64,
+    pub outcome: RemoteOutcome,
+    pub bytes: u64,
+}
+
+impl RemoteSessionLog {
+    pub fn duration_ms(&self) -> u64 {
+        self.ended_at_ms.saturating_sub(self.started_at_ms)
+    }
+}
+
+/// Sesi kamera, mikrofon, atau layar yang sedang berjalan.
+///
+/// Sesi hanya mulai dengan kredensial orang tua dan consent aktif. Sesi
+/// berakhir sendiri saat batas waktu habis atau izin platform dicabut.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RemoteSession {
+    id: String,
+    kind: RemoteKind,
+    started_at_ms: u64,
+    expires_at_ms: u64,
+    log: Option<RemoteSessionLog>,
+}
+
+impl RemoteSession {
+    /// Memulai sesi. `requested_ms = 0` berarti batas maksimum.
+    pub fn start(
+        id: &str,
+        kind: RemoteKind,
+        now_ms: u64,
+        requested_ms: u64,
+        credential_ok: bool,
+        consent_active: bool,
+    ) -> Result<Self, SessionError> {
+        if !credential_ok {
+            return Err(SessionError::Unauthorized);
+        }
+        if !consent_active {
+            return Err(SessionError::ConsentRequired);
+        }
+        if !valid_remote_id(id) {
+            return Err(SessionError::InvalidRequest);
+        }
+        let duration = if requested_ms == 0 {
+            REMOTE_SESSION_MAX_MS
+        } else {
+            requested_ms.min(REMOTE_SESSION_MAX_MS)
+        };
+        Ok(Self {
+            id: id.to_string(),
+            kind,
+            started_at_ms: now_ms,
+            expires_at_ms: now_ms.saturating_add(duration),
+            log: None,
+        })
+    }
+
+    pub fn is_active(&self, now_ms: u64) -> bool {
+        self.log.is_none() && now_ms < self.expires_at_ms
+    }
+
+    pub fn kind(&self) -> RemoteKind {
+        self.kind
+    }
+
+    pub fn log(&self) -> Option<&RemoteSessionLog> {
+        self.log.as_ref()
+    }
+
+    /// Diperiksa berkala oleh shim. Menutup sesi saat izin dicabut atau waktu habis.
+    pub fn check(&mut self, now_ms: u64, permission_active: bool) -> Option<RemoteSessionLog> {
+        if self.log.is_some() {
+            return self.log.clone();
+        }
+        if !permission_active {
+            return self.end(now_ms, RemoteOutcome::PermissionRevoked, 0);
+        }
+        if now_ms >= self.expires_at_ms {
+            return self.end(now_ms, RemoteOutcome::TimedOut, 0);
+        }
+        None
+    }
+
+    /// Menutup sesi lebih awal, misalnya setelah tangkapan selesai.
+    pub fn finish(&mut self, now_ms: u64, bytes: u64) -> RemoteSessionLog {
+        self.end(now_ms, RemoteOutcome::Completed, bytes)
+            .expect("finish always ends an open session")
+    }
+
+    /// Menolak sesi dan mencatat alasannya.
+    pub fn deny(&mut self, now_ms: u64) -> RemoteSessionLog {
+        self.end(now_ms, RemoteOutcome::Denied, 0)
+            .expect("deny always ends an open session")
+    }
+
+    fn end(&mut self, now_ms: u64, outcome: RemoteOutcome, bytes: u64) -> Option<RemoteSessionLog> {
+        if self.log.is_some() {
+            return self.log.clone();
+        }
+        let ended_at_ms = now_ms.clamp(self.started_at_ms, self.expires_at_ms);
+        let log = RemoteSessionLog {
+            id: self.id.clone(),
+            kind: self.kind,
+            started_at_ms: self.started_at_ms,
+            ended_at_ms,
+            outcome,
+            bytes,
+        };
+        self.log = Some(log.clone());
+        Some(log)
+    }
+}
+
+fn valid_remote_id(id: &str) -> bool {
+    !id.is_empty()
+        && id.len() <= MAX_REMOTE_ID_LEN
+        && id
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -282,5 +438,52 @@ mod tests {
         };
         assert!(!c.is_active(450));
         assert!(!c.is_active(600));
+    }
+
+    #[test]
+    fn remote_session_needs_credential_and_consent() {
+        assert_eq!(
+            RemoteSession::start("s1", RemoteKind::CameraFront, 0, 0, false, true),
+            Err(SessionError::Unauthorized)
+        );
+        assert_eq!(
+            RemoteSession::start("s1", RemoteKind::CameraFront, 0, 0, true, false),
+            Err(SessionError::ConsentRequired)
+        );
+        assert!(RemoteSession::start("s1", RemoteKind::CameraFront, 0, 0, true, true).is_ok());
+    }
+
+    #[test]
+    fn remote_session_ends_when_permission_is_revoked() {
+        let mut s =
+            RemoteSession::start("s1", RemoteKind::Microphone, 1_000, 60_000, true, true).unwrap();
+        assert!(s.check(2_000, true).is_none());
+        let log = s.check(3_000, false).unwrap();
+        assert_eq!(log.outcome, RemoteOutcome::PermissionRevoked);
+        assert_eq!(log.duration_ms(), 2_000);
+        assert!(!s.is_active(3_500));
+        // Sesi tertutup tidak berubah lagi.
+        assert_eq!(s.check(9_999, true), Some(log));
+    }
+
+    #[test]
+    fn remote_session_times_out_at_the_cap() {
+        let mut s =
+            RemoteSession::start("s2", RemoteKind::Screen, 0, u64::MAX, true, true).unwrap();
+        assert!(s.check(REMOTE_SESSION_MAX_MS - 1, true).is_none());
+        let log = s.check(REMOTE_SESSION_MAX_MS, true).unwrap();
+        assert_eq!(log.outcome, RemoteOutcome::TimedOut);
+        assert_eq!(log.ended_at_ms, REMOTE_SESSION_MAX_MS);
+    }
+
+    #[test]
+    fn remote_session_finish_records_bytes_and_duration() {
+        let mut s =
+            RemoteSession::start("s3", RemoteKind::CameraBack, 500, 10_000, true, true).unwrap();
+        let log = s.finish(2_500, 1234);
+        assert_eq!(log.outcome, RemoteOutcome::Completed);
+        assert_eq!(log.bytes, 1234);
+        assert_eq!(log.duration_ms(), 2_000);
+        assert_eq!(s.log(), Some(&log));
     }
 }

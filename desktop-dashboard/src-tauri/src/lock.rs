@@ -238,6 +238,13 @@ mod tests {
     }
 
     #[test]
+    fn granting_an_exception_needs_the_unlocked_dashboard() {
+        assert!(!command_allowed("grant_app_exception", false));
+        assert!(!command_allowed("decide_exception_request", false));
+        assert!(command_allowed("grant_app_exception", true));
+    }
+
+    #[test]
     fn short_passphrases_are_refused() {
         let mut lock = DashboardLock::load(temp_file("short"));
         assert!(lock.create("12345").is_err());

@@ -48,6 +48,9 @@ pub struct Capabilities {
     /// Per-app notification counts and mute state; never the content.
     #[serde(default)]
     pub notifications: bool,
+    /// Per-app mobile and Wi-Fi bytes, never traffic content.
+    #[serde(default)]
+    pub data_usage: bool,
 }
 
 /// Satu jendela downtime. Hari menyatakan hari mulai jendela.

@@ -20,6 +20,7 @@ import android.view.accessibility.AccessibilityWindowInfo
 import android.widget.Toast
 import androidx.core.content.ContextCompat
 import java.time.LocalDateTime
+import org.openparentalguard.agent.sync.BlockedCategories
 import org.openparentalguard.agent.sync.EnforcementFailures
 import org.openparentalguard.agent.sync.KeywordAlert
 import org.openparentalguard.agent.sync.KeywordAlerts
@@ -175,7 +176,8 @@ class AppMonitorAccessibilityService : AccessibilityService() {
         if (decision.action != AppAction.CLOSE) return false
         Log.d(TAG, "Sending $pkg home: ${decision.reason}")
         warnIfDue(pkg, usedMs)
-        startActivity(BlockActivity.intent(this, decision.reason.toString().lowercase()))
+        startActivity(BlockActivity.intent(this, decision.reason.toString().lowercase(), pkg))
+        BlockedCategories.record(this, decision.reason.toString())
         if (performGlobalAction(GLOBAL_ACTION_HOME)) {
             EnforcementFailures.resolve("home_failed", pkg)
         } else {

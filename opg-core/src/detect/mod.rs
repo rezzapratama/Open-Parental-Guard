@@ -6,6 +6,8 @@
 //!
 //! Deteksi kata kunci teks sudah ada di `policy::matcher::find_keywords`.
 
+pub mod bypass;
+
 use serde::{Deserialize, Serialize};
 
 /// Panjang hash SHA-256 dalam heksadesimal.
