@@ -10,7 +10,7 @@ Semua interaksi tunduk pada [Code of Conduct](CODE_OF_CONDUCT.md).
 - **Fitur baru/perubahan besar?** Buka issue dulu untuk didiskusikan sebelum menulis kode, supaya arah dan arsitektur sejalan.
 - **Perbaikan kecil (typo, dokumentasi, bug jelas)?** Langsung buka Pull Request.
 
-Cari titik masuk di issue berlabel [`good-first-issue`](../../issues?q=is%3Aissue+is%3Aopen+label%3Agood-first-issue) dan [`help-wanted`](../../issues?q=is%3Aissue+is%3Aopen+label%3Ahelp-wanted).
+Cari titik masuk di issue berlabel [`good-first-issue`](https://github.com/rezzapratama/Pagari-Saja/issues?q=is%3Aissue+is%3Aopen+label%3Agood-first-issue) dan [`help-wanted`](https://github.com/rezzapratama/Pagari-Saja/issues?q=is%3Aissue+is%3Aopen+label%3Ahelp-wanted).
 
 ## Prinsip yang tidak bisa ditawar
 
@@ -31,7 +31,7 @@ Pagari Saja punya batasan arsitektur yang ketat. PR yang melanggarnya akan ditol
 5. Buka **Pull Request** ke `main`. Isi template PR; tautkan issue terkait (`Closes #123`).
 6. PR butuh minimal satu review yang menyetujui + CI hijau sebelum merge.
 
-`main` selalu dalam kondisi bisa dirilis. Semua perubahan masuk lewat PR, tidak pernah push langsung.
+`main` selalu dalam kondisi bisa dirilis. Semua perubahan masuk lewat PR, tidak pernah push langsung. Detail aturan branch protection ada di [docs/branch-protection.md](docs/branch-protection.md).
 
 ## Standar kode
 

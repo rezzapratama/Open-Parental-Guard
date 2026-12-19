@@ -102,7 +102,7 @@ cargo run --manifest-path opg-cli/Cargo.toml -- keygen
 
 ## Kontribusi
 
-Baca **[CONTRIBUTING.md](CONTRIBUTING.md)** dan **[CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)**. Mulai dari issue berlabel [`good-first-issue`](../../issues?q=is%3Aissue+is%3Aopen+label%3Agood-first-issue).
+Baca **[CONTRIBUTING.md](CONTRIBUTING.md)** dan **[CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)**. Mulai dari issue berlabel [`good-first-issue`](https://github.com/rezzapratama/Pagari-Saja/issues?q=is%3Aissue+is%3Aopen+label%3Agood-first-issue).
 
 ## Keamanan
 
