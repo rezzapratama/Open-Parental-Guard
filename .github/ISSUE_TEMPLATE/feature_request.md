@@ -11,5 +11,5 @@ labels: enhancement
 
 
 **Is it already tracked?**
-Check [research/airdroid-feature-map.md](../../research/airdroid-feature-map.md)
+Check existing issues and `specs/`
 for features deliberately deferred out of MVP scope before filing a duplicate.

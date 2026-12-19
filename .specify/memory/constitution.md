@@ -1,13 +1,12 @@
 <!--
 Sync Impact Report
-Version change: 1.5.0 → 1.5.1
+Version change: 1.5.1 → 1.5.2
 Modified principles: tidak ada
 Added principles: tidak ada
 Added sections: tidak ada
 Removed sections: tidak ada
 Modified sections:
-- Alur Kerja Pengembangan: pengecualian konstitusi dari daftar berkas lokal
-- Governance: konstitusi adalah berkas bersama, amendemen lewat PR
+- Path referensi: modul kode ke `code/`, berkas agen ke `local/`
 Follow-up TODOs: tidak ada
 -->
 
@@ -71,11 +70,11 @@ Logika inti di `opg-core`, `opg-net`, jembatan Android, dan perintah Tauri diuji
 
 - Setiap perubahan perilaku inti wajib menambah atau memperbarui uji.
 - Setiap cabang logika baru wajib punya uji, termasuk jalur galat dan masukan tidak sah.
-- Uji Rust tinggal di `#[cfg(test)] mod tests` pada berkas modul. Uji integrasi tinggal di `opg-net/tests/`.
-- Uji Android tinggal di `android-agent/app/src/test/`. Uji perangkat tinggal di `android-agent/app/src/androidTest/`.
+- Uji Rust tinggal di `#[cfg(test)] mod tests` pada berkas modul. Uji integrasi tinggal di `code/opg-net/tests/`.
+- Uji Android tinggal di `code/android-agent/app/src/test/`. Uji perangkat tinggal di `code/android-agent/app/src/androidTest/`.
 - Gerbang wajib Rust: `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, dan `cargo test` pada crate yang berubah.
 - Gerbang wajib Android: `./gradlew testDebugUnitTest` dan `./gradlew assembleDebug`.
-- Gerbang wajib dashboard: `cargo clippy --all-targets -- -D warnings` dan `cargo test` di `desktop-dashboard/src-tauri`.
+- Gerbang wajib dashboard: `cargo clippy --all-targets -- -D warnings` dan `cargo test` di `code/desktop-dashboard/src-tauri`.
 - Uji paritas wajib saat logika dipindahkan dari platform ke inti. Contoh: `PolicyParityTest.kt`.
 - Kegagalan uji memblokir penutupan tugas.
 
@@ -150,7 +149,7 @@ Setiap direktori wajib menangani satu tanggung jawab. Kode eksekusi, dokumentasi
 - Logika inti tinggal di `opg-core` dan `opg-net`. CLI diagnosa tinggal di `opg-cli`.
 - Shim platform tinggal di `android-agent` dan `ios-agent`. Dashboard tinggal di `desktop-dashboard`.
 - Dokumentasi dan spesifikasi tinggal di `docs/` dan `specs/`. Aset merek tinggal di folder aset yang ditetapkan.
-- Skrip bantuan tinggal di `scripts/` dan tidak boleh berisi logika produksi.
+- Skrip bantuan tinggal di `code/scripts/` dan tidak boleh berisi logika produksi.
 - Setiap pemindahan berkas wajib memperbarui semua path impor dan referensi.
 - Setiap pemindahan berkas wajib lulus pengujian dan build yang terdampak.
 - Pemisahan folder yang mengubah arsitektur dasar wajib mengikuti Prinsip XI.
@@ -190,7 +189,7 @@ Rationale: repositori publik yang bersih menjaga keamanan, auditabilitas, dan ke
 - Setiap rencana fitur wajib memeriksa kepatuhan pada konstitusi ini di bagian Constitution Check.
 - Pelanggaran prinsip harus dicatat di Complexity Tracking beserta alasan dan alternatif yang ditolak.
 - Spesifikasi dan rencana disimpan di `specs/<nomor>-<fitur>/`.
-- Berkas lokal agen dan alat (`.claude/`, `.enola/`, `AGENTS.md`, `graphify-out/`, `memory/`, `handoff/`, dan sejenisnya) tidak dimasukkan ke PR.
+- Berkas lokal agen dan alat (`.claude/`, `.enola/`, `AGENTS.md`, `graphify-out/`, `local/ai/memory/`, `local/ai/handoff/`, dan sejenisnya) tidak dimasukkan ke PR.
 - Pengecualian: `.specify/memory/constitution.md` dibagi lewat repo karena menjadi acuan kontributor.
 
 ## Governance
@@ -204,4 +203,4 @@ Konstitusi ini mengungguli praktik lain untuk pekerjaan agen di repositori ini.
 - Perubahan arsitektur tanpa persetujuan maintainer adalah pelanggaran konstitusi.
 - Berkas ini dibagi lewat repo sebagai acuan kontributor. Amendemen masuk PR tersendiri yang hanya berisi perubahan konstitusi dan Sync Impact Report.
 
-**Version**: 1.5.1 | **Ratified**: 2026-12-15 | **Last Amended**: 2026-12-19
+**Version**: 1.5.2 | **Ratified**: 2026-12-15 | **Last Amended**: 2026-12-19

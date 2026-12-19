@@ -29,7 +29,7 @@ What's here:
 - `service/SyncForegroundService` — keeps polling/enforcement alive while the
   app is backgrounded; `service/BootReceiver` starts it again after a reboot.
 - `sync/DeviceOwnerTier` — the optional Device Owner mode
-  ([../docs/device-owner.md](../docs/device-owner.md)): suspends blocked and
+  ([../../docs/device-owner.md](../../docs/device-owner.md)): suspends blocked and
   over-limit apps with `DevicePolicyManager`, so they stay closed with
   Accessibility off, and locks uninstall, safe mode, factory reset, new users
   and the date and time.
@@ -49,6 +49,4 @@ Android. ABI yang tersedia: `arm64-v8a`, `armeabi-v7a`, `x86_64`.
 
 - Local storage (Room/SQLite) for historical activity logs.
 
-See [../research/airdroid-feature-map.md](../research/airdroid-feature-map.md)
-for the feature → Android API mapping this app follows, and
-[../SECURITY.md](../SECURITY.md) for the LAN trust model and known limits.
+See [../../SECURITY.md](../../SECURITY.md) for the LAN trust model and known limits.
