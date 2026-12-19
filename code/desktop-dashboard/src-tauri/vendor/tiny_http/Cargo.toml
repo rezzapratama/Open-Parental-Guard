@@ -50,11 +50,13 @@ version = "0.10"
 optional = true
 
 [dependencies.rustls]
-version = "0.21.12"
+version = "0.23"
+default-features = false
+features = ["std", "logging", "tls12", "ring"]
 optional = true
 
 [dependencies.rustls-pemfile]
-version = "0.2.1"
+version = "2.2"
 optional = true
 
 [dependencies.zeroize]
