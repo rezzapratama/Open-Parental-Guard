@@ -4,8 +4,8 @@ use std::fs;
 use std::io::Read;
 use std::net::UdpSocket;
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Mutex;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 pub const PAIRING_PORT: u16 = 48219;
@@ -753,14 +753,16 @@ mod tests {
                 s.start_remote_session(&device, &kind).unwrap()
             };
             let watcher = sync.clone();
-            std::thread::spawn(move || loop {
-                std::thread::sleep(std::time::Duration::from_secs(1));
-                if let Some(frame) = watcher.lock().unwrap().take_remote_frame(&request.id) {
-                    println!(
-                        "REMOTE FRAME ok={} mime={} bytes={}",
-                        frame.ok, frame.mime, frame.bytes
-                    );
-                    break;
+            std::thread::spawn(move || {
+                loop {
+                    std::thread::sleep(std::time::Duration::from_secs(1));
+                    if let Some(frame) = watcher.lock().unwrap().take_remote_frame(&request.id) {
+                        println!(
+                            "REMOTE FRAME ok={} mime={} bytes={}",
+                            frame.ok, frame.mime, frame.bytes
+                        );
+                        break;
+                    }
                 }
             });
         }

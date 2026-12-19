@@ -12,8 +12,8 @@
 use std::time::Duration;
 
 use opg_core::{
-    establish_session_id, generate_keypair, generate_pairing_code, pair_begin, pair_exchange,
-    pair_finish, session_nonce, PairedPeer, PairingError, PairingRole, Session,
+    PairedPeer, PairingError, PairingRole, Session, establish_session_id, generate_keypair,
+    generate_pairing_code, pair_begin, pair_exchange, pair_finish, session_nonce,
 };
 use opg_net::{mdns, tcp};
 use serde::Serialize;

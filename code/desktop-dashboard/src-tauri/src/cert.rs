@@ -46,12 +46,16 @@ mod tests {
         let (c, k) = (dir.join("sync-cert.pem"), dir.join("sync-key.pem"));
 
         let first = load_or_generate(&c, &k);
-        assert!(first
-            .certificate
-            .starts_with(b"-----BEGIN CERTIFICATE-----"));
-        assert!(std::str::from_utf8(&first.private_key)
-            .unwrap()
-            .contains("BEGIN PRIVATE KEY"));
+        assert!(
+            first
+                .certificate
+                .starts_with(b"-----BEGIN CERTIFICATE-----")
+        );
+        assert!(
+            std::str::from_utf8(&first.private_key)
+                .unwrap()
+                .contains("BEGIN PRIVATE KEY")
+        );
 
         // A restart loads the same cert, so the phone's pinned fingerprint still matches.
         let second = load_or_generate(&c, &k);

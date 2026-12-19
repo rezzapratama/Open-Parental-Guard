@@ -2882,10 +2882,11 @@ mod tests {
         assert_eq!(domains.iter().filter(|d| *d == "manual.example").count(), 1);
         assert!(domains.contains(&"ads.example".to_string()));
         s.set_filter_subscription_enabled(&sub.id, false).unwrap();
-        assert!(!s
-            .effective_domains()
-            .unwrap()
-            .contains(&"ads.example".to_string()));
+        assert!(
+            !s.effective_domains()
+                .unwrap()
+                .contains(&"ads.example".to_string())
+        );
         let _ = fs::remove_dir_all(&dir);
     }
 
@@ -2899,10 +2900,11 @@ mod tests {
             .apply_filter_import(path.to_str().unwrap(), "Pengecualian", "", false)
             .unwrap();
         assert!(sub.blocked.is_empty());
-        assert!(!s
-            .effective_domains()
-            .unwrap()
-            .contains(&"allow.example".to_string()));
+        assert!(
+            !s.effective_domains()
+                .unwrap()
+                .contains(&"allow.example".to_string())
+        );
         assert_eq!(s.rules_payload_size().unwrap(), before);
         let _ = fs::remove_dir_all(&dir);
     }
@@ -3193,12 +3195,16 @@ mod tests {
         assert!(s.start_remote_session("dev_1", "camera_front").is_err());
         s.set_remote_session_consent(true).unwrap();
         let request = s.start_remote_session("dev_1", "camera_front").unwrap();
-        assert!(try_rules_json(&s, "dev_1")
-            .unwrap()
-            .contains("remote_request"));
-        assert!(!try_rules_json(&s, "dev_2")
-            .unwrap()
-            .contains("remote_request"));
+        assert!(
+            try_rules_json(&s, "dev_1")
+                .unwrap()
+                .contains("remote_request")
+        );
+        assert!(
+            !try_rules_json(&s, "dev_2")
+                .unwrap()
+                .contains("remote_request")
+        );
         let frame = opg_core::events::remote::RemoteFrame::new(
             &request.id,
             "camera_front",
@@ -3211,9 +3217,11 @@ mod tests {
         assert!(s.take_remote_frame(&request.id).is_some());
         assert!(s.take_remote_frame(&request.id).is_none());
         s.set_remote_session_consent(false).unwrap();
-        assert!(!try_rules_json(&s, "dev_1")
-            .unwrap()
-            .contains("remote_request"));
+        assert!(
+            !try_rules_json(&s, "dev_1")
+                .unwrap()
+                .contains("remote_request")
+        );
         let _ = fs::remove_dir_all(&dir);
     }
 
@@ -3256,29 +3264,36 @@ mod tests {
             "sms:1",
         )
         .unwrap();
-        assert!(try_rules_json(&s, "dev_1")
-            .unwrap()
-            .contains("content_request"));
-        assert!(!try_rules_json(&s, "dev_2")
-            .unwrap()
-            .contains("content_request"));
+        assert!(
+            try_rules_json(&s, "dev_1")
+                .unwrap()
+                .contains("content_request")
+        );
+        assert!(
+            !try_rules_json(&s, "dev_2")
+                .unwrap()
+                .contains("content_request")
+        );
         s.set_message_content_consent(false).unwrap();
-        assert!(!try_rules_json(&s, "dev_1")
-            .unwrap()
-            .contains("content_request"));
+        assert!(
+            !try_rules_json(&s, "dev_1")
+                .unwrap()
+                .contains("content_request")
+        );
         let _ = fs::remove_dir_all(&dir);
     }
 
     #[test]
     fn content_result_needs_the_matching_request_and_is_read_once() {
         let (mut s, dir) = fresh_state("content-gate");
-        assert!(s
-            .request_content(
+        assert!(
+            s.request_content(
                 "dev_1",
                 opg_core::events::content::ContentKind::Sms,
                 "sms:1",
             )
-            .is_err());
+            .is_err()
+        );
         s.set_message_content_consent(true).unwrap();
         let request = s
             .request_content(
@@ -3819,7 +3834,7 @@ mod tests {
             ]
         );
         assert_eq!(c.contacts, vec![mom]); // an empty list (not granted) keeps them
-                                           // Persisted, and gone once the device is unpaired.
+        // Persisted, and gone once the device is unpaired.
         assert_eq!(load_or_init(&dir).comms, s.comms);
         s.forget_device_logs("t");
         assert!(load_or_init(&dir).comms.is_empty());
@@ -4009,9 +4024,10 @@ mod tests {
         let (mut s, dir) = fresh_state("limit-bounds");
         s.set_time_limits(HashMap::from([("com.x".to_string(), 1440)]))
             .unwrap();
-        assert!(s
-            .set_time_limits(HashMap::from([("com.x".to_string(), 1441)]))
-            .is_err());
+        assert!(
+            s.set_time_limits(HashMap::from([("com.x".to_string(), 1441)]))
+                .is_err()
+        );
         assert_eq!(load_or_init(&dir).time_limits["com.x"], 1440); // the refused one never saved
         let _ = fs::remove_dir_all(&dir);
     }
@@ -4020,9 +4036,10 @@ mod tests {
     fn a_change_that_cannot_be_saved_never_reaches_the_phone() {
         let (mut s, dir) = fresh_state("unsaved-changes");
         s.store.storage = None; // a store that cannot write, like a full or dead disk
-        assert!(s
-            .set_time_limits(HashMap::from([("com.x".to_string(), 30)]))
-            .is_err());
+        assert!(
+            s.set_time_limits(HashMap::from([("com.x".to_string(), 30)]))
+                .is_err()
+        );
         assert!(s.set_blocked_packages(vec!["com.y".into()]).is_err());
         assert!(s.set_capability("comms", true).is_err());
         let rules = rules_json(&s);
