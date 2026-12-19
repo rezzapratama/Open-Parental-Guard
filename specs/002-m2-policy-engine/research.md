@@ -1,3 +1,5 @@
+> Catatan historis: path di dokumen ini adalah keadaan sebelum pemindahan. Peta lama → baru: specs/PATH-HISTORY.md.
+
 # Research: Mesin Kebijakan M2 dan Penegakan Android
 
 Semua keputusan teknis di bawah menyelesaikan pertanyaan desain untuk spec 002. Tidak ada `NEEDS CLARIFICATION` yang tersisa.

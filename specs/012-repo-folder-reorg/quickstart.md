@@ -1,3 +1,5 @@
+> Catatan historis: path non-merek adalah keadaan sebelum pemindahan. Referensi merek sudah dipetakan ke lokasi baru. Peta lama → baru: specs/PATH-HISTORY.md.
+
 # Quickstart: Validasi Repositori Rapi dan Modular (012)
 
 **Tanggal**: 2026-12-18

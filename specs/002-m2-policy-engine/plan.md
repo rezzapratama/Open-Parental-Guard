@@ -1,3 +1,5 @@
+> Catatan historis: path di dokumen ini adalah keadaan sebelum pemindahan. Peta lama → baru: specs/PATH-HISTORY.md.
+
 # Implementation Plan: Mesin Kebijakan M2 dan Penegakan Android
 
 **Branch**: `002-m2-policy-engine` | **Date**: 2026-12-15 | **Spec**: [spec.md](./spec.md)

@@ -2,6 +2,8 @@
 description: "Task list untuk Mesin Kebijakan M2 dan Penegakan Android"
 ---
 
+> Catatan historis: path di dokumen ini adalah keadaan sebelum pemindahan. Peta lama → baru: specs/PATH-HISTORY.md.
+
 # Tasks: Mesin Kebijakan M2 dan Penegakan Android
 
 **Input**: Design documents from `/specs/002-m2-policy-engine/`

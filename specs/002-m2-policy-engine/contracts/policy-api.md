@@ -1,3 +1,5 @@
+> Catatan historis: path di dokumen ini adalah keadaan sebelum pemindahan. Peta lama → baru: specs/PATH-HISTORY.md.
+
 # Contract: API Mesin Kebijakan `opg-core::policy`
 
 Modul: `opg-core::policy`. Permukaan Rust dan UniFFI memakai nama dan bentuk yang sama. Android memanggil lewat binding UniFFI. Desktop memanggil crate langsung.

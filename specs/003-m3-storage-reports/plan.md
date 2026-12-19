@@ -1,3 +1,5 @@
+> Catatan historis: path di dokumen ini adalah keadaan sebelum pemindahan. Peta lama → baru: specs/PATH-HISTORY.md.
+
 # Implementation Plan: Penyimpanan Lokal Terenkripsi dan Laporan (M3)
 
 **Branch**: `003-m3-storage-reports` | **Date**: 2026-12-15 | **Spec**: [spec.md](spec.md)

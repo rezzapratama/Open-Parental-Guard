@@ -1,3 +1,5 @@
+> Catatan historis: path di dokumen ini adalah keadaan sebelum pemindahan. Peta lama → baru: specs/PATH-HISTORY.md.
+
 # Implementation Plan: Lokasi, Geofence, dan SOS
 
 **Branch**: `004-location-geofence-sos` | **Date**: 2026-12-16 | **Spec**: [spec.md](./spec.md)

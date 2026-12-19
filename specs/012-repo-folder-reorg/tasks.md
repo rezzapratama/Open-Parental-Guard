@@ -1,3 +1,5 @@
+> Catatan historis: path non-merek adalah keadaan sebelum pemindahan. Referensi merek sudah dipetakan ke lokasi baru. Peta lama → baru: specs/PATH-HISTORY.md.
+
 # Tasks: Repositori Rapi dan Modular (012)
 
 **Input**: Design documents from `specs/012-repo-folder-reorg/`

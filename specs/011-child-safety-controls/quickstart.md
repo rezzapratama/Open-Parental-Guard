@@ -1,3 +1,5 @@
+> Catatan historis: path di dokumen ini adalah keadaan sebelum pemindahan. Peta lama → baru: specs/PATH-HISTORY.md.
+
 # Quickstart: Kontrol Keamanan Anak
 
 Panduan validasi end-to-end. Detail antarmuka ada di [contracts/](./contracts/) dan [data-model.md](./data-model.md).

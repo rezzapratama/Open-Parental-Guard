@@ -1,3 +1,5 @@
+> Catatan historis: path di dokumen ini adalah keadaan sebelum pemindahan. Peta lama → baru: specs/PATH-HISTORY.md.
+
 # Implementation Plan: Metadata Notifikasi, Panggilan, dan SMS
 
 **Branch**: `006-notification-metadata` | **Date**: 2026-12-16 | **Spec**: [spec.md](./spec.md)

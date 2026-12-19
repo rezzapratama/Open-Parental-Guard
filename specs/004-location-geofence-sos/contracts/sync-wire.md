@@ -1,3 +1,5 @@
+> Catatan historis: path di dokumen ini adalah keadaan sebelum pemindahan. Peta lama → baru: specs/PATH-HISTORY.md.
+
 # Contract: Sinkronisasi Wire M5
 
 Dokumen ini memperluas kontrak HTTP yang sudah ada di `desktop-dashboard/src-tauri/src/sync.rs`

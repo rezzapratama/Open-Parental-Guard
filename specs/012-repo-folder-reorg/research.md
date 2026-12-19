@@ -1,3 +1,5 @@
+> Catatan historis: path non-merek adalah keadaan sebelum pemindahan. Referensi merek sudah dipetakan ke lokasi baru. Peta lama → baru: specs/PATH-HISTORY.md.
+
 # Research: Repositori Rapi dan Modular (012)
 
 **Status**: selesai. Seluruh keputusan final.
