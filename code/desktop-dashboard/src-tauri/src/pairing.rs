@@ -598,6 +598,71 @@ mod tests {
         (server, addr)
     }
 
+    #[test]
+    fn the_https_server_completes_a_tls_handshake() {
+        use std::io::{Read, Write};
+
+        let rcgen::CertifiedKey { cert, signing_key } =
+            rcgen::generate_simple_self_signed(vec!["localhost".to_string()]).unwrap();
+        let certificate = cert.pem().into_bytes();
+        let private_key = signing_key.serialize_pem().into_bytes();
+
+        let server = tiny_http::Server::https(
+            "127.0.0.1:0",
+            tiny_http::SslConfig {
+                certificate,
+                private_key,
+            },
+        )
+        .unwrap();
+        let addr = server.server_addr().to_ip().unwrap();
+        let handle = std::thread::spawn(move || {
+            let request = server.recv().unwrap();
+            request
+                .respond(tiny_http::Response::from_string("ok"))
+                .unwrap();
+        });
+
+        let mut roots = rustls::RootCertStore::empty();
+        roots.add(cert.der().clone()).unwrap();
+        // ring avoids aws-lc-sys's C/cmake build; revisit when post-quantum matters.
+        #[allow(deprecated)]
+        let provider = rustls::crypto::ring::default_provider();
+        let config = rustls::ClientConfig::builder_with_provider(std::sync::Arc::new(provider))
+            .with_safe_default_protocol_versions()
+            .unwrap()
+            .with_root_certificates(roots)
+            .with_no_client_auth();
+        let name = rustls::pki_types::ServerName::try_from("localhost").unwrap();
+        let connection = rustls::ClientConnection::new(std::sync::Arc::new(config), name).unwrap();
+        let socket = std::net::TcpStream::connect(addr).unwrap();
+        socket
+            .set_read_timeout(Some(std::time::Duration::from_secs(5)))
+            .unwrap();
+        let mut tls = rustls::StreamOwned::new(connection, socket);
+        tls.write_all(b"GET / HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n")
+            .unwrap();
+
+        let mut reply = String::new();
+        let mut buf = [0u8; 512];
+        loop {
+            match tls.read(&mut buf) {
+                Ok(0) => break,
+                Ok(n) => {
+                    reply.push_str(&String::from_utf8_lossy(&buf[..n]));
+                    if reply.contains("ok") {
+                        break;
+                    }
+                }
+                // tiny_http closes without a TLS close_notify after the reply.
+                Err(e) if e.kind() == std::io::ErrorKind::UnexpectedEof => break,
+                Err(e) => panic!("TLS read failed: {e}"),
+            }
+        }
+        assert!(reply.contains("ok"), "unexpected reply: {reply}");
+        handle.join().unwrap();
+    }
+
     /// The whole reply the server gives to [request] (sent, then the client stops writing).
     fn reply_to(name: &str, request: &[u8]) -> String {
         use std::io::Write;
