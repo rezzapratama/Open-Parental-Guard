@@ -39,6 +39,8 @@ tiny_http = { path = "vendor/tiny_http" }
 [dev-dependencies]
 # The mock runtime, to test the passphrase check on real IPC calls.
 tauri = { version = "2", features = ["test"] }
+# The TLS client half of the HTTPS pairing-server handshake test.
+rustls = { version = "0.23", default-features = false, features = ["std", "ring"] }
 
 # Hashing the dashboard passphrase is unbearably slow unoptimised, even in `tauri dev` and tests.
 [profile.dev.package.argon2]
