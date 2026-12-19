@@ -1,3 +1,5 @@
+> Catatan historis: path dan peta di dokumen ini adalah keadaan sebelum pemindahan. Peta lama → baru: specs/PATH-HISTORY.md.
+
 # Data Model: Repositori Rapi dan Modular (012)
 
 **Status**: selesai untuk perencanaan
@@ -82,44 +84,44 @@ Jumlah: 44 berkas. 38 berkas identik. 6 berkas berubah hanya pada komentar pemak
 
 | #  | Path asal | Path tujuan | Kemiripan | Baris peta `spec.md` |
 |----|-----------|-------------|-----------|----------------------|
-| 1 | `docs/branding/pagari-saja/color/app-icon-taman.svg` | `assets/brand/pagari-saja/color/app-icon-taman.svg` | 100 | baris 103 |
-| 2 | `docs/branding/pagari-saja/color/maskable-taman.svg` | `assets/brand/pagari-saja/color/maskable-taman.svg` | 100 | baris 103 |
-| 3 | `docs/branding/pagari-saja/color/pagari-saja-symbol-taman.svg` | `assets/brand/pagari-saja/color/pagari-saja-symbol-taman.svg` | 100 | baris 103 |
-| 4 | `docs/branding/pagari-saja/lockups/kombinasi/pagari-saja-lockup-kombinasi-1280.png` | `assets/brand/pagari-saja/lockups/kombinasi/pagari-saja-lockup-kombinasi-1280.png` | 100 | baris 104 |
-| 5 | `docs/branding/pagari-saja/lockups/kombinasi/pagari-saja-lockup-kombinasi-1920.png` | `assets/brand/pagari-saja/lockups/kombinasi/pagari-saja-lockup-kombinasi-1920.png` | 100 | baris 104 |
-| 6 | `docs/branding/pagari-saja/lockups/kombinasi/pagari-saja-lockup-kombinasi-640.png` | `assets/brand/pagari-saja/lockups/kombinasi/pagari-saja-lockup-kombinasi-640.png` | 100 | baris 104 |
-| 7 | `docs/branding/pagari-saja/lockups/kombinasi/pagari-saja-lockup-kombinasi-mono.svg` | `assets/brand/pagari-saja/lockups/kombinasi/pagari-saja-lockup-kombinasi-mono.svg` | 100 | baris 104 |
-| 8 | `docs/branding/pagari-saja/lockups/kombinasi/pagari-saja-lockup-kombinasi-reversed.svg` | `assets/brand/pagari-saja/lockups/kombinasi/pagari-saja-lockup-kombinasi-reversed.svg` | 100 | baris 104 |
-| 9 | `docs/branding/pagari-saja/lockups/kombinasi/pagari-saja-lockup-kombinasi.svg` | `assets/brand/pagari-saja/lockups/kombinasi/pagari-saja-lockup-kombinasi.svg` | 100 | baris 104 |
-| 10 | `docs/branding/pagari-saja/lockups/pagari-saja-lockup-riang.svg` | `assets/brand/pagari-saja/lockups/pagari-saja-lockup-riang.svg` | 100 | baris 104 |
-| 11 | `docs/branding/pagari-saja/lockups/preview-riang.png` | `assets/brand/pagari-saja/lockups/preview-riang.png` | 100 | baris 104 |
-| 12 | `docs/branding/pagari-saja/pagari-saja-symbol-reversed.svg` | `assets/brand/pagari-saja/pagari-saja-symbol-reversed.svg` | 100 | baris 102 |
-| 13 | `docs/branding/pagari-saja/pagari-saja-symbol-small.svg` | `assets/brand/pagari-saja/pagari-saja-symbol-small.svg` | 100 | baris 102 |
-| 14 | `docs/branding/pagari-saja/pagari-saja-symbol.svg` | `assets/brand/pagari-saja/pagari-saja-symbol.svg` | 100 | baris 102 |
-| 15 | `docs/branding/pagari-saja/web/apple-touch-icon.png` | `assets/brand/pagari-saja/web/apple-touch-icon.png` | 100 | baris 105 |
-| 16 | `docs/branding/pagari-saja/web/favicon-16.png` | `assets/brand/pagari-saja/web/favicon-16.png` | 100 | baris 105 |
-| 17 | `docs/branding/pagari-saja/web/favicon-32.png` | `assets/brand/pagari-saja/web/favicon-32.png` | 100 | baris 105 |
-| 18 | `docs/branding/pagari-saja/web/favicon-48.png` | `assets/brand/pagari-saja/web/favicon-48.png` | 100 | baris 105 |
-| 19 | `docs/branding/pagari-saja/web/favicon.ico` | `assets/brand/pagari-saja/web/favicon.ico` | 100 | baris 105 |
-| 20 | `docs/branding/pagari-saja/web/favicon.svg` | `assets/brand/pagari-saja/web/favicon.svg` | 100 | baris 105 |
-| 21 | `docs/branding/pagari-saja/web/head-seo-snippet.html` | `assets/brand/pagari-saja/web/head-seo-snippet.html` | 100 | baris 105 |
-| 22 | `docs/branding/pagari-saja/web/head-snippet-relative.html` | `assets/brand/pagari-saja/web/head-snippet-relative.html` | 100 | baris 105 |
-| 23 | `docs/branding/pagari-saja/web/icon-192.png` | `assets/brand/pagari-saja/web/icon-192.png` | 100 | baris 105 |
-| 24 | `docs/branding/pagari-saja/web/icon-512.png` | `assets/brand/pagari-saja/web/icon-512.png` | 100 | baris 105 |
-| 25 | `docs/branding/pagari-saja/web/maskable-512.png` | `assets/brand/pagari-saja/web/maskable-512.png` | 100 | baris 105 |
-| 26 | `docs/branding/pagari-saja/web/og-kombinasi.png` | `assets/brand/pagari-saja/web/og-kombinasi.png` | 100 | baris 105 |
-| 27 | `docs/branding/pagari-saja/web/og-kombinasi.svg` | `assets/brand/pagari-saja/web/og-kombinasi.svg` | 100 | baris 105 |
-| 28 | `docs/branding/pagari-saja/web/og-taman.png` | `assets/brand/pagari-saja/web/og-taman.png` | 100 | baris 105 |
-| 29 | `docs/branding/pagari-saja/web/og-taman.svg` | `assets/brand/pagari-saja/web/og-taman.svg` | 100 | baris 105 |
-| 30 | `docs/branding/pagari-saja/web/organization.jsonld.example` | `assets/brand/pagari-saja/web/organization.jsonld.example` | 100 | baris 105 |
-| 31 | `docs/branding/pagari-saja/web/pagari-saja-app-icon.svg` | `assets/brand/pagari-saja/web/pagari-saja-app-icon.svg` | 100 | baris 105 |
-| 32 | `docs/branding/pagari-saja/web/pagari-saja-black.svg` | `assets/brand/pagari-saja/web/pagari-saja-black.svg` | 100 | baris 105 |
-| 33 | `docs/branding/pagari-saja/web/pagari-saja-mono-1f6b45.svg` | `assets/brand/pagari-saja/web/pagari-saja-mono-1f6b45.svg` | 100 | baris 105 |
-| 34 | `docs/branding/pagari-saja/web/pagari-saja-square.svg` | `assets/brand/pagari-saja/web/pagari-saja-square.svg` | 100 | baris 105 |
-| 35 | `docs/branding/pagari-saja/web/pagari-saja-white.svg` | `assets/brand/pagari-saja/web/pagari-saja-white.svg` | 100 | baris 105 |
-| 36 | `docs/branding/pagari-saja/web/site.webmanifest` | `assets/brand/pagari-saja/web/site.webmanifest` | 100 | baris 105 |
-| 37 | `docs/branding/pagari-saja/lockups/kontras-wcag.md` | `docs/brand/pagari-saja/kontras-wcag.md` | 100 | baris 101 |
-| 38 | `docs/branding/pagari-saja/panduan-merek.md` | `docs/brand/pagari-saja/panduan-merek.md` | 054 | baris 100 |
+| 1 | `assets/brand/pagari-saja/color/app-icon-taman.svg` | `assets/brand/pagari-saja/color/app-icon-taman.svg` | 100 | baris 103 |
+| 2 | `assets/brand/pagari-saja/color/maskable-taman.svg` | `assets/brand/pagari-saja/color/maskable-taman.svg` | 100 | baris 103 |
+| 3 | `assets/brand/pagari-saja/color/pagari-saja-symbol-taman.svg` | `assets/brand/pagari-saja/color/pagari-saja-symbol-taman.svg` | 100 | baris 103 |
+| 4 | `assets/brand/pagari-saja/lockups/kombinasi/pagari-saja-lockup-kombinasi-1280.png` | `assets/brand/pagari-saja/lockups/kombinasi/pagari-saja-lockup-kombinasi-1280.png` | 100 | baris 104 |
+| 5 | `assets/brand/pagari-saja/lockups/kombinasi/pagari-saja-lockup-kombinasi-1920.png` | `assets/brand/pagari-saja/lockups/kombinasi/pagari-saja-lockup-kombinasi-1920.png` | 100 | baris 104 |
+| 6 | `assets/brand/pagari-saja/lockups/kombinasi/pagari-saja-lockup-kombinasi-640.png` | `assets/brand/pagari-saja/lockups/kombinasi/pagari-saja-lockup-kombinasi-640.png` | 100 | baris 104 |
+| 7 | `assets/brand/pagari-saja/lockups/kombinasi/pagari-saja-lockup-kombinasi-mono.svg` | `assets/brand/pagari-saja/lockups/kombinasi/pagari-saja-lockup-kombinasi-mono.svg` | 100 | baris 104 |
+| 8 | `assets/brand/pagari-saja/lockups/kombinasi/pagari-saja-lockup-kombinasi-reversed.svg` | `assets/brand/pagari-saja/lockups/kombinasi/pagari-saja-lockup-kombinasi-reversed.svg` | 100 | baris 104 |
+| 9 | `assets/brand/pagari-saja/lockups/kombinasi/pagari-saja-lockup-kombinasi.svg` | `assets/brand/pagari-saja/lockups/kombinasi/pagari-saja-lockup-kombinasi.svg` | 100 | baris 104 |
+| 10 | `assets/brand/pagari-saja/lockups/pagari-saja-lockup-riang.svg` | `assets/brand/pagari-saja/lockups/pagari-saja-lockup-riang.svg` | 100 | baris 104 |
+| 11 | `assets/brand/pagari-saja/lockups/preview-riang.png` | `assets/brand/pagari-saja/lockups/preview-riang.png` | 100 | baris 104 |
+| 12 | `assets/brand/pagari-saja/pagari-saja-symbol-reversed.svg` | `assets/brand/pagari-saja/pagari-saja-symbol-reversed.svg` | 100 | baris 102 |
+| 13 | `assets/brand/pagari-saja/pagari-saja-symbol-small.svg` | `assets/brand/pagari-saja/pagari-saja-symbol-small.svg` | 100 | baris 102 |
+| 14 | `assets/brand/pagari-saja/pagari-saja-symbol.svg` | `assets/brand/pagari-saja/pagari-saja-symbol.svg` | 100 | baris 102 |
+| 15 | `assets/brand/pagari-saja/web/apple-touch-icon.png` | `assets/brand/pagari-saja/web/apple-touch-icon.png` | 100 | baris 105 |
+| 16 | `assets/brand/pagari-saja/web/favicon-16.png` | `assets/brand/pagari-saja/web/favicon-16.png` | 100 | baris 105 |
+| 17 | `assets/brand/pagari-saja/web/favicon-32.png` | `assets/brand/pagari-saja/web/favicon-32.png` | 100 | baris 105 |
+| 18 | `assets/brand/pagari-saja/web/favicon-48.png` | `assets/brand/pagari-saja/web/favicon-48.png` | 100 | baris 105 |
+| 19 | `assets/brand/pagari-saja/web/favicon.ico` | `assets/brand/pagari-saja/web/favicon.ico` | 100 | baris 105 |
+| 20 | `assets/brand/pagari-saja/web/favicon.svg` | `assets/brand/pagari-saja/web/favicon.svg` | 100 | baris 105 |
+| 21 | `assets/brand/pagari-saja/web/head-seo-snippet.html` | `assets/brand/pagari-saja/web/head-seo-snippet.html` | 100 | baris 105 |
+| 22 | `assets/brand/pagari-saja/web/head-snippet-relative.html` | `assets/brand/pagari-saja/web/head-snippet-relative.html` | 100 | baris 105 |
+| 23 | `assets/brand/pagari-saja/web/icon-192.png` | `assets/brand/pagari-saja/web/icon-192.png` | 100 | baris 105 |
+| 24 | `assets/brand/pagari-saja/web/icon-512.png` | `assets/brand/pagari-saja/web/icon-512.png` | 100 | baris 105 |
+| 25 | `assets/brand/pagari-saja/web/maskable-512.png` | `assets/brand/pagari-saja/web/maskable-512.png` | 100 | baris 105 |
+| 26 | `assets/brand/pagari-saja/web/og-kombinasi.png` | `assets/brand/pagari-saja/web/og-kombinasi.png` | 100 | baris 105 |
+| 27 | `assets/brand/pagari-saja/web/og-kombinasi.svg` | `assets/brand/pagari-saja/web/og-kombinasi.svg` | 100 | baris 105 |
+| 28 | `assets/brand/pagari-saja/web/og-taman.png` | `assets/brand/pagari-saja/web/og-taman.png` | 100 | baris 105 |
+| 29 | `assets/brand/pagari-saja/web/og-taman.svg` | `assets/brand/pagari-saja/web/og-taman.svg` | 100 | baris 105 |
+| 30 | `assets/brand/pagari-saja/web/organization.jsonld.example` | `assets/brand/pagari-saja/web/organization.jsonld.example` | 100 | baris 105 |
+| 31 | `assets/brand/pagari-saja/web/pagari-saja-app-icon.svg` | `assets/brand/pagari-saja/web/pagari-saja-app-icon.svg` | 100 | baris 105 |
+| 32 | `assets/brand/pagari-saja/web/pagari-saja-black.svg` | `assets/brand/pagari-saja/web/pagari-saja-black.svg` | 100 | baris 105 |
+| 33 | `assets/brand/pagari-saja/web/pagari-saja-mono-1f6b45.svg` | `assets/brand/pagari-saja/web/pagari-saja-mono-1f6b45.svg` | 100 | baris 105 |
+| 34 | `assets/brand/pagari-saja/web/pagari-saja-square.svg` | `assets/brand/pagari-saja/web/pagari-saja-square.svg` | 100 | baris 105 |
+| 35 | `assets/brand/pagari-saja/web/pagari-saja-white.svg` | `assets/brand/pagari-saja/web/pagari-saja-white.svg` | 100 | baris 105 |
+| 36 | `assets/brand/pagari-saja/web/site.webmanifest` | `assets/brand/pagari-saja/web/site.webmanifest` | 100 | baris 105 |
+| 37 | `docs/brand/pagari-saja/kontras-wcag.md` | `docs/brand/pagari-saja/kontras-wcag.md` | 100 | baris 101 |
+| 38 | `docs/brand/pagari-saja/panduan-merek.md` | `docs/brand/pagari-saja/panduan-merek.md` | 054 | baris 100 |
 | 39 | `ios-agent/build-core.sh` | `ios-agent/scripts/build-core.sh` | 091 | baris 110 |
 | 40 | `ios-agent/select-core.sh` | `ios-agent/scripts/select-core.sh` | 084 | baris 111 |
 | 41 | `scripts/svg_audit.py` | `scripts/brand/svg_audit.py` | 098 | baris 108 |

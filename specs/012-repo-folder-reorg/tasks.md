@@ -1,3 +1,5 @@
+> Catatan historis: path dan peta di dokumen ini adalah keadaan sebelum pemindahan. Peta lama → baru: specs/PATH-HISTORY.md.
+
 # Tasks: Repositori Rapi dan Modular (012)
 
 **Input**: Design documents from `specs/012-repo-folder-reorg/`

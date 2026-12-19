@@ -1,3 +1,5 @@
+> Catatan historis: path di dokumen ini adalah keadaan sebelum pemindahan. Peta lama → baru: specs/PATH-HISTORY.md.
+
 # Implementation Plan: Kontrol Keamanan Anak
 
 **Branch**: `011-child-safety-controls` | **Date**: 2026-12-18 | **Spec**: [spec.md](./spec.md)

@@ -2,6 +2,8 @@
 description: "Task list untuk Penyimpanan Lokal Terenkripsi dan Laporan (M3)"
 ---
 
+> Catatan historis: path di dokumen ini adalah keadaan sebelum pemindahan. Peta lama → baru: specs/PATH-HISTORY.md.
+
 # Tasks: Penyimpanan Lokal Terenkripsi dan Laporan (M3)
 
 **Input**: Design documents from `/specs/003-m3-storage-reports/`

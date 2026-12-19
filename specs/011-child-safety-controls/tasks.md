@@ -1,3 +1,5 @@
+> Catatan historis: path di dokumen ini adalah keadaan sebelum pemindahan. Peta lama → baru: specs/PATH-HISTORY.md.
+
 # Tasks: Kontrol Keamanan Anak (011)
 
 **Input**: Design documents from `specs/011-child-safety-controls/`

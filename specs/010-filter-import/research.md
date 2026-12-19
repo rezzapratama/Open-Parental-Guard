@@ -1,3 +1,5 @@
+> Catatan historis: path di dokumen ini adalah keadaan sebelum pemindahan. Peta lama → baru: specs/PATH-HISTORY.md.
+
 # Research: Impor Filter List
 
 Tanggal: 2026-12-16. Keputusan didasarkan pada kode di cabang ini dan sumber publik yang disebut.

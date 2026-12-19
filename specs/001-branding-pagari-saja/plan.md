@@ -1,3 +1,5 @@
+> Catatan historis: path di dokumen ini adalah keadaan sebelum pemindahan. Peta lama → baru: specs/PATH-HISTORY.md.
+
 # Implementation Plan: Branding Pagari Saja
 
 **Branch**: `001-branding-pagari-saja` | **Date**: 2026-12-15 | **Spec**: [spec.md](./spec.md)

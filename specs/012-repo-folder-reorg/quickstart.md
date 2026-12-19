@@ -1,3 +1,5 @@
+> Catatan historis: path dan peta di dokumen ini adalah keadaan sebelum pemindahan. Peta lama → baru: specs/PATH-HISTORY.md.
+
 # Quickstart: Validasi Repositori Rapi dan Modular (012)
 
 **Tanggal**: 2026-12-18

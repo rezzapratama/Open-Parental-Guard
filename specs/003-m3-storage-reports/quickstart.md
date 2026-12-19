@@ -1,3 +1,5 @@
+> Catatan historis: path di dokumen ini adalah keadaan sebelum pemindahan. Peta lama → baru: specs/PATH-HISTORY.md.
+
 # Quickstart: M3 penyimpanan terenkripsi dan laporan
 
 ## Prasyarat

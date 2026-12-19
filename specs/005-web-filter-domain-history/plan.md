@@ -1,3 +1,5 @@
+> Catatan historis: path di dokumen ini adalah keadaan sebelum pemindahan. Peta lama → baru: specs/PATH-HISTORY.md.
+
 # Implementation Plan: Filter Web dan Riwayat Domain
 
 **Branch**: `005-web-filter-domain-history` | **Date**: 2026-12-16 | **Spec**: [spec.md](./spec.md)

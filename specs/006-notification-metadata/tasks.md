@@ -1,3 +1,5 @@
+> Catatan historis: path di dokumen ini adalah keadaan sebelum pemindahan. Peta lama → baru: specs/PATH-HISTORY.md.
+
 # Tasks: Metadata Notifikasi, Panggilan, dan SMS
 
 ## Fase 1 - opg-core::events

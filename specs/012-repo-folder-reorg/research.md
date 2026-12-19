@@ -1,3 +1,5 @@
+> Catatan historis: path dan peta di dokumen ini adalah keadaan sebelum pemindahan. Peta lama → baru: specs/PATH-HISTORY.md.
+
 # Research: Repositori Rapi dan Modular (012)
 
 **Status**: selesai. Seluruh keputusan final.

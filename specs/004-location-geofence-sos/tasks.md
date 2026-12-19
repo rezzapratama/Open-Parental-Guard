@@ -1,3 +1,5 @@
+> Catatan historis: path di dokumen ini adalah keadaan sebelum pemindahan. Peta lama → baru: specs/PATH-HISTORY.md.
+
 # Tasks: Lokasi, Geofence, dan SOS
 
 **Input**: Design documents from `specs/004-location-geofence-sos/`

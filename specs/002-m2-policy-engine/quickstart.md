@@ -1,3 +1,5 @@
+> Catatan historis: path di dokumen ini adalah keadaan sebelum pemindahan. Peta lama → baru: specs/PATH-HISTORY.md.
+
 # Quickstart: Validasi Mesin Kebijakan M2
 
 Panduan ini membuktikan spec 002 bekerja ujung ke ujung. Rincian bentuk data ada di [data-model.md](./data-model.md). Rincian API ada di [contracts/policy-api.md](./contracts/policy-api.md) dan [contracts/wire-rules-status.md](./contracts/wire-rules-status.md).

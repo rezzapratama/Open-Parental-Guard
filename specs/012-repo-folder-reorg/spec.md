@@ -1,3 +1,5 @@
+> Catatan historis: path dan peta di dokumen ini adalah keadaan sebelum pemindahan. Peta lama → baru: specs/PATH-HISTORY.md.
+
 # Feature Specification: Repositori Rapi dan Modular
 
 **Feature Branch**: `012-repo-folder-reorg`
@@ -85,7 +87,7 @@ Maintainer meninjau isi repositori. Hanya kode sumber, tes, konfigurasi, dokumen
 
 Kondisi saat ini yang teridentifikasi:
 
-- `docs/branding/pagari-saja/` mencampur panduan merek, logo SVG/PNG, ikon web, potongan HTML, dan manifest web.
+- `assets/brand/pagari-saja/` dan `docs/brand/pagari-saja/` mencampur panduan merek, logo SVG/PNG, ikon web, potongan HTML, dan manifest web.
 - `scripts/` mencampur skrip diagnostik perangkat (`measure-battery.sh`, `measure-failover.sh`) dengan alat audit SVG (`svg_audit.py`, `svglib.py`).
 - `ios-agent/` mencampur proyek Swift `Pagari/` dengan skrip build di akar folder.
 - `docs/specs/` berisi draf lokal yang diabaikan git. `specs/` berisi spesifikasi fitur resmi.
@@ -97,12 +99,8 @@ Kondisi saat ini yang teridentifikasi:
 
 | Sumber | Tujuan | Alasan |
 |--------|--------|--------|
-| `docs/branding/pagari-saja/panduan-merek.md` | `docs/brand/pagari-saja/panduan-merek.md` | Panduan merek adalah dokumentasi |
-| `docs/branding/pagari-saja/lockups/kontras-wcag.md` | `docs/brand/pagari-saja/kontras-wcag.md` | Catatan aksesibilitas adalah dokumentasi |
-| `docs/branding/pagari-saja/*.svg` | `assets/brand/pagari-saja/` | Logo resmi adalah aset final |
-| `docs/branding/pagari-saja/color/*` | `assets/brand/pagari-saja/color/` | Ikon merek adalah aset final |
-| `docs/branding/pagari-saja/lockups/*` | `assets/brand/pagari-saja/lockups/` | Lockup adalah aset final |
-| `docs/branding/pagari-saja/web/*` | `assets/brand/pagari-saja/web/` | Ikon dan potongan web adalah aset final |
+| `docs/brand/pagari-saja/panduan-merek.md` | `docs/brand/pagari-saja/panduan-merek.md` | Panduan merek adalah dokumentasi |
+| `docs/brand/pagari-saja/kontras-wcag.md` | `docs/brand/pagari-saja/kontras-wcag.md` | Catatan aksesibilitas adalah dokumentasi |
 | `scripts/measure-battery.sh` | `scripts/diagnostics/measure-battery.sh` | Skrip diagnostik |
 | `scripts/measure-failover.sh` | `scripts/diagnostics/measure-failover.sh` | Skrip diagnostik |
 | `scripts/svg_audit.py` | `scripts/brand/svg_audit.py` | Alat audit aset merek |

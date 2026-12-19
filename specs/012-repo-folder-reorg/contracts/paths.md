@@ -1,3 +1,5 @@
+> Catatan historis: path dan peta di dokumen ini adalah keadaan sebelum pemindahan. Peta lama → baru: specs/PATH-HISTORY.md.
+
 # Kontrak Path: Repositori Rapi dan Modular (012)
 
 **Status**: selesai untuk perencanaan
@@ -59,7 +61,7 @@ Aturan isi setiap folder tercatat di `data-model.md` pada entitas FolderTanggung
 
 ## Perubahan kontrak
 
-- **Path yang dihentikan**: `docs/branding/pagari-saja/*`, `scripts/measure-*.sh`, `scripts/svg_audit.py`, `scripts/svglib.py`, `ios-agent/build-core.sh`, `ios-agent/select-core.sh`.
+- **Path yang dihentikan**: `scripts/measure-*.sh`, `scripts/svg_audit.py`, `scripts/svglib.py`, `ios-agent/build-core.sh`, `ios-agent/select-core.sh`.
 - **Migrasi**: Gunakan kolom "Path tujuan" di `data-model.md`.
 - **Rollback**: `git revert 32be033` mengembalikan seluruh path lama.
 - **Perubahan terkompatibel**: Tidak ada. Fitur ini hanya memindahkan path eksternal.

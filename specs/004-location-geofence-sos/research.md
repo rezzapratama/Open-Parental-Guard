@@ -1,3 +1,5 @@
+> Catatan historis: path di dokumen ini adalah keadaan sebelum pemindahan. Peta lama → baru: specs/PATH-HISTORY.md.
+
 # Research: Lokasi, Geofence, dan SOS
 
 Tanggal: 2026-12-16. Semua keputusan didasarkan pada kode yang ada di cabang ini.

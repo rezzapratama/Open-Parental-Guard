@@ -1,3 +1,5 @@
+> Catatan historis: path dan peta di dokumen ini adalah keadaan sebelum pemindahan. Peta lama → baru: specs/PATH-HISTORY.md.
+
 # Implementation Plan: Repositori Rapi dan Modular (012)
 
 **Branch**: `012-repo-folder-reorg` (ada, dibuat dari `main` pada `32be033`)
@@ -134,6 +136,6 @@ Tidak ada perubahan status. Desain tidak menambah permukaan publik.
 - Pelacakan sumber `opg-cli` sudah diputuskan (D-1). Tidak ada non-goal di sini.
 - Penulisan ulang riwayat `32be033`.
 - Job CI baru untuk pemeriksaan tata letak.
-- Pemindahan folder lokal yang diabaikan `.gitignore` (`branding/`, `memory/`, `handoff/`, `research/`, `docs/specs/`).
+- Pemindahan folder lokal yang diabaikan `.gitignore` (`memory/`, `handoff/`, `research/`, `docs/specs/`).
 - Perubahan pada `specs/011-child-safety-controls/` atau cabang `012-remote-onboarding`.
 - Penomoran ulang spec 012.

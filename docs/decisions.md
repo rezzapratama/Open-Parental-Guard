@@ -8,6 +8,11 @@ kerja sesi tetap lokal di `memory/`.
 
 ---
 
+## 2026-12-19 — Spec historis diberi anotasi path
+**Why:** 42 berkas spec memuat path lama setelah kode pindah ke `code/` dan konteks ke `local/`. Menulis ulang isi akan mengaburkan catatan keputusan.
+**Impact:** Setiap berkas berpath lama mendapat satu catatan ke `specs/PATH-HISTORY.md`. Referensi merek dipetakan ke `assets/brand/` atau `docs/brand/`. Peta 012 boleh berubah hanya pada referensi merek. Spec 013 mencatat aturannya.
+**Status:** active
+
 ## 2026-12-19 — Sumber kode dipindah ke `code/`
 **Why:** Modul sumber bercampur dengan dokumentasi, aset, dan state agen di akar repo. Satu wadah memberi batas yang jelas.
 **Impact:** Delapan folder dipindah dengan `git mv`. Path relatif antar crate tetap valid. `.gitignore`, CI, README, CONTRIBUTING, dan AGENTS.md diperbarui. Uji Rust dan desktop lulus. Uji Android menunggu runner ber-Java.
