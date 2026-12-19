@@ -8,6 +8,21 @@ kerja sesi tetap lokal di `memory/`.
 
 ---
 
+## 2026-12-19 — Sumber kode dipindah ke `code/`
+**Why:** Modul sumber bercampur dengan dokumentasi, aset, dan state agen di akar repo. Satu wadah memberi batas yang jelas.
+**Impact:** Delapan folder dipindah dengan `git mv`. Path relatif antar crate tetap valid. `.gitignore`, CI, README, CONTRIBUTING, dan AGENTS.md diperbarui. Uji Rust dan desktop lulus. Uji Android menunggu runner ber-Java.
+**Status:** active
+
+## 2026-12-19 — Konteks agen dipindah ke `local/`
+**Why:** Memory, handoff, research, dan draf adalah berkas lokal. Akar repo harus hanya berisi kode, catatan, dan konfigurasi kontributor.
+**Impact:** `memory/`, `handoff/`, `research/`, dan `docs/specs/` pindah ke `local/`. `/local/` masuk `.gitignore`. Folder tool tetap di root. Branding duplikat dihapus setelah verifikasi hash. `final/` pindah ke `assets/brand/pagari-saja/final/`.
+**Status:** active
+
+## 2026-12-19 — Peta peran dokumentasi
+**Why:** Audit docs-governance gagal karena tautan rusak dan peran dokumen belum terpetakan.
+**Impact:** `.governance/docs-map.json` memetakan constitution, agents, map, context, dan history ke berkas yang sudah ada. Dua tautan issue rusak diperbaiki. Tidak ada berkas peran kosong yang dibuat.
+**Status:** active
+
 ## 2026-12-19 — Konstitusi v1.5.1: konstitusi adalah berkas bersama
 **Why:** Baris 191 dan 202 menyatakan `.specify/` dan konstitusi tidak masuk PR. Kenyataannya `.specify/memory/constitution.md` tracked di git sejak keputusan 2026-12-18. Kontradiksi ini membingungkan kontributor baru.
 **Impact:** Alur Kerja Pengembangan dan Governance diklarifikasi. Konstitusi dibagi lewat repo. Sisa `.specify/` tetap lokal. Amendemen konstitusi masuk PR tersendiri. Versi naik PATCH 1.5.0 → 1.5.1.

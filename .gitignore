@@ -32,8 +32,6 @@ code/remote/tsnetshim/*.jar
 # Local documentation artifacts (brand guides in docs/brand; assets in assets/brand)
 docs/arsitektur.html
 docs/arsitektur.delivery.json
-docs/specs/
-/branding/
 
 # Agent & tool state (local only)
 .claude/
@@ -45,9 +43,7 @@ docs/specs/
 .remember/
 .enola/
 .impeccable/
-/memory/
-handoff/
-handoff*.md
+/local/
 graphify-out/
 AGENTS.md
 CLAUDE.md
@@ -59,9 +55,9 @@ node_modules/
 dist/
 out/
 *.log
+.ruff_cache/
 
-# Research artifacts (REA output stays local)
-research/
+# Mobile build artifacts
 *.apk
 *.aab
 *.ipa
