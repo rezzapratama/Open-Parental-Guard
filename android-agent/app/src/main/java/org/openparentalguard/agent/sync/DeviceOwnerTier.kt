@@ -87,8 +87,9 @@ object DeviceOwnerTier {
         val minute = (now.hour * 60 + now.minute).toUInt()
         val weekday = weekdayOf(now.dayOfWeek)
         val monotonic = SystemClock.elapsedRealtime().toULong()
+        val nowMs = System.currentTimeMillis().toULong()
         val overLimit = rules.timeLimits.keys.filter { pkg ->
-            !canCount || engine.decideApp(pkg, (used[pkg] ?: 0L).toULong(), minute, weekday, monotonic).let {
+            !canCount || engine.decideAppAt(pkg, (used[pkg] ?: 0L).toULong(), minute, weekday, monotonic, nowMs).let {
                 it.action == AppAction.CLOSE && it.reason == DecisionReason.TIME_LIMIT_EXCEEDED
             }
         }

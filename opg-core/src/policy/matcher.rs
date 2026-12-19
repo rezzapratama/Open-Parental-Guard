@@ -168,6 +168,17 @@ pub fn reject_call(number: Option<&str>, rules: &CallRules) -> CallDecision {
             reason: CallReason::Allowed,
         };
     }
+    // Daftar izin menang atas daftar blokir.
+    if rules
+        .allowed
+        .iter()
+        .any(|allowed| same_number(allowed, number))
+    {
+        return CallDecision {
+            reject: false,
+            reason: CallReason::Allowed,
+        };
+    }
     if rules
         .blocked
         .iter()
@@ -359,9 +370,17 @@ mod tests {
     }
 
     #[test]
-    fn block_wins_over_allow() {
+    fn allow_wins_over_block() {
         let r = rules(&["6505551234"], &["6505551234"], true);
-        assert!(reject_call(Some("6505551234"), &r).reject);
+        assert!(!reject_call(Some("6505551234"), &r).reject);
+    }
+
+    #[test]
+    fn allowed_numbers_win_in_any_format() {
+        let r = rules(&["6505551234"], &["+1 650 555 1234"], false);
+        let decision = reject_call(Some("6505551234"), &r);
+        assert!(!decision.reject);
+        assert_eq!(decision.reason, CallReason::Allowed);
     }
 
     #[test]
