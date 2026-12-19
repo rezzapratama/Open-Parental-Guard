@@ -10,7 +10,7 @@ kerja sesi tetap lokal di `memory/`.
 
 ## 2026-12-19 — Spec historis diberi anotasi path
 **Why:** 42 berkas spec memuat path lama setelah kode pindah ke `code/` dan konteks ke `local/`. Menulis ulang isi akan mengaburkan catatan keputusan.
-**Impact:** Setiap berkas berpath lama mendapat satu catatan ke `specs/PATH-HISTORY.md`. Referensi merek dipetakan ke `assets/brand/` atau `docs/brand/`. Peta 012 boleh berubah hanya pada referensi merek. Spec 013 mencatat aturannya.
+**Impact:** Setiap berkas berpath lama mendapat satu catatan ke `specs/PATH-HISTORY.md`. Referensi merek dipetakan ke `assets/brand/` atau `docs/brand/`. Peta 012 boleh berubah hanya pada referensi merek. Spec 013 mencatat aturannya. Keputusan "ganti semua" diterima: kolom asal dan tujuan di peta 012 boleh menjadi sama, dan struktur tabel dipertahankan.
 **Status:** active
 
 ## 2026-12-19 — Sumber kode dipindah ke `code/`

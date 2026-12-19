@@ -45,7 +45,7 @@ Berkas reguler:
 Berkas di `specs/012-repo-folder-reorg`:
 
 ```markdown
-> Catatan historis: path dan peta di dokumen ini adalah keadaan sebelum pemindahan. Peta lama → baru: specs/PATH-HISTORY.md.
+> Catatan historis: path non-merek adalah keadaan sebelum pemindahan. Referensi merek sudah dipetakan ke lokasi baru. Peta lama → baru: specs/PATH-HISTORY.md.
 ```
 
 Ketentuan:
