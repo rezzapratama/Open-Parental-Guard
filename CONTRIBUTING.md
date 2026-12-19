@@ -40,9 +40,9 @@ Pagari Saja punya batasan arsitektur yang ketat. PR yang melanggarnya akan ditol
 Sebelum push, jalankan dan pastikan bersih:
 
 ```bash
-cargo fmt   --manifest-path opg-core/Cargo.toml --all -- --check
-cargo clippy --manifest-path opg-core/Cargo.toml --all-targets -- -D warnings
-cargo test  --manifest-path opg-core/Cargo.toml
+cargo fmt   --manifest-path code/opg-core/Cargo.toml --all -- --check
+cargo clippy --manifest-path code/opg-core/Cargo.toml --all-targets -- -D warnings
+cargo test  --manifest-path code/opg-core/Cargo.toml
 ```
 
 (Ulangi untuk `opg-net`.) CI menjalankan hal yang sama di setiap PR.

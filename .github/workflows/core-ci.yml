@@ -28,7 +28,7 @@ jobs:
         shell: bash
         run: |
           crates=""
-          for c in opg-core opg-net opg-cli; do
+          for c in code/opg-core code/opg-net code/opg-cli; do
             [ -f "$c/Cargo.toml" ] && crates="$crates $c"
           done
           crates="$(echo $crates | xargs)"

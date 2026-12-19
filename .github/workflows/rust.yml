@@ -3,11 +3,11 @@ name: Rust
 on:
   push:
     paths:
-      - "desktop-dashboard/**"
+      - "code/desktop-dashboard/**"
       - ".github/workflows/rust.yml"
   pull_request:
     paths:
-      - "desktop-dashboard/**"
+      - "code/desktop-dashboard/**"
       - ".github/workflows/rust.yml"
 
 permissions:
@@ -18,7 +18,7 @@ jobs:
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: desktop-dashboard/src-tauri
+        working-directory: code/desktop-dashboard/src-tauri
     steps:
       - uses: actions/checkout@v4
       - name: Install Tauri Linux dependencies
@@ -28,7 +28,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
         with:
-          workspaces: desktop-dashboard/src-tauri
+          workspaces: code/desktop-dashboard/src-tauri
       - run: cargo build --locked
       - run: cargo clippy --all-targets -- -D warnings
       - run: cargo test

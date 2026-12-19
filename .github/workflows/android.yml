@@ -3,11 +3,11 @@ name: Android
 on:
   push:
     paths:
-      - "android-agent/**"
+      - "code/android-agent/**"
       - ".github/workflows/android.yml"
   pull_request:
     paths:
-      - "android-agent/**"
+      - "code/android-agent/**"
       - ".github/workflows/android.yml"
 
 permissions:
@@ -18,7 +18,7 @@ jobs:
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: android-agent
+        working-directory: code/android-agent
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4

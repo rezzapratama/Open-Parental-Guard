@@ -41,4 +41,4 @@ Selama belum dibereskan, PR dokumen (termasuk PR #3) akan `blocked` pada `build`
 
 ## Catatan lisensi crate
 
-Manifest Rust (`opg-core/Cargo.toml`, `opg-net/Cargo.toml`) masih `license = "MIT"`. Selaraskan ke `license = "MPL-2.0"` di branch core berikutnya (area tim core, bukan infra).
+Manifest Rust (`code/opg-core/Cargo.toml`, `code/opg-net/Cargo.toml`) masih `license = "MIT"`. Selaraskan ke `license = "MPL-2.0"` di branch core berikutnya (area tim core, bukan infra).
