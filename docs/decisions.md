@@ -8,6 +8,11 @@ kerja sesi tetap lokal di `memory/`.
 
 ---
 
+## 2026-12-19 — Nomor di daftar izin menang atas daftar blokir
+**Why:** Quickstart spec 011 mendefinisikan daftar izin sebagai pengecualian eksplisit orang tua. Nomor darurat tetap diperiksa lebih dulu. Perilaku lama (blokir menang) membuat pengecualian tidak berguna.
+**Impact:** `opg-core/src/policy/matcher.rs` memeriksa daftar izin sebelum daftar blokir. Uji `allow_wins_over_block` dan `allowed_numbers_win_in_any_format` mengunci urutan ini. Diverifikasi live di emulator: nomor `5551234` di kedua daftar berdering (`reason=ALLOWED`). Tool `allow` tetap tidak menembus paket yang diblokir.
+**Status:** active
+
 ## 2026-12-18 — Spec 012: `opg-cli` tetap di luar repositori
 **Why:** Folder sumber `opg-cli/` diabaikan `.gitignore` sejak commit `cf24f05` dan tidak pernah terlacak. README memuat tiga perintah `cargo run --manifest-path opg-cli/Cargo.toml` yang gagal di klon baru. Maintainer memilih tidak menerbitkan sumber CLI.
 **Impact:** Bagian "CLI" dan baris status CLI dihapus dari `README.md`. Aturan `opg-cli/` di `.gitignore` dipertahankan sebagai keputusan yang disengaja. Konstitusi XII tetap menyebut `opg-cli` sebagai lokasi CLI diagnostik; crate itu hanya ada di lokal maintainer. Melacak sumber CLI memerlukan keputusan baru.
