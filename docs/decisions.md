@@ -8,6 +8,11 @@ kerja sesi tetap lokal di `memory/`.
 
 ---
 
+## 2026-12-19 — Konstitusi v1.5.1: konstitusi adalah berkas bersama
+**Why:** Baris 191 dan 202 menyatakan `.specify/` dan konstitusi tidak masuk PR. Kenyataannya `.specify/memory/constitution.md` tracked di git sejak keputusan 2026-12-18. Kontradiksi ini membingungkan kontributor baru.
+**Impact:** Alur Kerja Pengembangan dan Governance diklarifikasi. Konstitusi dibagi lewat repo. Sisa `.specify/` tetap lokal. Amendemen konstitusi masuk PR tersendiri. Versi naik PATCH 1.5.0 → 1.5.1.
+**Status:** active
+
 ## 2026-12-19 — Nomor di daftar izin menang atas daftar blokir
 **Why:** Quickstart spec 011 mendefinisikan daftar izin sebagai pengecualian eksplisit orang tua. Nomor darurat tetap diperiksa lebih dulu. Perilaku lama (blokir menang) membuat pengecualian tidak berguna.
 **Impact:** `opg-core/src/policy/matcher.rs` memeriksa daftar izin sebelum daftar blokir. Uji `allow_wins_over_block` dan `allowed_numbers_win_in_any_format` mengunci urutan ini. Diverifikasi live di emulator: nomor `5551234` di kedua daftar berdering (`reason=ALLOWED`). Tool `allow` tetap tidak menembus paket yang diblokir.

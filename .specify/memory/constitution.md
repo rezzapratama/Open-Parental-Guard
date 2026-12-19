@@ -1,11 +1,13 @@
 <!--
 Sync Impact Report
-Version change: 1.4.0 → 1.5.0
+Version change: 1.5.0 → 1.5.1
 Modified principles: tidak ada
-Added principles:
-- XIII. Kebersihan Repositori
+Added principles: tidak ada
 Added sections: tidak ada
 Removed sections: tidak ada
+Modified sections:
+- Alur Kerja Pengembangan: pengecualian konstitusi dari daftar berkas lokal
+- Governance: konstitusi adalah berkas bersama, amendemen lewat PR
 Follow-up TODOs: tidak ada
 -->
 
@@ -188,7 +190,8 @@ Rationale: repositori publik yang bersih menjaga keamanan, auditabilitas, dan ke
 - Setiap rencana fitur wajib memeriksa kepatuhan pada konstitusi ini di bagian Constitution Check.
 - Pelanggaran prinsip harus dicatat di Complexity Tracking beserta alasan dan alternatif yang ditolak.
 - Spesifikasi dan rencana disimpan di `specs/<nomor>-<fitur>/`.
-- Berkas lokal agen dan alat (`.claude/`, `.enola/`, `.specify/`, `AGENTS.md`, `graphify-out/`, `memory/`, dan sejenisnya) tidak dimasukkan ke PR.
+- Berkas lokal agen dan alat (`.claude/`, `.enola/`, `AGENTS.md`, `graphify-out/`, `memory/`, `handoff/`, dan sejenisnya) tidak dimasukkan ke PR.
+- Pengecualian: `.specify/memory/constitution.md` dibagi lewat repo karena menjadi acuan kontributor.
 
 ## Governance
 
@@ -199,6 +202,6 @@ Konstitusi ini mengungguli praktik lain untuk pekerjaan agen di repositori ini.
 - Tanggal memakai format ISO `YYYY-MM-DD`.
 - Setiap PR harus memeriksa kepatuhan. Ketidakpatuhan harus dijelaskan dan disetujui sebelum merge.
 - Perubahan arsitektur tanpa persetujuan maintainer adalah pelanggaran konstitusi.
-- Berkas ini bersifat lokal untuk alat agen. Berkas ini tidak masuk PR.
+- Berkas ini dibagi lewat repo sebagai acuan kontributor. Amendemen masuk PR tersendiri yang hanya berisi perubahan konstitusi dan Sync Impact Report.
 
-**Version**: 1.5.0 | **Ratified**: 2026-12-15 | **Last Amended**: 2026-12-18
+**Version**: 1.5.1 | **Ratified**: 2026-12-15 | **Last Amended**: 2026-12-19
