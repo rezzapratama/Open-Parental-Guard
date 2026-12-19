@@ -8,6 +8,11 @@ kerja sesi tetap lokal di `memory/`.
 
 ---
 
+## 2026-12-19 — Konvensi domain model
+**Why:** Skill `domain-modeling` terpasang tetapi belum punya aturan tata letak. Artefak bawaan skill (`GLOSSARY.md` di akar, `docs/adr/`) akan menambah sumber istilah dan keputusan kedua.
+**Impact:** Glosarium tinggal di `docs/GLOSSARY.md`. Keputusan tetap di `docs/decisions.md`, bukan `docs/adr/`. Skill dipakai saat istilah berubah, glosarium disunting, atau keputusan dicatat. Tanpa amendemen konstitusi.
+**Status:** active
+
 ## 2026-12-19 — Spec historis diberi anotasi path
 **Why:** 42 berkas spec memuat path lama setelah kode pindah ke `code/` dan konteks ke `local/`. Menulis ulang isi akan mengaburkan catatan keputusan.
 **Impact:** Setiap berkas berpath lama mendapat satu catatan ke `specs/PATH-HISTORY.md`. Referensi merek dipetakan ke `assets/brand/` atau `docs/brand/`. Peta 012 boleh berubah hanya pada referensi merek. Spec 013 mencatat aturannya. Keputusan "ganti semua" diterima: kolom asal dan tujuan di peta 012 boleh menjadi sama, dan struktur tabel dipertahankan.
