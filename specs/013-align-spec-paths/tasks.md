@@ -96,7 +96,7 @@
 - [X] T018 [P] Jalankan skenario 3 dan 4 dari `specs/013-align-spec-paths/quickstart.md`.
 - [X] T019 Jalankan skenario 5 dan 6: audit docs-governance tanpa error, `git diff --stat -- code .github` kosong.
 - [X] T020 Tambah entri keputusan di `docs/decisions.md`.
-- [ ] T021 Commit perubahan `specs/` dan `docs/decisions.md`, lalu buka PR.
+- [X] T021 Commit perubahan `specs/` dan `docs/decisions.md`, lalu buka PR.
 
 ---
 
