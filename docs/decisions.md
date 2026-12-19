@@ -4,9 +4,14 @@ Load-bearing decisions only. Each: date, WHY, impact. **Check before "fixing"
 something that looks wrong — it may be intentional.**
 
 Berkas ini dipromosikan dari `memory/decisions.md` pada 2026-12-18. Catatan
-kerja sesi tetap lokal di `memory/`.
+kerja sesi tetap lokal di `local/ai/memory/`.
 
 ---
+
+## 2026-12-19 — Berbagi template dan skrip `.specify`
+**Why:** Kontributor butuh template spec yang sama untuk melanjutkan pekerjaan.
+**Impact:** `.specify/templates/` dan `.specify/scripts/` terlacak. State mesin (`feature.json`, cache, integrations) tetap lokal. `.agents/`, `.opencodereview/`, dan `skills-lock.json` masuk `.gitignore`.
+**Status:** active
 
 ## 2026-12-19 — Spec historis diberi anotasi path
 **Why:** 42 berkas spec memuat path lama setelah kode pindah ke `code/` dan konteks ke `local/`. Menulis ulang isi akan mengaburkan catatan keputusan.

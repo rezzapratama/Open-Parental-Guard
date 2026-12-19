@@ -12,6 +12,15 @@ Semua interaksi tunduk pada [Code of Conduct](CODE_OF_CONDUCT.md).
 
 Cari titik masuk di issue berlabel [`good-first-issue`](https://github.com/rezzapratama/Pagari-Saja/issues?q=is%3Aissue+is%3Aopen+label%3Agood-first-issue) dan [`help-wanted`](https://github.com/rezzapratama/Pagari-Saja/issues?q=is%3Aissue+is%3Aopen+label%3Ahelp-wanted).
 
+## Peta repo
+
+- `code/` berisi sumber semua platform.
+- `docs/` berisi keputusan dan catatan. Mulai dari `docs/decisions.md`.
+- `specs/` berisi catatan spec. Spec lama memakai path lama. Lihat `specs/PATH-HISTORY.md`.
+- `assets/` berisi aset merek.
+- `.specify/memory/constitution.md` adalah aturan proyek yang dibagi lewat repo.
+- `local/`, `AGENTS.md`, `.claude/`, dan `.opencode/` hanya lokal. Berkas itu tidak ada di klon baru.
+
 ## Prinsip yang tidak bisa ditawar
 
 Pagari Saja punya batasan arsitektur yang ketat. PR yang melanggarnya akan ditolak:

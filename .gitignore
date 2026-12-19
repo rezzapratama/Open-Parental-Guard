@@ -36,10 +36,15 @@ docs/arsitektur.delivery.json
 # Agent & tool state (local only)
 .claude/
 .opencode/
+.agents/
+.opencodereview/
+skills-lock.json
 /.specify/*
 !/.specify/memory/
 /.specify/memory/*
 !/.specify/memory/constitution.md
+!/.specify/templates/
+!/.specify/scripts/
 .remember/
 .enola/
 .impeccable/

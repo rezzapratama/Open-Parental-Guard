@@ -1,6 +1,6 @@
 {
   "constitution": ".specify/memory/constitution.md",
-  "agents": "AGENTS.md",
+  "agents": "CONTRIBUTING.md",
   "map": "README.md",
   "context": "PRODUCT.md",
   "history": "docs/decisions.md"
