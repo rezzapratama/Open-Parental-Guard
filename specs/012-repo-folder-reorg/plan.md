@@ -39,7 +39,7 @@ Pemindahan utama sudah selesai di commit `32be033`. Commit itu memindahkan 44 be
 | Pembaruan 12 berkas referensi | `README.md`, `.gitignore`, `docs/decisions.md`, `.specify/memory/constitution.md`, 4 berkas `specs/001-branding-pagari-saja/`, 4 berkas `ios-agent/`. | FR-007 |
 | Skrip bantuan | 5 skrip lulus `bash -n`. 2 berkas Python lulus pemeriksaan sintaks. `svg_audit.py --help` berjalan dari `scripts/brand/`. | FR-009 |
 | Aturan `.gitignore` untuk berkas lokal | 0 berkas `.DS_Store`, `local.properties`, `node_modules/`, `dist/`, `target/` tercommit. | FR-005 |
-| Aturan `.gitignore` untuk `opg-cli/` | Aturan mengabaikan folder sumber yang dirujuk README dan konstitusi XII. | Hapus aturan `opg-cli/`. `**/target/` tetap mengabaikan hasil build. | FR-002 |
+| Aturan `.gitignore` untuk `opg-cli/` | Aturan mengabaikan folder sumber yang dirujuk README dan konstitusi XII. Hapus aturan `opg-cli/`. `**/target/` tetap mengabaikan hasil build. | FR-002 |
 | Alur kerja CI | `android.yml`, `core-ci.yml`, `rust.yml`. Masing-masing satu tanggung jawab. Tidak bergantung pada path yang berpindah. | FR-002, FR-008 |
 | Catatan keputusan `docs/decisions.md` | Entri "Perapian folder repo sesuai spec 012" dan entri D-1 sudah ada. | FR-006 |
 
