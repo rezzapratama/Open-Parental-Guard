@@ -1915,7 +1915,7 @@ impl SyncState {
         }
         self.exception_requests.extend(fresh);
         self.exception_requests
-            .sort_by(|a, b| b.time_ms.cmp(&a.time_ms));
+            .sort_by_key(|b| std::cmp::Reverse(b.time_ms));
         self.exception_requests.truncate(MAX_EXCEPTION_REQUESTS);
         self.save_exception_requests();
     }
@@ -1927,8 +1927,7 @@ impl SyncState {
             return;
         }
         let mut entries = pushed;
-        entries
-            .sort_by(|a, b| (b.mobile_bytes + b.wifi_bytes).cmp(&(a.mobile_bytes + a.wifi_bytes)));
+        entries.sort_by_key(|b| std::cmp::Reverse(b.mobile_bytes + b.wifi_bytes));
         entries.truncate(MAX_DATA_USAGE_ENTRIES);
         self.data_usage.insert(token.to_string(), entries.clone());
         let _ = self.store.save("data-usage.json", &self.data_usage);

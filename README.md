@@ -44,7 +44,7 @@ Inti bersama (Rust)
 - **Inti ditulis sekali dalam Rust** (`opg-core`, `opg-net`) dan dibagikan ke semua platform. Android memakai **UniFFI**. Desktop dan CLI menaut crate Rust langsung. Logika yang sensitif (kripto, protokol) hidup di sini.
 - **Shim native tipis** hanya untuk API sistem per-OS (AccessibilityService, UsageStats, VpnService, DeviceOwner di Android).
 - **Dashboard orang tua** memakai **Tauri** (satu basis kode untuk Windows/macOS/Linux).
-- **iOS** agen awal ada di `ios-agent/`: pairing, Keychain, tarik aturan, dan evaluasi lokal lewat UniFFI. Penegakan aplikasi menunggu entitlement Family Controls dari Apple.
+- **iOS** agen awal ada di `code/ios-agent/`: pairing, Keychain, tarik aturan, dan evaluasi lokal lewat UniFFI. Penegakan aplikasi menunggu entitlement Family Controls dari Apple.
 
 Detail keputusan arsitektur ada di [`docs/`](docs/) dan dokumen spesifikasi proyek.
 
@@ -78,10 +78,10 @@ Yang sudah ada:
 Butuh [Rust stable](https://rustup.rs). Dari akar repo:
 
 ```bash
-cargo test  --manifest-path opg-core/Cargo.toml
-cargo test  --manifest-path opg-net/Cargo.toml
-cargo clippy --manifest-path opg-core/Cargo.toml --all-targets -- -D warnings
-cargo fmt   --manifest-path opg-core/Cargo.toml --all -- --check
+cargo test  --manifest-path code/opg-core/Cargo.toml
+cargo test  --manifest-path code/opg-net/Cargo.toml
+cargo clippy --manifest-path code/opg-core/Cargo.toml --all-targets -- -D warnings
+cargo fmt   --manifest-path code/opg-core/Cargo.toml --all -- --check
 ```
 
 ### Android (eksperimental)
@@ -95,14 +95,14 @@ Butuh toolchain Tauri (lihat [tauri.app](https://tauri.app/start/prerequisites/)
 ### CLI
 
 ```bash
-cargo run --manifest-path opg-cli/Cargo.toml -- info
-cargo run --manifest-path opg-cli/Cargo.toml -- pair-code
-cargo run --manifest-path opg-cli/Cargo.toml -- keygen
+cargo run --manifest-path code/opg-cli/Cargo.toml -- info
+cargo run --manifest-path code/opg-cli/Cargo.toml -- pair-code
+cargo run --manifest-path code/opg-cli/Cargo.toml -- keygen
 ```
 
 ## Kontribusi
 
-Baca **[CONTRIBUTING.md](CONTRIBUTING.md)** dan **[CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)**. Mulai dari issue berlabel [`good-first-issue`](../../issues?q=is%3Aissue+is%3Aopen+label%3Agood-first-issue).
+Baca **[CONTRIBUTING.md](CONTRIBUTING.md)** dan **[CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)**. Mulai dari issue berlabel [`good-first-issue`](https://github.com/rezzapratama/Pagari-Saja/issues?q=is%3Aissue+is%3Aopen+label%3Agood-first-issue).
 
 ## Keamanan
 

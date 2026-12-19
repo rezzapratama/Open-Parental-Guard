@@ -69,7 +69,7 @@ Turning a feature off keeps what was already collected.
 
 - Any sync mode beyond LAN (Tailscale is planned as a later, optional mode).
 
-See [../SECURITY.md](../SECURITY.md) for the LAN trust model and known limits.
+See [../../SECURITY.md](../../SECURITY.md) for the LAN trust model and known limits.
 
 ## Dev
 

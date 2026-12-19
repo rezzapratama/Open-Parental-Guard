@@ -1,17 +1,17 @@
 # Android
-android-agent/.gradle/
-android-agent/.kotlin/
-android-agent/build/
-android-agent/app/build/
-android-agent/local.properties
-android-agent/*.iml
-android-agent/.idea/
+code/android-agent/.gradle/
+code/android-agent/.kotlin/
+code/android-agent/build/
+code/android-agent/app/build/
+code/android-agent/local.properties
+code/android-agent/*.iml
+code/android-agent/.idea/
 
 # Node / Electron / Tauri
-desktop-dashboard/node_modules/
-desktop-dashboard/dist/
-desktop-dashboard/out/
-desktop-dashboard/src-tauri/target/
+code/desktop-dashboard/node_modules/
+code/desktop-dashboard/dist/
+code/desktop-dashboard/out/
+code/desktop-dashboard/src-tauri/target/
 
 # Secrets / local config
 .env
@@ -26,14 +26,12 @@ desktop-dashboard/src-tauri/target/
 # OS
 .DS_Store
 Thumbs.db
-remote/tsnetshim/*.aar
-remote/tsnetshim/*.jar
+code/remote/tsnetshim/*.aar
+code/remote/tsnetshim/*.jar
 
 # Local documentation artifacts (brand guides in docs/brand; assets in assets/brand)
 docs/arsitektur.html
 docs/arsitektur.delivery.json
-docs/specs/
-/branding/
 
 # Agent & tool state (local only)
 .claude/
@@ -45,9 +43,7 @@ docs/specs/
 .remember/
 .enola/
 .impeccable/
-/memory/
-handoff/
-handoff*.md
+/local/
 graphify-out/
 AGENTS.md
 CLAUDE.md
@@ -59,9 +55,9 @@ node_modules/
 dist/
 out/
 *.log
+.ruff_cache/
 
-# Research artifacts (REA output stays local)
-research/
+# Mobile build artifacts
 *.apk
 *.aab
 *.ipa

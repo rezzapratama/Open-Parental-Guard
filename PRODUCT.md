@@ -47,7 +47,7 @@ Satu-satunya kontrol orang tua yang tidak bergantung pada server developer. Pera
 - `README.md` menjelaskan tujuan, arsitektur, status, dan keterbatasan.
 - `docs/`: `decisions.md`, `platform-notes.md`, `device-owner.md`, `filter-import.md`, panduan merek, dan tinjauan arsitektur.
 - `specs/`: kontrak fitur per modul (contoh: `011-child-safety-controls`, `004-location-geofence-sos`, `002-m2-policy-engine`).
-- Kode inti di `opg-core/`, `opg-net/`, `opg-cli/`, `android-agent/`, `ios-agent/`, `desktop-dashboard/`.
+- Kode inti di `code/opg-core/`, `code/opg-net/`, `code/opg-cli/`, `code/android-agent/`, `code/ios-agent/`, `code/desktop-dashboard/`.
 - Belum ada testimoni, studi kasus, harga, atau benchmark publik. Jangan mengarang.
 
 ## Product Principles
