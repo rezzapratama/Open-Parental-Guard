@@ -1,7 +1,7 @@
 # Path History
 
 Peta path sebelum dan sesudah pemindahan struktur repo 2026-12-19.
-Dokumen di `specs/001-012` adalah catatan historis.
+Dokumen di `specs/001-013` adalah catatan historis.
 Path lama tidak ditulis ulang. Berkas yang memuatnya diberi catatan di baris pertama.
 
 | Prefix lama | Tujuan baru | Status | Keterangan |
@@ -23,8 +23,10 @@ Path lama tidak ditulis ulang. Berkas yang memuatnya diberi catatan di baris per
 
 1. `docs/branding/<rest>` → `docs/brand/<rest>` bila target ada.
 2. `branding/<rest>` → `assets/brand/<rest>` bila target ada.
-3. Bila tidak ada → `assets/brand/pagari-saja/final/<rest>`.
-4. Bila tetap tidak ada → tandai `[dihapus: branding/<rest>]`.
+3. Bila tidak ada → tandai `[dihapus: branding/<rest>]`.
+
+Folder `assets/brand/pagari-saja/final/` dihapus pada 2026-12-19 karena duplikat.
+Dokumen merek ada di `docs/brand/`. Aset ada di `assets/brand/pagari-saja/`.
 
 ## Catatan Historis
 
